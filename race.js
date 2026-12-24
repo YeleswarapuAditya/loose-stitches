@@ -15,7 +15,8 @@ const newCode = () => { const a = crypto.getRandomValues(new Uint32Array(5)); re
 const cleanCode = s => String(s).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 
 let lib;
-const library = () => lib ??= new Promise((yes, no) => { const s = document.createElement('script'); s.src = 'peerjs.min.js'; s.onload = yes; s.onerror = () => { lib = null; no(); }; document.head.append(s); });
+const stamp = document.currentScript.src.match(/\?.*/)?.[0] || ''; // the ?v= from index.html, so PeerJS always matches the page
+const library = () => lib ??= new Promise((yes, no) => { const s = document.createElement('script'); s.src = 'peerjs.min.js' + stamp; s.onload = yes; s.onerror = () => { lib = null; no(); }; document.head.append(s); });
 
 function shut() {
   for (const k in timers) clearTimeout(timers[k]); timers = {};
