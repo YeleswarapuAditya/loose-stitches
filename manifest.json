@@ -3,6 +3,7 @@
   "short_name": "Loose Stitches",
   "start_url": "./",
   "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#cfe6f7",
   "theme_color": "#cfe6f7",
   "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]

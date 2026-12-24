@@ -8,7 +8,7 @@ try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } ca
 if (!RIDERS[save.rider]) save.rider = 0; if (!LEVELS[save.level]) save.level = 0;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0;
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0;
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
 
 /* ---------- Sound ---------- */
@@ -94,7 +94,7 @@ function load() { g = new Game(save.level, save.rider); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
-const show = (...on) => SCREENS.forEach(k => { $(k).hidden = !on.includes(k); });
+const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
 // How far this try got. Saved even when the player skips the losing strip.
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
 const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 400; // a fresh press after dying goes straight to the next try
@@ -120,7 +120,7 @@ function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || !!Race.room; $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === ''; $('bmusic').hidden = key !== 'P';
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || !!Race.room; $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === ''; $('bmusic').hidden = key !== 'P'; $('bsound').hidden = key !== 'P' || !touch;
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
     const [u, i, n, s] = $('track').children, put = (e, p) => { e.style.left = p + '%'; e.style.transform = `translateX(-${p}%)`; };
@@ -205,18 +205,19 @@ function drawMenu() {
 }
 $('riders').onclick = e => { const b = e.target.closest('button'); if (b) { save.rider = +b.dataset.r; keep(); load(); drawMenu(); Race.rider(save.rider); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[save.rider].focus({ preventScroll: true }); } };
 $('levels').onclick = e => { const b = e.target.closest('button'); if (b) { save.level = +b.dataset.l; keep(); load(); drawMenu(); Race.level(save.level); wake(); tone(500, 700, .1, 'triangle', .2); $('levels').children[save.level].focus({ preventScroll: true }); } };
-$('play').onclick = () => { if ($('play').disabled) return; wake(); Race.room ? Race.start() : play(); };
+$('play').onclick = () => { if ($('play').disabled) return; wake(); landscape(); Race.room ? Race.start() : play(); };
 $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
-$('start').onclick = () => { wake(); menu(); }; $('back').onclick = title;
+$('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
 $('again').onclick = play; $('pause').onclick = () => mode === 'pause' ? resume() : pause();
 $('bail').onclick = () => { if (mode === 'play' && !waiting()) g.eject(); $('bail').blur(); };
 $('stuck').onclick = () => { g.attached ? g.eject() : play(); $('stuck').blur(); };
 $('mute').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
+$('bsound').onclick = $('mute').onclick;
 $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
-  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute); $('bmusic').textContent = save.music ? 'Music off' : 'Music on';
+  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute); $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
   $('try').textContent = Race.room ? life : tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special;
 }
 
@@ -238,28 +239,33 @@ addEventListener('keydown', e => {
   if (!$('band').hidden) { if (yes || (plain && g.state === 'dead' && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
   const k = MAP[e.code]; if (skip() && (yes || plain && k === 'jump')) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); wake();
-  if (touch) { touch = false; labels(); }
+  if (touch) { touch = false; labels(); size(); }
   if (e.repeat && k !== 'eject') return;
   if (k === 'eject') { if (!e.repeat && !waiting()) g.eject(); } else { held[k] = 1; pressed(k); }
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) held[k] = 0; });
-const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#pad button')?.dataset.k;
+// The touch button nearest to a finger, within a thumb's width of it, so the buttons can be small and still easy to hit
+function under(e) {
+  if (!touch || mode !== 'play' || $('hud').hidden || !$('turn').hidden) return; let best = 44, k;
+  for (const b of $('pad').children) { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (d < best) { best = d; k = b.dataset.k; } }
+  return k;
+}
 addEventListener('pointerdown', e => {
-  wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); }
+  wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); size(); }
   if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 400) { e.preventDefault(); return play(); }
-  const k = under(e); if (skip() && (k === 'jump' || e.target === cv)) { e.preventDefault(); return play(); }
+  const k = e.target === cv || e.target.closest?.('#pad') ? under(e) : ''; if (skip() && (k === 'jump' || !k && e.target === cv)) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
   if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); pressed(k); paint();
 });
 addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); pressed(k); paint(); } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n === 'pointerup') wake(); if (fingers.delete(e.pointerId)) paint(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
-$('pad').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+for (const e of [cv, $('pad')]) e.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.value = 0; };
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
 
 const SIGNS = {
-  go: () => touch ? ['Hold the right arrow', 'to ride'] : ['Hold Right to ride'],
+  go: () => touch ? ['Hold Ride', 'to get going'] : ['Hold Right to ride'],
   jump: () => [touch ? 'Tap Jump' : 'Up to jump', 'Hold to go higher'],
   duck: () => [touch ? 'Hold Duck' : 'Hold Down to duck', touch ? 'under hot presses' : 'under hot presses'],
   dodge: () => [touch ? 'Tap Dodge to slip' : 'Shift to slip', 'through the pins'],
@@ -268,13 +274,25 @@ const SIGNS = {
 };
 
 /* ---------- Camera and loop ---------- */
-function size() { W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; }
+// Phones play in landscape only. Held upright they are asked to turn; if the screen is locked upright, the whole page is drawn on its side instead.
+// Typing a race code goes back to upright, because the phone's keyboard does.
+function size() {
+  W = innerWidth; H = innerHeight; const upright = touch && Math.min(W, H) < 600 && H > W && !typing, side = upright && !!save.side, s = document.body.style;
+  $('turn').hidden = !upright || side; if (upright && !side) pause();
+  document.body.classList.toggle('side', side); if (side) [W, H] = [H, W];
+  s.width = side ? W + 'px' : ''; s.height = side ? H + 'px' : ''; s.transform = side ? `translateX(${H}px) rotate(90deg)` : '';
+  dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
+}
+// Android can fill the screen and hold it in landscape. iPhones can't, so there this does nothing.
+async function landscape() { if (!touch || Math.min(innerWidth, innerHeight) >= 600 || !screen.orientation?.lock) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch {} }
+$('wont').onclick = async () => { await landscape(); if (innerHeight > innerWidth) { save.side = true; keep(); } size(); snap(true); };
+$('jcode').onfocus = () => { typing = true; size(); snap(true); };
 addEventListener('resize', () => { size(); snap(true); });
 function snap(now, dt = 0) {
   const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, q0 = b.getPosition(), a = Math.min(1, acc / DT), p = { x: b.px + (q0.x - b.px) * a, y: b.py + (q0.y - b.py) * a }, v = b.getLinearVelocity(), tall = H > W;
   let x, y, z, ox, oy;
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
-  else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .56 : .6); if (mode === 'title') ox = W * .42; }
+  else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 3.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
 }
@@ -324,7 +342,7 @@ function hud() {
   if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
   $('got').textContent = g.got;
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
-  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / 2.4)); $('fuel').style.transform = `scaleX(${g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready * 100 + '%');
+  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / 2.4)); $('fuel').style.transform = `scaleX(${g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready);
 }
 function rolling() {
   if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
