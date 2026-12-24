@@ -280,14 +280,24 @@ function drawBits() {
   c.globalAlpha = 1;
 }
 
+// A name flag over each rider in a race. Your own is only an arrow.
+function flag(g, who, mine, taken) {
+  const h = g.parts.head, q = g.attached && !h.u.torn ? h : g.parts.torso, x = q.px + (q.getPosition().x - q.px) * alpha, y = q.py + (q.getPosition().y - q.py) * alpha + .75, fs = Math.max(.34, 13 / S);
+  const lift = taken.filter(q => Math.abs(q - x) < fs * 5).length * fs * 1.8; if (!mine) taken.push(x);
+  c.save(); c.translate(x, y + lift); c.scale(1, -1); poly([[-fs * .5, -fs * .35], [fs * .5, -fs * .35], [0, fs * .4]]); fill(who.col);
+  if (!mine) { c.font = `600 ${fs}px Lexend, sans-serif`; const w = c.measureText(who.name).width + fs; rr(-w / 2, -fs * 1.8, w, fs * 1.5, fs * .4); fill(who.col); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(who.name, 0, -fs); }
+  c.restore();
+}
+
 window.Draw = {
   THEMES, spray, shout, tick, clear() { bits = []; },
-  frame(ctx, g, W, H, dpr, cam, a, text) {
+  frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
     c = ctx; alpha = a; S = cam.z; const T = THEMES[Sim.LEVELS.indexOf(g.L)], t = g.t;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); props(g, T, x0, x1, t); doll(g); drawBits();
+    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); for (const o of others) doll(o); props(g, T, x0, x1, t); doll(g); drawBits();
+    const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   face(cv, id) { const s = c; c = cv.getContext('2d'); const n = cv.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.translate(n * .46, n * .56); c.scale(n / .82, -n / .82); head(id, 'happy'); c = s; },
 };

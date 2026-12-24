@@ -51,14 +51,17 @@ const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
 function load() { g = new Game(save.level, save.rider); Draw.clear(); acc = 0; slow = 0; shake = 0; still = 0; cardAt = 0; snap(true); }
-const SCREENS = ['title', 'how', 'menu', 'hud', 'band'];
+const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
 const show = (...on) => SCREENS.forEach(k => { $(k).hidden = !on.includes(k); });
-function play() { const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
-function menu() { show('menu'); mode = 'menu'; load(); drawMenu(); }
-function title() { show('title'); mode = 'title'; demo(); }
+function play() {
+  if (Race.room) { if (Race.room.running) { life++; again(); } return; }
+  const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
+function menu() { over = false; show('menu'); mode = 'menu'; load(); drawMenu(); }
+function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
 function resume() { mode = 'play'; show('hud'); }
 function pause() {
-  if (mode !== 'play' || g.state !== 'play') return; mode = 'pause'; release();
+  if (mode !== 'play' || (g.state !== 'play' && !Race.room)) return; mode = 'pause'; release();
+  if (Race.room) return band('', 'Still racing', 'The race carries on without you while this is open.', 'Keep going', 'P', resume, { quit: 'Leave race' });
   band('', 'Paused', touch ? 'Jump low things, duck high things, dodge anything sharp.' : 'Up jumps, Down ducks, Shift dodges. Z bails out, R restarts.', 'Keep going', 'P', resume);
 }
 
@@ -71,7 +74,7 @@ function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose';
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || !!Race.room; $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
     const [u, i, n, s] = $('track').children, put = (e, p) => { e.style.left = p + '%'; e.style.transform = `translateX(-${p}%)`; };
@@ -82,6 +85,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
 }
 const FATE = { press: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Run over', spool: 'Flattened' };
 function finish() {
+  if (Race.room && g.state === 'dead') return play();
   const id = g.L.id;
   if (g.state === 'dead') {
     const at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0;
@@ -90,9 +94,60 @@ function finish() {
   }
   const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t;
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
+  if (Race.room) return;
   const n = save.level + 1 < LEVELS.length;
   band('win', g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds on try ${tries()}${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}`, n ? 'Next level' : 'All done', touch ? '' : 'Enter', n ? () => { save.level++; play(); } : title,
     { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} buttons`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
+}
+
+/* ---------- Races ---------- */
+let life = 1, bestAt = 0, over = false, told = false, lastBeep = 0;
+const mine = () => Race.room && Race.PLAYERS[Race.room.me], called = id => id === Race.room.me ? 'You' : Race.PLAYERS[id].name;
+const jsay = s => { $('jsay').textContent = s; }, joining = on => { for (const b of ['jhost', 'jcode']) $(b).disabled = on; $('jform').querySelector('button').disabled = on; };
+function again() { mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
+function openJoin(say = '') { if (mode !== 'title') title(); show('title', 'join'); joining(false); jsay(say); }
+function leaveRace() { Race.leave(); over = false; $('count').hidden = true; if (/^#race=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+function join(code) { $('jcode').value = code; joining(true); jsay('Joining the race\u2026'); Race.join(code, save.rider); }
+Race.on.room = () => {
+  if (Race.room.level !== save.level) { save.level = Race.room.level; if (mode === 'menu') load(); }
+  if (mode === 'title') menu(); else if (mode === 'menu') drawMenu();
+};
+Race.on.start = () => { save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = false; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
+Race.on.end = ({ winner, why, best }) => {
+  release(); $('count').hidden = true; mode = 'pause'; over = true;
+  const won = winner === Race.room.me, rows = best.sort((a, b) => (b.id === winner) - (a.id === winner) || b.at - a.at).map(b => `${called(b.id)} ${b.at}%`).join(', ');
+  const say = { line: 'First over the line.', time: winner < 0 ? 'Time is up and nobody is ahead.' : 'Time is up, so the furthest rider wins.', left: 'Everyone else left.' }[why] || '';
+  const head = winner < 0 ? (why === 'left' ? 'Race over' : 'Dead heat') : won ? 'You win' : `${Race.PLAYERS[winner].name} wins`, boss = Race.room.host;
+  if (won) [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); else tone(400, 160, .5, 'triangle', .2);
+  band(won ? 'win' : '', head, `${say} ${rows}.${boss ? '' : ' Blue can start the next one.'}`, boss && Race.room.players.length > 1 ? 'Race again' : 'Back to the lobby', touch ? '' : 'Enter', () => boss && Race.room.players.length > 1 ? Race.start() : menu(), { quit: boss && Race.room.players.length > 1 ? 'Lobby' : '' });
+  bandAt = performance.now() + 700; // so a held jump doesn't skip the result
+};
+Race.on.gone = say => openJoin(say);
+$('race').onclick = () => { wake(); openJoin(); };
+$('jback').onclick = () => { title(); $('race').focus({ preventScroll: true }); };
+$('jhost').onclick = () => { wake(); joining(true); jsay('Opening a race\u2026'); Race.host(save.rider, save.level); };
+$('jform').onsubmit = e => { e.preventDefault(); wake(); join(Race.cleanCode($('jcode').value)); };
+$('share').onclick = async () => {
+  const url = location.href.split('#')[0] + '#race=' + Race.room.code, b = $('share'), say = s => { b.textContent = s; setTimeout(() => { b.textContent = touch ? 'Send link' : 'Copy link'; }, 1800); };
+  if (touch && navigator.share) { try { await navigator.share({ title: 'Loose Stitches', text: 'Race me!', url }); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); say('Copied'); } catch { say('Use the code'); }
+};
+function lobby() {
+  const r = Race.room; $('room').hidden = !r; $('mhead').textContent = r ? 'Race' : 'Pick a ride and a level'; $('play').disabled = false; $('play').textContent = 'Start'; if (!r) return;
+  $('code').textContent = r.code; if ($('share').textContent !== 'Copied') $('share').textContent = touch ? 'Send link' : 'Copy link';
+  $('players').innerHTML = r.players.map(p => `<li><i style="background:${Race.PLAYERS[p.id].col}"></i>${Race.PLAYERS[p.id].name}<span>${p.id === r.me ? 'you, ' : ''}${RIDERS[p.rider].name}${p.wins ? `, ${p.wins} won` : ''}</span></li>`).join('');
+  const wait = r.racing ? 'You\'re in the next race' : r.players.length < 2 ? 'Waiting for another rider' : r.host ? '' : 'Waiting for Blue to start';
+  $('play').disabled = !!wait; $('play').textContent = wait || 'Start race'; if (!r.host) document.querySelectorAll('#levels button').forEach(b => { b.disabled = true; });
+}
+function raceTick() {
+  const r = Race.room; for (const o of Race.ghosts) o.tick(g.L.finish);
+  if (!r?.running) return;
+  const left = (r.go - performance.now()) / 1000, n = Math.ceil(left);
+  if (n > 0 && n < 4 && n !== lastBeep) { lastBeep = n; tone(440, 440, .15, 'square', .12); } if (n <= 0 && lastBeep !== -1) { lastBeep = -1; tone(880, 880, .35, 'square', .14); }
+  $('count').hidden = left < -.8; $('count').textContent = n > 3 ? '' : n > 0 ? n : 'Go!';
+  if (g.state !== 'dead') bestAt = Math.max(bestAt, g.state === 'won' ? 100 : Math.min(99, Math.max(0, Math.floor(g.parts.torso.getPosition().x / g.L.finish * 100))));
+  if (g.state === 'won' && !told) { told = true; Race.won((performance.now() - r.go) / 1000); }
+  Race.pose(g, life, bestAt);
 }
 
 /* ---------- Menu ---------- */
@@ -101,39 +156,42 @@ function drawMenu() {
   document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
   $('tip').textContent = RIDERS[save.rider].tip;
   $('levels').innerHTML = LEVELS.map((l, i) => { const b = best(i), n = save.tries[l.id]; return `<button data-l="${i}" aria-pressed="${i === save.level}"><i style="background:${Draw.THEMES[i].edge}">${i + 1}</i><span>${l.name}</span><small>${b ? b.t.toFixed(1) + 's' + (b.all && b.whole ? ', perfect' : '') : n ? `${n} ${n === 1 ? 'try' : 'tries'}, unbeaten` : l.blurb}</small></button>`; }).join('');
+  lobby();
 }
-$('riders').onclick = e => { const b = e.target.closest('button'); if (b) { save.rider = +b.dataset.r; keep(); load(); drawMenu(); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[save.rider].focus({ preventScroll: true }); } };
-$('levels').onclick = e => { const b = e.target.closest('button'); if (b) { save.level = +b.dataset.l; keep(); load(); drawMenu(); wake(); tone(500, 700, .1, 'triangle', .2); $('levels').children[save.level].focus({ preventScroll: true }); } };
-$('play').onclick = () => { wake(); play(); };
-$('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = menu;
+$('riders').onclick = e => { const b = e.target.closest('button'); if (b) { save.rider = +b.dataset.r; keep(); load(); drawMenu(); Race.rider(save.rider); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[save.rider].focus({ preventScroll: true }); } };
+$('levels').onclick = e => { const b = e.target.closest('button'); if (b) { save.level = +b.dataset.l; keep(); load(); drawMenu(); Race.level(save.level); wake(); tone(500, 700, .1, 'triangle', .2); $('levels').children[save.level].focus({ preventScroll: true }); } };
+$('play').onclick = () => { if ($('play').disabled) return; wake(); Race.room ? Race.start() : play(); };
+$('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
 $('start').onclick = () => { wake(); menu(); }; $('back').onclick = title;
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
 $('again').onclick = play; $('pause').onclick = () => mode === 'pause' ? resume() : pause();
-$('bail').onclick = () => { if (mode === 'play') g.eject(); $('bail').blur(); };
+$('bail').onclick = () => { if (mode === 'play' && !waiting()) g.eject(); $('bail').blur(); };
 $('stuck').onclick = () => { g.attached ? g.eject() : play(); $('stuck').blur(); };
 $('mute').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : .5; labels(); };
 function labels() {
   document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute);
-  $('try').textContent = tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special;
+  $('try').textContent = Race.room ? life : tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special;
 }
 
 /* ---------- Controls ---------- */
 const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck', KeyC: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
+const waiting = () => Race.room?.running && performance.now() < Race.room.go;
 const held = {}, fingers = new Map();
 function release() { for (const k in held) held[k] = 0; fingers.clear(); paint(); }
 function paint() { document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', [...fingers.values()].includes(b.dataset.k))); }
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') $('jback').click(); return; }
   const plain = e.target.tagName !== 'BUTTON' && !e.repeat, yes = plain && (e.code === 'Enter' || e.code === 'Space');
-  if (mode === 'title') { if (!$('how').hidden) { if (e.code === 'Escape') $('howok').click(); } else if (yes) { e.preventDefault(); $('start').click(); } return; }
-  if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); wake(); play(); } return; }
+  if (mode === 'title') { if (!$('join').hidden) { if (e.code === 'Escape') $('jback').click(); } else if (!$('how').hidden) { if (e.code === 'Escape') $('howok').click(); } else if (yes) { e.preventDefault(); $('start').click(); } return; }
+  if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
   if (e.code === 'KeyR') return play();
-  if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return mode === 'pause' ? resume() : pause(); }
+  if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
   if (!$('band').hidden) { if (yes || (plain && g.state === 'dead' && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
   const k = MAP[e.code]; if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); }
   if (e.repeat && k !== 'eject') return;
-  if (k === 'eject') { if (!e.repeat) g.eject(); } else held[k] = 1;
+  if (k === 'eject') { if (!e.repeat && !waiting()) g.eject(); } else held[k] = 1;
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) held[k] = 0; });
 const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#pad button')?.dataset.k;
@@ -141,13 +199,13 @@ addEventListener('pointerdown', e => {
   wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); }
   if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 400) { e.preventDefault(); return play(); }
   const k = under(e); if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
-  if (k === 'eject') g.eject(); fingers.set(e.pointerId, k); paint();
+  if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); paint();
 });
 addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); paint(); } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (fingers.delete(e.pointerId)) paint(); });
-addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 $('pad').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-const away = () => { release(); pause(); if (humG) humG.gain.value = 0; };
+const away = () => { release(); if (!Race.room) pause(); if (humG) humG.gain.value = 0; };
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
 
 const SIGNS = {
@@ -171,7 +229,7 @@ function snap(now, dt = 0) {
   const q = calm ? 0 : shake * 9; cam.sx = (Math.random() - .5) * q; cam.sy = (Math.random() - .5) * q;
 }
 function advance(dt) {
-  if (mode === 'pause') return;
+  if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return;
   if (slow > 0) { slow -= dt; dt *= .3; }
   for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k)) ? 1 : 0;
   acc += dt;
@@ -190,16 +248,21 @@ function advance(dt) {
   still = mode === 'play' && g.state === 'play' && g.started && g.input.go && Math.abs(g.parts.torso.getLinearVelocity().x) < .5 ? still + dt : 0;
   snap(false, dt);
 }
+const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 function hud() {
   $('stuck').hidden = still < 2; if (still >= 2) $('stuck').textContent = g.attached ? `Stuck? Bail out${touch ? '' : ' (Z)'}` : `Stuck? Restart${touch ? '' : ' (R)'}`; $('bail').hidden = !g.attached;
-  $('clock').textContent = g.time.toFixed(1); $('got').textContent = g.got;
+  $('clock').textContent = Race.room?.running ? clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now())) : g.time.toFixed(1);
+  $('way').firstElementChild.style.background = $('way').lastElementChild.style.background = mine()?.col || '';
+  if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
+  $('got').textContent = g.got;
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
   const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / 2.4)); $('fuel').style.transform = `scaleX(${g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready * 100 + '%');
   if (humG) { const w = g.wheels[0].getAngularVelocity(), on = mode === 'play' && g.attached && g.state === 'play'; hum.frequency.value = 55 + Math.min(130, Math.abs(w) * 3.2); humG.gain.value = on ? Math.min(.09, Math.abs(w) * .004) : 0; }
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, mode === 'pause' ? 1 : acc / DT, k => mode === 'menu' || mode === 'title' ? null : SIGNS[k]?.(g.R)); if (mode === 'play' || mode === 'pause') hud(); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, mode === 'pause' ? 1 : acc / DT, k => mode === 'menu' || mode === 'title' ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play' || mode === 'pause') hud(); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
+{ const m = location.hash.match(/^#race=([a-z]{5})$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } }
 window.LooseStitches = { get game() { return g; }, get mode() { return mode; } };
 }
