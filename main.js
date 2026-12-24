@@ -108,11 +108,11 @@ function resume() { mode = 'play'; show('hud'); }
 function pause() {
   if (mode !== 'play' || (g.state !== 'play' && !Race.room)) return; mode = 'pause'; release();
   if (Race.room) return band('', 'Still racing', 'The race carries on without you while this is open.', 'Keep going', 'P', resume, { quit: 'Leave race' });
-  band('', 'Paused', touch ? 'Jump low things, duck high things, dodge anything sharp.' : 'Up jumps, Down ducks, Shift dodges. Z bails out, R restarts.', 'Keep going', 'P', resume);
+  band('', 'Paused', touch ? 'Jump low things, duck high things, dodge anything sharp.' : 'Up jumps, Down ducks or drops you out of a jump, Shift dodges. Z bails out, R restarts.', 'Keep going', 'P', resume);
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[0, 'gggbgggcRgggxgcebgjjggggdddcjgLddgdeddRddgcgggggexxgjjggggggjggdbgbdcgggjggdggjdbRgggcgxegbbbxgggebggggbxggcb'], [1, 'gggdxgggggggRcjjggddxjjedddddddddddcggggggxgcgjjkgggjggggbbbgRggkgggggejxdggdggexgxLRxxxxbggbggbbggbbbggkgbgebbgdjgjjgjbgggg']];
+const RUNS = [[0, 'gggbgggcRgggxgcebgjggjggdddkgjjkgddcgggggxegjggjgggcjjgbgggggcdggdgeLRdggbgkxdbgbgegbgbggbbbbbgLgbxggbRdRkbgxggggb'], [1, 'gggdxgggggggRcjjggdddjgcgLgggggxxgjjggggLjgeLggbgggggggggjgddxdjggbgLkkkggdxxdgbbbLbxkbgbgRxggcggg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -223,8 +223,9 @@ function labels() {
 /* ---------- Controls ---------- */
 const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck', KeyC: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
 const waiting = () => Race.room?.running && performance.now() < Race.room.go;
-const held = {}, fingers = new Map();
-function release() { for (const k in held) held[k] = 0; fingers.clear(); paint(); }
+const held = {}, fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
+const pressed = k => { taps.add(k); if (k === 'jump' || k === 'duck') latest = k; };
+function release() { for (const k in held) held[k] = 0; fingers.clear(); taps.clear(); paint(); }
 function paint() { document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', [...fingers.values()].includes(b.dataset.k))); }
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -239,7 +240,7 @@ addEventListener('keydown', e => {
   if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); }
   if (e.repeat && k !== 'eject') return;
-  if (k === 'eject') { if (!e.repeat && !waiting()) g.eject(); } else held[k] = 1;
+  if (k === 'eject') { if (!e.repeat && !waiting()) g.eject(); } else { held[k] = 1; pressed(k); }
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) held[k] = 0; });
 const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#pad button')?.dataset.k;
@@ -248,9 +249,9 @@ addEventListener('pointerdown', e => {
   if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 400) { e.preventDefault(); return play(); }
   const k = under(e); if (skip() && (k === 'jump' || e.target === cv)) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
-  if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); paint();
+  if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); pressed(k); paint();
 });
-addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); paint(); } });
+addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); pressed(k); paint(); } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n === 'pointerup') wake(); if (fingers.delete(e.pointerId)) paint(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 $('pad').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
@@ -293,7 +294,9 @@ function move(dt) {
   open = Math.min(1, open + dt / .42);
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
   if (slowT < slowFor) { const k = slowT / slowFor, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; slowT += dt; dt *= 1 - slowBy * ease(k / .12) * ease((1 - k) / .55); }
-  for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k)) ? 1 : 0;
+  for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k) || taps.has(k)) ? 1 : 0;
+  if (g.input.jump && latest === 'jump') g.input.duck = 0;
+  if (acc + dt >= DT) taps.clear();
   acc += dt;
   while (acc >= DT) {
     acc -= DT;

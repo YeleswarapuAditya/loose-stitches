@@ -242,14 +242,14 @@ class Game {
       const [leg, foot] = limb(s, 'ul', 'll', up(.02), [ox + feet[i][0], oy + feet[i][1]], LEN.ul, LEN.ll, 1, [-.7, 2.5], [-2.6, .05], .26, .22, .09);
       grip(ch, arm, V(...hand)); grip(this.crank || ch, leg, V(...foot));
     });
-    this.seat = this.w.createJoint(new pl.WeldJoint({ frequencyHz: 7, dampingRatio: .7 }, ch, T, V(hx, hy)));
+    this.seat = this.w.createJoint(new pl.WeldJoint({ frequencyHz: 11, dampingRatio: .9 }, ch, T, V(hx, hy)));
     this.ride = [ch, ...this.wheels, ...(this.crank ? [this.crank] : [])];
     this.all = [...this.ride, ...Object.values(parts)];
   }
   weigh() { const R = this.R; this.ch.setMassData({ mass: R.mass, center: V(...R.com), I: R.mass * (.42 + R.com[0] ** 2 + R.com[1] ** 2) }); }
   // Folding at the hip; Nan's chair back drops flat with her.
   crouch(on) {
-    this.fold = Math.max(0, Math.min(1, (this.fold || 0) + (on ? 1 : -1) * DT / .13));
+    this.fold = Math.max(0, Math.min(1, (this.fold || 0) + (on ? 1 : -1) * DT / .07));
     if (this.seat) this.seat.m_referenceAngle = -this.R.lean - (this.R.duck - this.R.lean) * this.fold;
     const flat = this.fold > .5; if (this.R.shapes.length < 2 || flat === !!this.flat) return;
     this.flat = flat; const p = flat ? [[-1.1, .3], [-.5, .1], [-.5, .5], [-1.1, .7]] : this.R.shapes[1];
@@ -342,7 +342,7 @@ class Game {
     let lean = (I.left ? 1 : 0) - (I.right ? 1 : 0);
     if (!lean && this.attached) {
       const p = ch.getPosition(), top = this.L.top, gx = p.x + ch.getLinearVelocity().x * .2, s = p.y - groundAt(top, p.x) > 3 ? 0 : Math.atan2(groundAt(top, gx + .6) - groundAt(top, gx - .6), 1.2);
-      const e = Math.max(-.5, Math.min(.5, s)) - ch.getAngle() - ch.getAngularVelocity() * .18; lean = e > .15 ? 1 : e < -.15 ? -1 : 0;
+      const e = Math.max(-.5, Math.min(.5, s)) - ch.getAngle(); lean = Math.max(-1, Math.min(1, e * 1.6)); // in proportion, so it settles instead of twitching
     }
     // Dodge: slip behind the scenery for half a second. Blades and pins miss you.
     this.dodgeCool -= dt;
@@ -369,20 +369,23 @@ class Game {
       const w = ch.getAngularVelocity();
       if (lean) { const e = lean * R.spin - w; ch.applyTorque(Math.max(-34, Math.min(34, e * 14)), true); }
       else if (!ground) ch.applyTorque(-w * 2.2, true);
-      this.jet = false; this.crouch(I.duck);
+      this.jet = false; this.crouch(I.duck); this.jetWait = (this.jetWait || 0) - dt;
       this.air = ground ? 0 : this.air + dt; if (ground && this.cool <= 0) this.twice = false;
       const press = I.jump && !this.held, lift = vy => { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, Math.max(v.y * .3, 0) + vy)); } const p = ch.getPosition(); this.emit('hop', p.x, p.y - .3); };
-      if (press) this.want = .12; this.want = (this.want || 0) - dt;
-      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .3; this.want = 0; this.air = 1; this.rise = true; lift(6.6); }
-      else if (press && R.id === 'pip' && !this.twice && this.cool <= 0) { this.twice = true; this.cool = .3; this.want = 0; lift(6); }
-      else if (I.jump && !press && R.id !== 'pip' && !ground && this.cool < .05 && this.fuel > 0) {
+      if (press) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
+      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift(6.6); }
+      else if (this.want > 0 && R.id === 'pip' && !this.twice && this.cool <= 0) { this.twice = true; this.cool = .12; this.want = 0; this.rise = false; lift(6); }
+      else if (I.jump && !press && !I.duck && R.id !== 'pip' && !ground && this.jetWait < 0 && this.fuel > 0) {
         this.jet = true; this.fuel = Math.max(0, this.fuel - dt / (R.id === 'baron' ? .8 : 1));
         const v = ch.getLinearVelocity(), [x, y] = R.id === 'baron' ? [v.x < 15 ? 16 : 0, 7] : [3, v.y < 2.5 ? 19 : 8];
         for (const b of this.all) { const m = b.getMass(); b.applyForce(V(x * m, y * m), b.getWorldCenter(), true); }
       }
-      if (this.rise && !I.jump && this.cool > .02) { this.rise = false; for (const b of this.all) { const v = b.getLinearVelocity(); if (v.y > 0) b.setLinearVelocity(V(v.x, v.y * .62)); } } else if (this.cool <= 0) this.rise = false;
+      // Let go early for a lower jump: the climb eases off. Duck in the air to drop straight back down.
+      const vy = ch.getLinearVelocity().y; if (vy <= 0) this.rise = false;
+      const pull = !ground && this.air > .02 ? (I.duck ? (vy > -7 ? 34 : 0) : this.rise && !I.jump ? 16 : 0) : 0;
+      if (pull && I.duck) this.dove = this.t; if (pull) for (const b of this.all) b.applyForce(V(0, -pull * b.getMass()), b.getWorldCenter(), true);
       if (R.id === 'pip') this.fuel = this.twice ? 0 : 1; else if (ground) this.fuel = Math.min(1, this.fuel + dt / .8);
-      const f = this.seat.getReactionForce(1 / dt); if (f.length() > 900) this.letGo(false, 'force');
+      const f = this.seat.getReactionForce(1 / dt); if (f.length() > 1500) this.letGo(false, 'force');
     } else if (play) {
       // On your own: flop, roll and wriggle toward the finish.
       let touch = 0;
@@ -453,6 +456,7 @@ class Game {
     if ((o.k === 'pins' || o.k === 'jack') && !n) { this.hurt(a, major ? 60 : 80); if (this.attached) this.letGo(false); return; }
     if (o.k === 'shears' && !n) { if (b.getAngularVelocity() ** 2 > .2) this.hurt(a, major ? 75 : 200); return; }
     if (!n) return;
+    if (this.attached && u.kind === 'll' && this.t - (this.dove ?? -9) < .5 && (o.k === 'ground' || o.k === 'shelf' || o.k === 'lift' || o.k === 'plank')) return; // feet are braced for a dive
     const dv = n / Math.max(a.getMass(), .3);
     if (major && dv > 13 && this.attached) this.letGo(false, 'hit ' + u.kind + ' on ' + o.k);
     const T0 = o.k === 'needle' ? 4 : 8.5;
