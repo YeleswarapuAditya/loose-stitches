@@ -16,6 +16,14 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 
 On a phone, use the on-screen buttons.
 
+## Levels, coins and riders
+
+Five levels are open from the start. Finishing all five opens five more.
+
+A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
+
+To look at every level and rider without earning them, add `?preview` to the address.
+
 ## Races
 
 Press **Race a friend** on the title screen to race two to four riders, each on their own device. One player starts a race and shares the link or the five-letter code. The first over the line wins, or whoever got furthest after three minutes. Riders can see each other but can't touch.
