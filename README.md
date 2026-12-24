@@ -10,7 +10,7 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | --- | --- |
 | Right / Left | Ride / brake |
 | Up | Jump |
-| Down | Duck |
+| Down | Duck, or drop fast in mid-air |
 | Shift | Dodge |
 | Z | Bail out |
 
