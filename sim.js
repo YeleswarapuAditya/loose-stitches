@@ -107,7 +107,8 @@ class Game {
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
-    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9;
+    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9; this.bridges = [];
+    this.regrow = 0; // seconds before a crumbled bridge comes back. 0 is never. Races turn it on.
     this.w = new pl.World({ gravity: V(0, -G) });
     this.buildLevel(); this.buildRide();
     for (const b of this.traps) if (HAZARDS[b.u.k]) this.filter(b, 0, HAZ, 0xffff);
@@ -183,12 +184,28 @@ class Game {
     for (let r = 0; r < i.n; r++) { const b = this.body('dynamic', i.x + (r % 2 ? .06 : -.04), i.y + .36 + r * .72, 0, { k: 'block', c: r }); b.createFixture({ shape: new pl.Box(.35, .35), density: .35, friction: .5 }); this.props.push(b); }
   }
   add_bridge(i) {
-    const n = Math.round(i.w / 1), w = i.w / n; let prev = this.ground;
+    const n = Math.round(i.w / 1), w = i.w / n, planks = [];
     for (let j = 0; j < n; j++) {
-      const b = this.body('dynamic', i.x + (j + .5) * w, i.y - .1, 0, { k: 'plank', w, j, cr: i.crumble, js: [] }); b.createFixture({ shape: new pl.Box(w / 2 + .02, .1), density: 7, friction: .9 });
-      const jt = this.w.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: -.16, upperAngle: .16 }, prev, b, V(i.x + j * w, i.y - .1))); this.props.push(b); b.u.js.push(jt); prev.u.js?.push(jt); prev = b;
+      const b = this.body('dynamic', i.x + (j + .5) * w, i.y - .1, 0, { k: 'plank', w, j, cr: i.crumble, js: [] }); b.createFixture({ shape: new pl.Box(w / 2 + .02, .1), density: 7, friction: .9 }); this.props.push(b); planks.push(b);
     }
+    this.bridges.push({ i, planks }); this.lace(i, planks);
+  }
+  lace(i, planks) {
+    const w = i.w / planks.length; let prev = this.ground;
+    planks.forEach((b, j) => {
+      const jt = this.w.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: -.16, upperAngle: .16 }, prev, b, V(i.x + j * w, i.y - .1))); b.u.js.push(jt); prev.u.js?.push(jt); prev = b;
+    });
     prev.u.js.push(this.w.createJoint(new pl.RevoluteJoint({}, prev, this.ground, V(i.x + i.w, i.y - .1))));
+  }
+  // Put crumbled bridges back once nobody has touched them for a while, unless the rider is in the way.
+  mend() {
+    for (const { i, planks } of this.bridges) {
+      const last = Math.max(...planks.map(b => b.u.hit || 0)); if (!i.crumble || !last || this.t - last < this.regrow) continue;
+      if (this.connected.some(b => { const p = b.getPosition(); return p.x > i.x - .1 && p.x < i.x + i.w + .1 && Math.abs(p.y - i.y) < .36; })) continue;
+      for (const b of planks) { for (const j of b.u.js) if (!j.gone) { j.gone = true; this.w.destroyJoint(j); } b.u.js = []; }
+      planks.forEach((b, j) => { b.px = i.x + (j + .5) * i.w / planks.length; b.py = i.y - .1; b.pa = 0; b.setTransform(V(b.px, b.py), 0); b.setLinearVelocity(V(0, 0)); b.setAngularVelocity(0); b.setAwake(true); b.u.hit = 0; b.u.grown = this.t; });
+      this.lace(i, planks); this.emit('regrow', i.x + i.w / 2, i.y);
+    }
   }
 
   /* ---------- Vehicle and rag doll ---------- */
@@ -331,6 +348,7 @@ class Game {
     const play0 = this.state === 'play', front = (this.attached ? ch : T).getPosition().x;
     for (const { u } of this.movers) if (u.reach && this.state === 'play' && Math.abs(front - u.x0) < u.reach && this.t - (u.t0 ?? -9) > u.reset) { u.t0 = this.t; this.emit('ambush', u.x0, u.y0); }
     for (const { u } of this.props) if (u.cr && u.hit && this.t - u.hit > .42 && u.js.length) { for (const j of u.js) if (!j.gone) { j.gone = true; this.w.destroyJoint(j); } u.js = []; this.emit('snap', u.x, u.y); }
+    if (this.regrow) this.mend();
     for (const b of this.movers) { const [x, y, a] = b.f(this.t), p = b.getPosition(); b.setLinearVelocity(V((x - p.x) / dt, (y - p.y) / dt)); b.setAngularVelocity((a - b.getAngle()) / dt); }
     this.latent = this.latent.filter(i => {
       if (T.getPosition().x < i.x + 13 + i.at) return true;

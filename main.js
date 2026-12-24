@@ -78,6 +78,7 @@ const react = {
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
+  regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
   dead() { diedAt = performance.now(); slowdown(.68, 1.25); cardAt = .95; tone(400, 80, .7, 'sawtooth', .12); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
@@ -90,7 +91,7 @@ const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: '
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
-function load() { g = new Game(save.level, save.rider); settle(); skyline(); }
+function load() { g = new Game(save.level, save.rider); g.regrow = Race.room ? 3 : 0; settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
@@ -100,7 +101,7 @@ function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.
 const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 400; // a fresh press after dying goes straight to the next try
 function play() {
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
-  if (Race.room) { if (Race.room.running) { life++; again(); } return; }
+  if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
 function menu() { over = false; show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
@@ -340,6 +341,7 @@ function hud() {
   $('clock').textContent = Race.room?.running ? clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now())) : g.time.toFixed(1);
   $('way').firstElementChild.style.background = $('way').lastElementChild.style.background = mine()?.col || '';
   if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
+  $('way').querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
   $('got').textContent = g.got;
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
   const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / 2.4)); $('fuel').style.transform = `scaleX(${g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready);
