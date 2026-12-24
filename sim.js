@@ -1,0 +1,425 @@
+// Loose Stitches: physics, riders, vehicles and levels. No drawing in here, so it can also run without a browser.
+(function (root) {
+const pl = root.planck, V = (x, y) => new pl.Vec2(x, y), DT = 1 / 60, G = 12;
+
+/* ---------- Riders ---------- */
+const RIDERS = [
+  { id: 'pip', name: 'Pip', ride: 'Mail bike', special: 'Double jump', tip: 'Quick and twitchy. Jumps again in mid-air.',
+    wheels: [[-.62, 0, .38], [.66, 0, .38]], mass: 2.6, com: [0, .18], speed: 12.5, torque: 9, spin: 5.2,
+    shapes: [[[-.5, .05], [.5, .05], [.4, .5], [-.35, .5]]],
+    hip: [-.25, .66], lean: .32, duck: 1.5, hands: [[.5, .82], [.46, .8]], crank: [.04, .06, .13] },
+  { id: 'baron', name: 'Baron Suds', ride: 'Bathtub', special: 'Soap jet', tip: 'Heavy and steady. Hold jump in the air to jet forward.',
+    wheels: [[-.62, 0, .27], [.62, 0, .27]], mass: 4.4, com: [0, .22], speed: 11.5, torque: 11, spin: 4.4,
+    shapes: [[[-1, .82], [-.78, .16], [.78, .16], [1, .82]]],
+    hip: [-.42, .48], lean: -.02, duck: 1.68, hands: [[.12, .84], [.06, .84]], feet: [[.33, .4], [.25, .38]] },
+  { id: 'nan', name: 'Nan Tuck', ride: 'Armchair', special: 'Steam lift', tip: 'Top-heavy. Hold jump in the air to hover.',
+    wheels: [[-.52, 0, .22], [.52, 0, .22]], mass: 3.4, com: [0, .16], speed: 11.8, torque: 10, spin: 4.8,
+    shapes: [[[-.62, .08], [.45, .08], [.45, .52], [-.62, .52]], [[-.72, .1], [-.36, .1], [-.42, 1.3], [-.8, 1.3]]],
+    hip: [-.14, .64], lean: -.06, duck: 1.42, hands: [[.24, .78], [.2, .78]], feet: [[.5, .16], [.42, .14]] },
+];
+
+/* ---------- Level building ---------- */
+class Track {
+  constructor() { this.x = -14; this.y = 0; this.pts = [[-14, 7], [-14, 0]]; this.chains = [this.pts]; this.items = []; this.go(0, 0); }
+  go(x, y) { this.x = x; this.y = y; const l = this.pts[this.pts.length - 1]; if (Math.hypot(l[0] - x, l[1] - y) > .02) this.pts.push([x, y]); return this; }
+  flat(d) { return this.go(this.x + d, this.y); }
+  line(dx, dy) { return this.go(this.x + dx, this.y + dy); }
+  curve(dx, dy) { const { x, y } = this, n = Math.max(4, Math.ceil(dx / .8)); for (let i = 1; i <= n; i++) { const t = i / n; this.go(x + dx * t, y + dy * t * t * (3 - 2 * t)); } return this; }
+  ramp(dx, dy) { const { x, y } = this, n = Math.ceil(dx / .6); for (let i = 1; i <= n; i++) { const t = i / n; this.go(x + dx * t, y + dy * t * t); } return this; }
+  bump(w, h) { const { x, y } = this, n = Math.ceil(w / .7); for (let i = 1; i <= n; i++) this.go(x + w * i / n, y + h * (1 - Math.cos(i / n * 6.28318)) / 2); return this; }
+  gap(dx, dy = 0) { this.pts.push([this.x, this.y - 40]); this.x += dx; this.y += dy; this.pts = [[this.x, this.y - 40], [this.x, this.y]]; this.chains.push(this.pts); return this; }
+  put(type, dx, h, o = {}) { this.items.push({ type, x: this.x + dx, h, ...o }); return this; }
+  buttons(dx, h, n = 1, step = 1.6, arc = 0) { for (let i = 0; i < n; i++) this.put('button', dx + i * step, h + (n > 1 ? arc * Math.sin(i / (n - 1) * Math.PI) : 0)); return this; }
+  end() { this.put('finish', 6, 0); this.flat(26); this.pts.push([this.x, this.y + 7]); return this; }
+}
+function groundAt(chains, x) {
+  let prev = null;
+  for (const c of chains) for (const p of c) {
+    if (p[1] < -39 + Math.min(...c.map(q => q[1])) - 0 && c.length < 2) continue;
+    if (prev && x >= prev[0] && x <= p[0] && p[0] > prev[0]) return prev[1] + (p[1] - prev[1]) * (x - prev[0]) / (p[0] - prev[0]);
+    prev = p;
+  }
+  return 0;
+}
+const surface = chains => chains.map(c => c.filter((p, i) => !((i === 0 || i === c.length - 1) && Math.abs(p[1] - (i ? c[i - 1] : c[1])[1]) > 6)));
+
+const LEVELS = [
+  { id: 'hem-3', name: 'Hem Lane', blurb: 'Learn fast', make(t) {
+    t.put('sign', 3, 0, { key: 'go' }).put('sign', 13, 0, { key: 'jump' }).flat(21).line(.02, .9).flat(7).put('sign', -3, 0, { key: 'duck' }).flat(5).put('press', 0, 0, { w: 1.6 }).buttons(0, .8).flat(8);
+    t.put('jack', 0, 0, { w: 1.2 }).flat(5).put('press', 0, 0, { w: 1.4 }).flat(6).put('sign', 0, 0, { key: 'dodge' }).flat(10).put('curtain', 0, 0).flat(8).buttons(-2, 1);
+    t.put('lift', 5, -.15, { w: 3.4, ay: 1.1, sp: 1.6 }).buttons(5, 3).gap(10, .5).flat(16).put('gun', 6, 0, { per: 1.35, pat: 'lh' }).buttons(-9, 2.6).flat(9);
+    t.put('sign', -4, 0, { key: 'spring' }).put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 15 }).buttons(12, 5, 3, 3).flat(9).put('jack', 0, 0, { w: 1.2 }).flat(4.5).put('press', 0, 0, { w: 1.6, top: 1.6 }).buttons(0, .8).flat(6).put('jack', 0, 0, { w: 1.2 }).flat(8);
+    t.put('bridge', 0, 0, { w: 9, crumble: true }).put('press', 4.5, 0, { w: 1.2 }).gap(9, 0).flat(10).put('curtain', 0, 0).flat(8).put('drop', 0, 0).end();
+  } },
+  { id: 'pins-3', name: 'Pincushion Pass', blurb: 'Something is following you', make(t) {
+    t.put('chaser', -13, 0, { v: 6.4 }).flat(22).put('pins', 0, 0, { w: 2.4 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(5).put('pins', 0, 0, { w: 2 }).buttons(1, 2.3).flat(9).put('press', 0, 0, { w: 1.6 }).flat(8);
+    t.curve(14, -5).flat(7).put('jack', 0, 0, { w: 1.4 }).flat(7).put('curtain', 0, 0).flat(9).line(.02, 1).flat(8).put('lift', 4.5, .2, { w: 3.2, ay: 1.4, sp: 1.8 }).buttons(4.5, 3).gap(9, .8).flat(9);
+    t.put('pins', 0, 0, { w: 2.4 }).flat(14).put('gun', 5, 0, { per: 1.2, pat: 'lhh' }).buttons(-6, .8).flat(10).put('bridge', 0, 0, { w: 12, crumble: true }).put('press', 4, 0, { w: 1.2 }).buttons(8, 1).gap(12, 0).flat(9);
+    t.put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 14 }).put('pins', 14, 4, { w: 1.6 }).buttons(11, 5).buttons(18, 5).flat(8).put('pins', 0, 0, { w: 2.2 }).flat(7).put('press', 0, 0, { w: 1.4, top: 1.5 }).flat(12).put('curtain', 0, 0).flat(9);
+    t.curve(14, -5).flat(7).put('pins', 0, 0, { w: 2.2 }).flat(8.5).put('press', 0, 0, { w: 1.6 }).flat(11).put('drop', 0, 0).flat(8).put('jack', 0, 0, { w: 1.2 }).buttons(-3, 1).end();
+  } },
+  { id: 'rotary-3', name: 'Rotary Club', blurb: 'Members need a thimble', make(t) {
+    t.flat(22).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, .5, { r: .9, ay: 0 }).buttons(0, 2.6).flat(7).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.2, ph: 2 }).flat(9);
+    t.put('sign', -4, 0, { key: 'key' }).put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 17 }).put('cutter', 16, 6.7, { r: .9, ay: 2.2, sp: 2.2 }).put('key', 22, 5).buttons(11, 5).flat(9).put('cutter', 0, .5, { r: .8, ay: 0 }).flat(5).put('press', 0, 0, { w: 1.4, top: 1.5 }).buttons(0, .8).flat(14);
+    t.put('gate', 0, 0).flat(8).put('curtain', 0, 0).flat(9).put('lift', 4, 0, { w: 3.2, ax: 1.6, sp: 1.7 }).put('cutter', 4, 5, { r: .8, ay: 0 }).put('lift', 11, .4, { w: 3, ay: 1.2, sp: 1.9 }).buttons(11, 3).gap(15, .5).flat(10);
+    t.put('cutter', 0, .5, { r: .9, ay: 0 }).flat(5.5).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, .5, { r: .9, ay: 0 }).flat(8).curve(14, -5).put('spool', -10, 4, { r: 1.1, at: 6, vx: 7 }).flat(7).put('curtain', 0, 0).buttons(4, 1).flat(9);
+    t.put('bridge', 0, 0, { w: 10, crumble: true }).put('cutter', 5, 3.7, { r: 1, ay: 2.4, sp: 2.3 }).gap(10, 0).flat(9).put('cutter', 0, .5, { r: 1, ay: 0 }).buttons(0, 2.8).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, 3.3, { r: 1.1, ay: 2.9, sp: 2.6 }).end();
+  } },
+  { id: 'bobbin-3', name: 'Bobbin Works', blurb: 'Now under fire', make(t) {
+    t.flat(22).put('needle', 0, 0, { per: 2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(12).put('gun', 5, 0, { per: 1.15, pat: 'lhlh' }).buttons(-6, 2.6).flat(9).line(.02, 1).flat(6).put('drop', 0, 0).flat(8);
+    t.put('lift', 4, .1, { w: 3.8, ay: .9, sp: 1.8 }).put('lift', 10.5, .9, { w: 3.8, ay: .9, sp: 1.8, ph: 1.2 }).buttons(4, 3.4).buttons(10.5, 4).gap(14.5, 1.4).flat(9).put('shears', 0, 6.2, { len: 5, amp: 1.15, sp: 2.4 }).flat(7).put('jack', 0, 0, { w: 1.2 }).flat(5).put('press', 0, 0, { w: 1.4 }).flat(8);
+    t.put('sign', -4, 0, { key: 'key' }).put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 18 }).put('needle', 17, 4, { per: 2.1 }).put('key', 23, 5).buttons(12, 5).flat(9).put('jack', 0, 0, { w: 1.2 }).flat(5).put('press', 0, 0, { w: 1.4, top: 1.5 }).buttons(0, .8).flat(14).put('gate', 0, 0).flat(9);
+    t.put('curtain', 0, 0).flat(8).put('bridge', 0, 0, { w: 11, crumble: true }).put('press', 3.5, 0, { w: 1.2 }).buttons(7, 1).gap(11, 0).flat(14).put('gun', 5, 0, { per: 1.1, pat: 'hhl' }).put('pins', 0, 0, { w: 1.8 }).flat(12);
+    t.curve(14, -5).flat(7).put('needle', 0, 0, { per: 1.9 }).flat(6).put('curtain', 0, 0).flat(8).put('pins', 0, 0, { w: 2 }).flat(6.5).put('press', 0, 0, { w: 1.6 }).buttons(0, .8).flat(6).put('drop', 0, 0).end();
+  } },
+  { id: 'unravel-3', name: 'The Long Unravel', blurb: 'You will not finish this', make(t) {
+    t.put('chaser', -14, 0, { v: 6.2 }).flat(18).put('jack', 0, 0, { w: 1.2 }).flat(5).put('press', 0, 0, { w: 1.4 }).flat(7).curve(20, -8).flat(7).put('curtain', 0, 0).flat(8).put('pins', 0, 0, { w: 2.4 }).buttons(1.2, 2.4).flat(9).put('press', 0, 0, { w: 1.6 }).flat(7);
+    t.put('lift', 4, 0, { w: 3.6, ay: .9, sp: 1.9 }).put('lift', 10, .5, { w: 3.6, ay: .9, sp: 1.9, ph: 1.2 }).buttons(10, 3.4).gap(14, 1).flat(16).put('gun', 5, 0, { per: 1.1, pat: 'lhlhh' }).put('cutter', 0, .5, { r: .8, ay: 0 }).flat(12);
+    t.put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 16 }).put('cutter', 17, 4.5, { r: .8, ay: 0 }).buttons(11, 5).buttons(21, 5).flat(8).put('press', 0, 0, { w: 1.4, top: 1.5 }).flat(7).put('pins', 0, 0, { w: 2 }).flat(16);
+    t.put('curtain', 0, 0).flat(8).put('bridge', 0, 0, { w: 14, crumble: true }).put('press', 4, 0, { w: 1.2 }).put('cutter', 10, 3.7, { r: .9, ay: 2.4, sp: 2 }).buttons(7, 1).gap(14, 0).flat(9).put('needle', 0, 0, { per: 1.9 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('drop', 0, 0).flat(8);
+    t.curve(16, -6).put('boost', 0, 0, { w: 4 }).flat(4).ramp(6, 2.2).buttons(3, 3, 2, 3).gap(11, -1.4).curve(11, -3).flat(9).put('curtain', 0, 0).flat(7).put('jack', 0, 0, { w: 1.4 }).flat(10).put('press', 0, 0, { w: 1.6 }).flat(8).put('cutter', 0, .5, { r: 1, ay: 0 }).buttons(0, 2.8).flat(8).put('drop', 0, 0).end();
+  } },
+];
+for (const L of LEVELS) {
+  const t = new Track(); L.make(t);
+  L.chains = t.chains; L.top = surface(t.chains); L.items = t.items;
+  for (const i of L.items) i.y = groundAt(L.top, i.x) + i.h;
+  L.finish = L.items.find(i => i.type === 'finish').x;
+  L.nButtons = L.items.filter(i => i.type === 'button').length;
+  L.minY = Math.min(...L.top.flat().map(p => p[1]));
+}
+
+/* ---------- World ---------- */
+const LEN = { ua: .34, la: .34, ul: .4, ll: .42 };
+const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+
+const CLEAR = 1.7, HAZ = 2, HAZARDS = { pins: 1, jack: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1 };
+class Game {
+  constructor(level, rider) {
+    this.L = LEVELS[level]; this.R = RIDERS[rider];
+    this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
+    this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
+    this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
+    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = [];
+    this.w = new pl.World({ gravity: V(0, -G) });
+    this.buildLevel(); this.buildRide();
+    for (const b of this.traps) if (HAZARDS[b.u.k]) this.filter(b, 0, HAZ, 0xffff);
+    this.w.on('begin-contact', c => this.q.push([c.getFixtureA().getBody(), c.getFixtureB().getBody(), 0]));
+    this.w.on('post-solve', (c, i) => {
+      const n = Math.max(i.normalImpulses[0] || 0, i.normalImpulses[1] || 0);
+      if (n > .3) this.q.push([c.getFixtureA().getBody(), c.getFixtureB().getBody(), n]);
+    });
+    this.save();
+  }
+  emit(type, x, y, o) { this.events.push({ type, x, y, ...o }); }
+  body(type, x, y, a, u, o) { const b = this.w.createBody({ type, position: V(x, y), angle: a || 0, ...o }); b.u = u; return b; }
+
+  filter(b, groupIndex, categoryBits, maskBits) { for (let f = b.getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex, categoryBits, maskBits }); }
+  buildLevel() {
+    const g = this.ground = this.body('static', 0, 0, 0, { k: 'ground' });
+    for (const c of this.L.chains) g.createFixture({ shape: new pl.Chain(c.map(p => V(p[0], p[1]))), friction: .95 });
+    for (const i of this.L.items) this['add_' + i.type]?.(i);
+  }
+  add_button(i) { this.buttons.push({ x: i.x, y: i.y, got: false }); }
+  add_pins(i) {
+    const b = this.body('static', i.x, i.y, 0, { k: 'pins', w: i.w }), n = Math.round(i.w / .4);
+    b.u.n = n;
+    for (let j = 0; j < n; j++) { const x = (j + .5) * i.w / n; b.createFixture({ shape: new pl.Polygon([V(x - .12, 0), V(x + .12, 0), V(x, .62)]), friction: .4 }); }
+    this.traps.push(b);
+  }
+  mover(i, u, f) { const [x, y, a] = f(0); const b = this.body('kinematic', x, y, a || 0, u); b.f = f; this.movers.push(b); this.traps.push(b); return b; }
+  add_cutter(i) {
+    const b = this.mover(i, { k: 'cutter', r: i.r, x0: i.x, y0: i.y, ay: i.ay }, t => [i.x, i.y + i.ay * Math.sin(t * (i.sp || 1) + (i.ph || 0)), -t * 7]);
+    b.createFixture({ shape: new pl.Circle(V(0, 0), i.r), friction: .3 });
+  }
+  // Low overhead: hot press. Duck. 'top' limits its height so it can sit under a shelf.
+  add_press(i) { const b = this.body('static', i.x, i.y, 0, { k: 'press', w: i.w, top: i.top }), h = i.top || 9; b.createFixture({ shape: new pl.Box(i.w / 2, h / 2, V(0, CLEAR + h / 2), 0) }); this.traps.push(b); }
+  // Full-height curtain of pins. Only a dodge gets through.
+  add_curtain(i) { const b = this.body('static', i.x, i.y, 0, { k: 'curtain' }); b.createFixture({ shape: new pl.Box(.12, 9, V(0, 9), 0) }); this.traps.push(b); }
+  add_shelf(i) { const b = this.body('static', i.x + i.w / 2, i.y - .2, 0, { k: 'shelf', w: i.w }); b.createFixture({ shape: new pl.Box(i.w / 2, .2), friction: .95 }); this.shelves.push(b); }
+  add_lift(i) { const b = this.mover(i, { k: 'lift', w: i.w }, t => [i.x + (i.ax || 0) * Math.sin(t * i.sp + (i.ph || 0)), i.y - .2 + (i.ay || 0) * Math.sin(t * i.sp + (i.ph || 0)), 0]); this.traps.pop(); b.createFixture({ shape: new pl.Box(i.w / 2, .2), friction: 1.2 }); this.shelves.push(b); }
+  add_gun(i) { this.guns.push({ x: i.x, y: i.y, per: i.per, pat: i.pat, n: 0, next: 0 }); }
+  add_gate(i) { const b = this.gate = this.body('static', i.x, i.y, 0, { k: 'gate' }); b.createFixture({ shape: new pl.Box(.25, 9, V(0, 9), 0) }); }
+  add_key(i) { this.key = { x: i.x, y: i.y, got: false }; }
+  add_chaser(i) {
+    let x = i.x, last = 0; const gy = q => groundAt(this.L.top, Math.max(q, .1)) + 2.2; let y = gy(x);
+    const b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6 }, t => { if (this.started && this.state === 'play') x = Math.max(x + i.v * DT, this.parts.torso.getPosition().x - 32); y += (gy(x) - y) * .06; return [x, y, -x / 1.2]; });
+    b.createFixture({ shape: new pl.Circle(V(0, 0), 2.6), isSensor: true });
+  }
+  // Ambush traps: they wait until the rider is close, strike, then reset. Bait them, back off, go.
+  add_jack(i) {
+    let b; b = this.mover(i, { k: 'jack', x0: i.x, y0: i.y, w: i.w, reach: 3.4, reset: 2.9 }, t => { const s = t - (b?.u.t0 ?? -9), h = s < .1 ? s / .1 : s < .75 ? 1 : s < 1 ? 1 - (s - .75) / .25 : 0; return [i.x, i.y - .8 + .8 * h, 0]; });
+    const n = b.u.n = Math.round(i.w / .4);
+    for (let j = 0; j < n; j++) { const x = (j + .5) * i.w / n - i.w / 2; b.createFixture({ shape: new pl.Polygon([V(x - .12, 0), V(x + .12, 0), V(x, .7)]), friction: .4 }); }
+  }
+  add_drop(i) {
+    let b; b = this.mover(i, { k: 'needle', x0: i.x, y0: i.y, reach: 3.6, reset: 2.8, warn: t => t - (b.u.t0 ?? -9) < 1.6 }, t => { const s = t - (b?.u.t0 ?? -9), h = s < .16 ? 1 - (s / .16) ** 2 : s < .5 ? 0 : s < 1.6 ? (s - .5) / 1.1 : 1; return [i.x, i.y + .2 + 4.1 * h, 0]; });
+    b.createFixture({ shape: new pl.Polygon([V(-.34, .5), V(-.1, 0), V(.1, 0), V(.34, .5)]) });
+    b.createFixture({ shape: new pl.Box(.34, 2.4, V(0, 2.9), 0) });
+  }
+  add_needle(i) {
+    const per = i.per, low = i.low || .15, hi = 4.2;
+    const f = t => { const p = ((t + (i.ph || 0)) % per) / per; let h; if (p < .58) h = 1; else if (p < .64) h = 1 - ((p - .58) / .06) ** 2; else if (p < .72) h = 0; else h = (p - .72) / .28; return [i.x, i.y + low + (hi - low) * h, 0]; };
+    const b = this.mover(i, { k: 'needle', x0: i.x, y0: i.y, warn: t => ((t + (i.ph || 0)) % per) / per > .46 && ((t + (i.ph || 0)) % per) / per < .64 }, f);
+    b.createFixture({ shape: new pl.Polygon([V(-.34, .5), V(-.1, 0), V(.1, 0), V(.34, .5)]) });
+    b.createFixture({ shape: new pl.Box(.34, 2.4, V(0, 2.9), 0) });
+  }
+  add_shears(i) {
+    const b = this.mover(i, { k: 'shears', len: i.len }, t => [i.x, i.y, i.amp * Math.sin(t * i.sp + (i.ph || 0))]);
+    b.createFixture({ shape: new pl.Polygon([V(-.42, -i.len + 1.7), V(0, -i.len), V(.42, -i.len + 1.7)]) });
+    b.createFixture({ shape: new pl.Box(.07, i.len / 2 - .9, V(0, -i.len / 2 + .9), 0), isSensor: true });
+  }
+  add_spool(i) { this.latent.push(i); }
+  add_spring(i) { this.springs.push({ x: i.x, y: i.y, vy: i.vy, hit: 9 }); }
+  add_boost(i) { this.boosts.push({ x: i.x, y: i.y, w: i.w }); }
+  add_blocks(i) {
+    for (let r = 0; r < i.n; r++) { const b = this.body('dynamic', i.x + (r % 2 ? .06 : -.04), i.y + .36 + r * .72, 0, { k: 'block', c: r }); b.createFixture({ shape: new pl.Box(.35, .35), density: .35, friction: .5 }); this.props.push(b); }
+  }
+  add_bridge(i) {
+    const n = Math.round(i.w / 1), w = i.w / n; let prev = this.ground;
+    for (let j = 0; j < n; j++) {
+      const b = this.body('dynamic', i.x + (j + .5) * w, i.y - .1, 0, { k: 'plank', w, j, cr: i.crumble, js: [] }); b.createFixture({ shape: new pl.Box(w / 2 + .02, .1), density: 7, friction: .9 });
+      const jt = this.w.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: -.16, upperAngle: .16 }, prev, b, V(i.x + j * w, i.y - .1))); this.props.push(b); b.u.js.push(jt); prev.u.js?.push(jt); prev = b;
+    }
+    prev.u.js.push(this.w.createJoint(new pl.RevoluteJoint({}, prev, this.ground, V(i.x + i.w, i.y - .1))));
+  }
+
+  /* ---------- Vehicle and rag doll ---------- */
+  buildRide() {
+    const R = this.R, ox = 0, oy = R.wheels[0][2] + .03, filterGroupIndex = -1;
+    const at = p => V(ox + p[0], oy + p[1]);
+    const ch = this.ch = this.body('dynamic', ox, oy, 0, { k: 'ride' }, { angularDamping: 1.2 });
+    for (const s of R.shapes) this.back = ch.createFixture({ shape: new pl.Polygon(s.map(p => V(p[0], p[1]))), density: 1, friction: .35, restitution: .1, filterGroupIndex });
+    this.weigh();
+    this.wheels = R.wheels.map(([x, y, r]) => {
+      const b = this.body('dynamic', ox + x, oy + y, 0, { k: 'wheel', r });
+      b.createFixture({ shape: new pl.Circle(V(0, 0), r), density: .55 / (Math.PI * r * r), friction: 1.5, restitution: .08, filterGroupIndex });
+      b.j = this.w.createJoint(new pl.WheelJoint({ frequencyHz: 7, dampingRatio: .75, enableMotor: true, motorSpeed: 0, maxMotorTorque: 0 }, ch, b, b.getPosition(), V(0, 1)));
+      return b;
+    });
+
+    const parts = this.parts = {}, hp = { head: 100, torso: 130, ua: 75, la: 60, ul: 85, ll: 70 };
+    const part = (id, kind, x, y, a, shape, mass) => {
+      const b = this.body('dynamic', x, y, a, { k: 'part', id, kind, hp: hp[kind], on: true }, { angularDamping: .6 });
+      b.createFixture({ shape, density: 1, friction: .55, restitution: .15, filterGroupIndex });
+      b.setMassData({ mass, center: V(0, 0), I: Math.max(b.getInertia() / b.getMass() * mass, .004) });
+      return parts[id] = b;
+    };
+    const joint = (a, b, p, lo, hi, tq) => b.j = this.w.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: lo, upperAngle: hi, referenceAngle: 0, enableMotor: true, motorSpeed: 0, maxMotorTorque: tq }, a, b, p));
+    const [hx, hy] = at(R.hip).x !== undefined ? [ox + R.hip[0], oy + R.hip[1]] : [0, 0], la = -R.lean;
+    const up = d => { const [x, y] = rot(0, d, la); return [hx + x, hy + y]; };
+    const T = part('torso', 'torso', ...up(.28), la, new pl.Box(.17, .3), 1.1);
+    const H = part('head', 'head', ...up(.84), la * .3, new pl.Circle(V(0, 0), .27), .55);
+    joint(T, H, V(...up(.6)), -.6, .6, .8);
+    const limb = (side, up1, lo1, from, to, l1, l2, sgn, lim1, lim2, m1, m2, w) => {
+      const dx = to[0] - from[0], dy = to[1] - from[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - .005), th = Math.atan2(dy, dx) + Math.PI / 2;
+      const al = Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)), a1 = th + sgn * al;
+      const [kx, ky] = rot(0, -l1, a1), k = [from[0] + kx, from[1] + ky], a2 = Math.atan2(to[1] - k[1], to[0] - k[0]) + Math.PI / 2;
+      const A = part(up1 + side, up1, (from[0] + k[0]) / 2, (from[1] + k[1]) / 2, a1, new pl.Box(w, l1 / 2), m1);
+      const [ex, ey] = rot(0, -l2, a2), end = [k[0] + ex, k[1] + ey];
+      const B = part(lo1 + side, lo1, (k[0] + end[0]) / 2, (k[1] + end[1]) / 2, a2, new pl.Box(w, l2 / 2), m2);
+      joint(T, A, V(...from), ...lim1, .25); joint(A, B, V(...k), ...lim2, .18);
+      return [B, end];
+    };
+    this.grips = [];
+    const grip = (a, b, p) => this.grips.push(this.w.createJoint(new pl.RevoluteJoint({}, a, b, p)));
+    let feet = R.feet;
+    if (R.crank) {
+      const [cx, cy, cr] = R.crank; feet = [[cx + cr, cy], [cx - cr, cy]];
+      const c = this.crank = this.body('dynamic', ox + cx, oy + cy, 0, { k: 'crank' });
+      c.createFixture({ shape: new pl.Circle(V(0, 0), .1), density: 6, filterGroupIndex, isSensor: true });
+      c.j = this.w.createJoint(new pl.RevoluteJoint({ enableMotor: true, maxMotorTorque: 6, motorSpeed: 0 }, ch, c, c.getPosition()));
+    }
+    ['F', 'B'].forEach((s, i) => {
+      const [arm, hand] = limb(s, 'ua', 'la', up(.5), [ox + R.hands[i][0], oy + R.hands[i][1]], LEN.ua, LEN.la, -1, [-1.2, 3], [-.05, 3.05], .16, .14, .075);
+      const [leg, foot] = limb(s, 'ul', 'll', up(.02), [ox + feet[i][0], oy + feet[i][1]], LEN.ul, LEN.ll, 1, [-.7, 2.5], [-2.6, .05], .26, .22, .09);
+      grip(ch, arm, V(...hand)); grip(this.crank || ch, leg, V(...foot));
+    });
+    this.seat = this.w.createJoint(new pl.WeldJoint({ frequencyHz: 7, dampingRatio: .7 }, ch, T, V(hx, hy)));
+    this.ride = [ch, ...this.wheels, ...(this.crank ? [this.crank] : [])];
+    this.all = [...this.ride, ...Object.values(parts)];
+  }
+  weigh() { const R = this.R; this.ch.setMassData({ mass: R.mass, center: V(...R.com), I: R.mass * (.42 + R.com[0] ** 2 + R.com[1] ** 2) }); }
+  // Folding at the hip; Nan's chair back drops flat with her.
+  crouch(on) {
+    this.fold = Math.max(0, Math.min(1, (this.fold || 0) + (on ? 1 : -1) * DT / .13));
+    if (this.seat) this.seat.m_referenceAngle = -this.R.lean - (this.R.duck - this.R.lean) * this.fold;
+    const flat = this.fold > .5; if (this.R.shapes.length < 2 || flat === !!this.flat) return;
+    this.flat = flat; const p = flat ? [[-1.1, .3], [-.5, .1], [-.5, .5], [-1.1, .7]] : this.R.shapes[1];
+    this.ch.destroyFixture(this.back); this.back = this.ch.createFixture({ shape: new pl.Polygon(p.map(q => V(q[0], q[1]))), density: 1, friction: .35, restitution: .1, filterGroupIndex: -1, filterMaskBits: this.dodge > 0 ? 0xffff & ~HAZ : 0xffff }); this.weigh();
+  }
+  get connected() { return this.attached ? this.all : Object.values(this.parts).filter(b => b.u.on); }
+  alive() { return this.state === 'play'; }
+  limbs() { return ['uaF', 'uaB', 'ulF', 'ulB'].filter(k => this.parts[k].u.on && this.parts[k.replace('u', 'l').replace('ll', 'll')].u.on).length; }
+
+  letGo(jump, why) {
+    if (!this.attached) return;
+    this.attached = false;
+    for (const j of [...this.grips, this.seat]) this.w.destroyJoint(j);
+    this.grips = [];
+    for (const b of this.wheels) b.j?.enableMotor(false);
+    if (this.crank) this.crank.j.enableMotor(false);
+    if (jump) for (const b of Object.values(this.parts)) if (b.u.on) { const v = b.getLinearVelocity(), [x, y] = rot(1.5, 7.5, this.ch.getAngle() * .5); b.setLinearVelocity(V(v.x + x, v.y + y)); }
+    const p = this.parts.torso.getPosition(); this.emit(jump ? 'eject' : 'thrown', p.x, p.y, { why });
+  }
+  eject() { if (this.alive()) this.letGo(true); }
+  sever(b) {
+    const u = b.u; if (!u.on || !b.j) return;
+    const p = b.getWorldPoint(V(0, u.kind === 'head' ? -.24 : .18));
+    this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true;
+    const kid = { ua: 'la', ul: 'll' }[u.kind]; if (kid) this.parts[kid + u.id.slice(-1)].u.on = false;
+    b.applyAngularImpulse(Math.sin(this.t * 91) * .06);
+    this.emit('rip', p.x, p.y, { part: u.kind });
+    if (u.kind === 'head') this.die('head');
+  }
+  hurt(b, d, why) {
+    const u = b.u; if (u.hp <= 0) return;
+    u.hp -= d; const p = b.getPosition();
+    if (d > 6) this.emit('ouch', p.x, p.y, { d });
+    if (u.hp > 0) return;
+    if (u.kind === 'torso') { u.burst = true; this.emit('burst', p.x, p.y); this.die('torso'); } else this.sever(b);
+  }
+  die(why) { if (this.state !== 'play') return; this.letGo(false); this.state = 'dead'; this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
+  popWheel(b) { if (!b.j) return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
+
+  save() { for (let b = this.w.getBodyList(); b; b = b.getNext()) { const p = b.getPosition(); b.px = p.x; b.py = p.y; b.pa = b.getAngle(); } }
+
+  step() {
+    this.save();
+    const I = this.state === 'play' ? this.input : { back: this.state === 'won' }, R = this.R, dt = DT, ch = this.ch, T = this.parts.torso;
+    this.t += dt; this.cool -= dt; this.springCool -= dt; this.wriggle -= dt;
+    if (I.go || I.back || I.left || I.right || I.jump || I.duck) this.started = true;
+    if (this.state === 'play' && this.started) this.time += dt;
+
+    const play0 = this.state === 'play', front = (this.attached ? ch : T).getPosition().x;
+    for (const { u } of this.movers) if (u.reach && this.state === 'play' && Math.abs(front - u.x0) < u.reach && this.t - (u.t0 ?? -9) > u.reset) { u.t0 = this.t; this.emit('ambush', u.x0, u.y0); }
+    for (const { u } of this.props) if (u.cr && u.hit && this.t - u.hit > .42 && u.js.length) { for (const j of u.js) if (!j.gone) { j.gone = true; this.w.destroyJoint(j); } u.js = []; this.emit('snap', u.x, u.y); }
+    for (const b of this.movers) { const [x, y, a] = b.f(this.t), p = b.getPosition(); b.setLinearVelocity(V((x - p.x) / dt, (y - p.y) / dt)); b.setAngularVelocity((a - b.getAngle()) / dt); }
+    this.latent = this.latent.filter(i => {
+      if (T.getPosition().x < i.x + 13 + i.at) return true;
+      const b = this.body('dynamic', i.x, i.y, 0, { k: 'spool', r: i.r }); b.createFixture({ shape: new pl.Circle(V(0, 0), i.r), density: 1.1, friction: .8, restitution: .1 });
+      b.setLinearVelocity(V(i.vx, 0)); b.px = i.x; b.py = i.y; b.pa = 0; this.props.push(b); this.emit('spool', i.x, i.y); return false;
+    });
+
+    // Riders keep their own balance: they tilt to match the ground ahead, in the air too.
+    let lean = (I.left ? 1 : 0) - (I.right ? 1 : 0);
+    if (!lean && this.attached) {
+      const p = ch.getPosition(), top = this.L.top, gx = p.x + ch.getLinearVelocity().x * .2, s = p.y - groundAt(top, p.x) > 3 ? 0 : Math.atan2(groundAt(top, gx + .6) - groundAt(top, gx - .6), 1.2);
+      const e = Math.max(-.5, Math.min(.5, s)) - ch.getAngle() - ch.getAngularVelocity() * .18; lean = e > .15 ? 1 : e < -.15 ? -1 : 0;
+    }
+    // Dodge: slip behind the scenery for half a second. Blades and pins miss you.
+    this.dodgeCool -= dt;
+    if (I.dodge && !this.heldDodge && this.dodgeCool <= 0 && play0) {
+      this.dodge = .5; this.dodgeCool = 2.4; for (const b of this.all) this.filter(b, -1, 1, 0xffff & ~HAZ);
+      if (this.attached) for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(Math.min(14, v.x + 2.5), v.y)); }
+      const p = T.getPosition(); this.emit('dodge', p.x, p.y);
+    } else if (this.dodge > 0 && (this.dodge -= dt) <= 0) for (const b of this.all) this.filter(b, -1, 1, 0xffff);
+    this.heldDodge = I.dodge;
+    this.shoot(front);
+    const play = this.state === 'play';
+    if (this.attached) {
+      let ground = 0;
+      for (const w of this.wheels) {
+        if (!w.j) continue;
+        for (let c = w.getContactList(); c; c = c.next) if (c.contact.isTouching()) { ground++; break; }
+        const drive = I.go ? 1 : I.back ? -.45 : 0, sp = w.getAngularVelocity(), want = -drive * R.speed / w.u.r;
+        w.j.setMotorSpeed(drive ? want : 0);
+        w.j.setMaxMotorTorque(drive ? ((drive > 0 ? sp < want : sp > want) ? .5 : R.torque * w.u.r * 1.5) : .12);
+        if (I.back && ch.getLinearVelocity().x > 1.5) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
+      }
+      this.grounded = ground;
+      if (this.crank) this.crank.j.setMotorSpeed(I.go ? -9 : I.back ? 5 : 0);
+      const w = ch.getAngularVelocity();
+      if (lean) { const e = lean * R.spin - w; ch.applyTorque(Math.max(-34, Math.min(34, e * 14)), true); }
+      else if (!ground) ch.applyTorque(-w * 2.2, true);
+      this.jet = false; this.crouch(I.duck);
+      this.air = ground ? 0 : this.air + dt; if (ground && this.cool <= 0) this.twice = false;
+      const press = I.jump && !this.held, lift = vy => { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, Math.max(v.y * .3, 0) + vy)); } const p = ch.getPosition(); this.emit('hop', p.x, p.y - .3); };
+      if (press) this.want = .12; this.want = (this.want || 0) - dt;
+      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .3; this.want = 0; this.air = 1; this.rise = true; lift(6.6); }
+      else if (press && R.id === 'pip' && !this.twice && this.cool <= 0) { this.twice = true; this.cool = .3; this.want = 0; lift(6); }
+      else if (I.jump && !press && R.id !== 'pip' && !ground && this.cool < .05 && this.fuel > 0) {
+        this.jet = true; this.fuel = Math.max(0, this.fuel - dt / (R.id === 'baron' ? .8 : 1));
+        const v = ch.getLinearVelocity(), [x, y] = R.id === 'baron' ? [v.x < 15 ? 16 : 0, 7] : [3, v.y < 2.5 ? 19 : 8];
+        for (const b of this.all) { const m = b.getMass(); b.applyForce(V(x * m, y * m), b.getWorldCenter(), true); }
+      }
+      if (this.rise && !I.jump && this.cool > .02) { this.rise = false; for (const b of this.all) { const v = b.getLinearVelocity(); if (v.y > 0) b.setLinearVelocity(V(v.x, v.y * .62)); } } else if (this.cool <= 0) this.rise = false;
+      if (R.id === 'pip') this.fuel = this.twice ? 0 : 1; else if (ground) this.fuel = Math.min(1, this.fuel + dt / .8);
+      const f = this.seat.getReactionForce(1 / dt); if (f.length() > 900) this.letGo(false, 'force');
+    } else if (play) {
+      // On your own: flop, roll and wriggle toward the finish.
+      let touch = 0;
+      for (const b of this.connected) for (let c = b.getContactList(); c; c = c.next) if (c.contact.isTouching() && c.other.u.k !== 'part') { touch++; break; }
+      const v = T.getLinearVelocity(), dir = (I.go ? 1 : 0) - (I.back ? 1 : 0);
+      if (dir) { T.applyTorque(-dir * 5, true); if (touch && Math.abs(v.x) < 3.2) for (const b of this.connected) b.applyForce(V(dir * 9 * b.getMass(), 0), b.getWorldCenter(), true); }
+      this.fuel = Math.max(0, Math.min(1, 1 - this.wriggle / .9));
+      if (I.jump && this.wriggle <= 0 && touch) { this.wriggle = .9; for (const b of this.connected) { const q = b.getLinearVelocity(); b.setLinearVelocity(V(q.x + dir * 1.6, Math.max(q.y, 0) + 4.8)); } const p = T.getPosition(); this.emit('hop', p.x, p.y - .3); }
+    }
+
+    this.held = I.jump;
+    const tp = (this.attached ? ch : T).getPosition();
+    for (const s of this.springs) {
+      s.hit += dt;
+      if (this.springCool <= 0 && Math.abs(tp.x - s.x) < .95 && tp.y - s.y < 1 && tp.y > s.y - .4) {
+        this.springCool = .6; s.hit = 0;
+        for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(Math.max(v.x, 6.5), s.vy)); if (this.attached) b.setAngularVelocity(b.getAngularVelocity() * .3); }
+        this.emit('spring', s.x, s.y);
+      }
+    }
+    for (const s of this.boosts) if (tp.x > s.x && tp.x < s.x + s.w && Math.abs(tp.y - s.y) < 1.2) for (const b of this.connected) { const v = b.getLinearVelocity(); if (v.x < 16) b.setLinearVelocity(V(v.x + 34 * dt, v.y)); if (this.t % .1 < dt) this.emit('zip', tp.x, tp.y - .3); }
+
+    this.q.length = 0;
+    this.w.step(dt, 10, 8);
+    this.unsink();
+    for (const [a, b, n] of this.q) { this.touch(a, b, n); this.touch(b, a, n); }
+    // Seams that are stretched too far give way.
+    for (const b of Object.values(this.parts)) if (b.j && b.u.kind !== 'torso' && b.j.getReactionForce(1 / dt).length() > 700) this.sever(b);
+
+    const hp = this.parts.head.getPosition();
+    for (const b of this.buttons) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; this.got++; this.emit('button', b.x, b.y); }
+    if (this.key && !this.key.got && this.state === 'play' && Math.min(Math.hypot(tp.x - this.key.x, tp.y + .4 - this.key.y), Math.hypot(hp.x - this.key.x, hp.y - this.key.y)) < 1.4) { this.key.got = true; this.gate.setActive(false); this.gate.u.open = this.t; this.emit('key', this.key.x, this.key.y); }
+    const p = T.getPosition();
+    if (this.chaser && this.state === 'play') { const c = this.chaser.getPosition(); if (Math.hypot(p.x - c.x, p.y - c.y) < 2.7) { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; } }
+    if (this.state === 'play') {
+      if (p.x > this.L.finish) { this.state = 'won'; this.endT = this.t; this.emit('won', p.x, p.y); }
+      else if (p.y < groundAt(this.L.top, p.x) - 9) (this.killer = 'fell', this.die('fell'));
+    }
+  }
+  // Pin guns: 'l' shots you jump, 'h' shots you duck.
+  shoot(x) {
+    for (const g of this.guns) if (this.state === 'play' && x > g.x - 21 && x < g.x - 3 && this.t > g.next) {
+      const low = g.pat[g.n++ % g.pat.length] === 'l', y = g.y + (low ? .4 : 1.7), b = this.body('kinematic', g.x - .6, y, 0, { k: 'bolt', low, die: this.t + 3 });
+      b.createFixture({ shape: new pl.Box(.42, .07), isSensor: true }); this.filter(b, 0, HAZ, 0xffff); b.setLinearVelocity(V(-9, 0)); b.px = g.x - .6; b.py = y; b.pa = 0; this.bolts.push(b); g.next = this.t + g.per; this.emit('shot', g.x, y);
+    }
+    this.bolts = this.bolts.filter(b => { if (this.t < b.u.die) return true; this.w.destroyBody(b); return false; });
+  }
+  // The ground is a thin line, so a heavy squash can push things through it. Put them back on top.
+  unsink() {
+    for (const b of [...this.all, ...this.props]) {
+      if (b.u.k === 'plank') continue;
+      const p = b.getPosition(), on = this.L.top.find(t => p.x > t[0][0] + .6 && p.x < t[t.length - 1][0] - .6); if (!on) continue;
+      const y = groundAt([on], p.x); if (p.y > y - .06) continue;
+      if (Math.abs(groundAt([on], p.x - .5) - groundAt([on], p.x + .5)) > 1) continue;
+      const v = b.getLinearVelocity(); b.setPosition(V(p.x, y + .1)); b.setLinearVelocity(V(v.x * .8, Math.max(0, v.y)));
+    }
+  }
+  touch(a, b, n) {
+    const u = a.u, o = b.u; if (u.k === 'part' && this.state === 'play') this.killer = o.k;
+    if (u.k === 'plank' && u.cr && !u.hit && o.k !== 'plank' && o.k !== 'ground') { u.hit = this.t; const p = a.getPosition(); u.x = p.x; u.y = p.y; }
+    if (u.k === 'wheel') { if (((HAZARDS[o.k] && o.k !== 'needle' && o.k !== 'shears' && o.k !== 'press')) && this.state !== 'won') this.popWheel(a); else if (n / a.getMass() > 42) this.popWheel(a); else if (n > 6) { const p = a.getPosition(); this.emit('thud', p.x, p.y - u.r, { n }); } return; }
+    if (u.k === 'block' && n > 1.2) { const p = a.getPosition(); this.emit('knock', p.x, p.y); return; }
+    if (u.k !== 'part' || this.state === 'won') return;
+    const major = u.kind === 'head' || u.kind === 'torso';
+    if (o.k === 'cutter' || o.k === 'curtain' || o.k === 'bolt') { if (this.dodge <= 0) this.hurt(a, 200); return; }
+    if (o.k === 'press') { if (!n) { this.hurt(a, u.kind === 'head' ? 100 : major ? 70 : 60); if (this.attached) this.letGo(false, 'press'); } return; }
+    if ((o.k === 'pins' || o.k === 'jack') && !n) { this.hurt(a, major ? 60 : 80); if (this.attached) this.letGo(false); return; }
+    if (o.k === 'shears' && !n) { if (b.getAngularVelocity() ** 2 > .2) this.hurt(a, major ? 75 : 200); return; }
+    if (!n) return;
+    const dv = n / Math.max(a.getMass(), .3);
+    if (major && dv > 13 && this.attached) this.letGo(false, 'hit ' + u.kind + ' on ' + o.k);
+    const T0 = o.k === 'needle' ? 4 : 8.5;
+    if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
+  }
+}
+root.Sim = { RIDERS, LEVELS, Game, groundAt, DT };
+})(typeof window !== 'undefined' ? window : globalThis);
