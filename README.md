@@ -27,6 +27,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `index.html`: page, menus and styles
 - `main.js`: controls, sound and menus
 - `race.js`: online races
+- `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
 - `sim.js`: physics and levels
 - `draw.js`: art
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)

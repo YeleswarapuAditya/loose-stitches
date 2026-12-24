@@ -18,6 +18,14 @@ const LOOK = {
 const seed = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const dark = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
+// Same answer as Sim.groundAt, found by halving, because the scenery asks for hundreds of heights a frame.
+const flat = new Map();
+function ground(L, x) {
+  let p = flat.get(L); if (!p) flat.set(L, p = L.top.flat()); let a = 0, b = p.length - 1; if (x < p[0][0] || x > p[b][0]) return 0;
+  while (b - a > 1) { const m = a + b >> 1; if (p[m][0] < x) a = m; else b = m; }
+  return p[a][1] + (p[b][1] - p[a][1]) * (x - p[a][0]) / (p[b][0] - p[a][0] || 1);
+}
+
 let c;
 const fill = f => { c.fillStyle = f; c.fill(); };
 const line = (s, w) => { c.strokeStyle = s; c.lineWidth = w; c.stroke(); };
@@ -35,6 +43,7 @@ function button(x, y, r, col, a = 0) {
   c.restore();
 }
 function tuft(x, y, r) { for (let i = 0; i < 5; i++) { const a = i * 1.26; circ(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .62); fill(i % 2 ? '#fff' : '#efe6ea'); } }
+const DASH = 'rgba(255,255,255,.3)', SHADE = THEMES.map(T => [dark(T.ground, .87), dark(T.ground, .74), dark(T.edge, .78)]);
 function capsule(l, w, col) { c.lineCap = 'round'; seg(0, l / 2, 0, -l / 2, dark(col, .62), w + .05); seg(0, l / 2, 0, -l / 2, col, w); c.beginPath(); c.moveTo(w * .22, l / 2); c.lineTo(w * .22, -l / 2); dash('rgba(255,255,255,.3)', .016, .05, .05); c.lineCap = 'butt'; }
 
 /* ---------- Rag dolls ---------- */
@@ -130,10 +139,20 @@ function armrest(g) { at(g.ch, () => { rr(-.42, .5, .74, .2, .1); fill('#3c2d78'
 
 let alpha = 1, S = 1;
 function at(b, f) { c.save(); c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
+const now = b => { const p = b.getPosition(); return { x: b.px + (p.x - b.px) * alpha, y: b.py + (p.y - b.py) * alpha }; };
+// A soft shadow on whatever is underneath: ground, shelf, lift or bridge. It fades with height, so jumps are easier to judge.
+function shadow(o, g) {
+  const q = now(o.attached ? o.ch : o.parts.torso); let y = solid(g.L, q.x, 0) ? ground(g.L, q.x) : -1e9; if (y > q.y + .5) return;
+  for (const b of g.shelves) { const p = now(b); if (Math.abs(p.x - q.x) < b.u.w / 2 && p.y + .2 < q.y + .3) y = Math.max(y, p.y + .2); }
+  for (const b of g.props) if (b.u.k === 'plank') { const p = now(b); if (Math.abs(p.x - q.x) < b.u.w / 2 + .1 && p.y < q.y + .3) y = Math.max(y, p.y + .1); }
+  const h = Math.max(0, q.y - y), k = 1 - h / 7; if (k <= 0) return;
+  c.save(); c.globalAlpha = .3 * k; c.beginPath(); c.ellipse(q.x, y - .05, 1.05 * (.55 + .45 * k), .1, Math.atan2(ground(g.L, q.x + .5) - ground(g.L, q.x - .5), 1) * (h < 1.5 && Math.abs(y - ground(g.L, q.x)) < .1 ? 1 : 0), 0, TAU); fill('#0b1020'); c.restore();
+}
 function doll(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
-  const p = g.ch.getPosition(), q = g.attached ? p : g.parts.torso.getPosition(), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
+  const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
   c.save(); if (away) { c.translate(q.x, q.y + .35 * away); c.scale(1 - .22 * away, 1 - .22 * away); c.translate(-q.x, -q.y); c.globalAlpha = 1 - .45 * away; }
+  if (g.squash && g.attached) { const s = Math.max(-.14, Math.min(.16, g.squash)), y = q.y - g.wheels[0].u.r; c.translate(q.x, y); c.scale(1 + s * .6, 1 - s); c.translate(-q.x, -y); }
   for (const w of g.wheels) if (id !== 'pip') wheel(w, id);
   const paint = {
     armB: () => limb(g, id, 'B', 1), armF: () => limb(g, id, 'F', 1), legB: () => limb(g, id, 'B', 0), legF: () => limb(g, id, 'F', 0),
@@ -157,16 +176,22 @@ function backdrop(W, H, T, cam) {
   const hill = (col, base, amp, par, f) => {
     const off = cam.x * par, y = x => H * base + cam.y * par * .7 - amp * H * (.55 * Math.sin((x + off) * f) + .45 * Math.sin((x + off) * f * 2.3 + 1));
     c.beginPath(); c.moveTo(-20, H + 20); for (let x = -20; x <= W + 20; x += 14) c.lineTo(x, y(x)); c.lineTo(W + 20, H + 20); fill(col);
+    c.beginPath(); for (let x = -20 - off % 14; x <= W + 20; x += 14) c.lineTo(x, y(x) + 9); c.lineDashOffset = off % 22; c.globalAlpha = .4; dash(T.cloud, 2, 12, 10); c.globalAlpha = 1; c.lineDashOffset = 0;
   };
   hill(T.far, .56, .08, 6, .0036); hill(T.near, .73, .06, 13, .0052);
 }
 function tree(x, y, k, T) {
+  if (k % 5 === 0) { // a bush
+    c.beginPath(); for (const [i, j, r] of [[-.45, .2, .36], [.05, .38, .48], [.5, .2, .34]]) { c.moveTo(x + i + r, y + j); c.arc(x + i, y + j, r, 0, TAU); } fill(T.tree);
+    c.beginPath(); c.arc(x + .05, y + .38, .36, .5, 2.6); return dash(DASH, .035, .09, .08);
+  }
   const h = 1.2 + seed(k) * 1.5, w = .45 + seed(k + 3) * .3; seg(x, y, x, y + h * .5, T.tree, .1);
   c.beginPath(); if (k % 3) { c.moveTo(x - w, y + h * .35); c.quadraticCurveTo(x - w * .4, y + h * .8, x, y + h * 1.25); c.quadraticCurveTo(x + w * .4, y + h * .8, x + w, y + h * .35); c.closePath(); } else c.ellipse(x, y + h * .8, w, h * .45, 0, 0, TAU);
   fill(T.tree);
+  c.beginPath(); if (k % 3) { c.moveTo(x, y + h * .42); c.lineTo(x, y + h * 1.12); } else c.ellipse(x, y + h * .8, w * .76, h * .45 - w * .24, 0, 0, TAU); dash(DASH, .035, .1, .09);
 }
 function terrain(L, T, x0, x1, bottom) {
-  for (let k = Math.floor(x0 / 6.5) - 1; k * 6.5 < x1 + 2; k++) { if (seed(k + 77) < .3) continue; const x = k * 6.5 + seed(k) * 3; if (x < -12 || solid(L, x, 1.1) === null) continue; tree(x, Sim.groundAt(L.top, x) - .1, k + 100, T); }
+  for (let k = Math.floor(x0 / 6.5) - 1; k * 6.5 < x1 + 2; k++) { if (seed(k + 77) < .2) continue; const x = k * 6.5 + seed(k) * 3; if (x < -12 || solid(L, x, 1.1) === null) continue; tree(x, ground(L, x) - .1, k + 100, T); }
   L.chains.forEach((ch, i) => {
     const p = L.top[i], a = p[0], b = p[p.length - 1]; if (b[0] < x0 - 1 && i < L.chains.length - 1 || a[0] > x1 + 1 && i) return;
     c.beginPath();
@@ -175,11 +200,28 @@ function terrain(L, T, x0, x1, bottom) {
     if (i === L.chains.length - 1) { c.lineTo(b[0], b[1] + 7); c.lineTo(b[0] + 60, b[1] + 7); c.lineTo(b[0] + 60, bottom); } else c.lineTo(b[0], bottom);
     c.closePath(); fill(T.ground);
     c.save(); c.clip();
+    // Two deeper layers of cloth, each with its own seam
+    const l = Math.max(x0 - 1, i ? a[0] : -60), r = Math.min(x1 + 1, i < L.chains.length - 1 ? b[0] : 1e9), [under, lower, trim] = SHADE[THEMES.indexOf(T)];
+    [[1.7, .22, .62, under], [4.1, .35, .37, lower]].forEach(([d, amp, f, col]) => {
+      const y = x => ground(L, x) - d + amp * Math.sin(x * f + d), from = Math.floor(l) - 1;
+      c.beginPath(); c.moveTo(from, bottom - 9); for (let x = from; x <= r + 1; x++) c.lineTo(x, y(x)); c.lineTo(r + 1, bottom - 9); c.closePath(); fill(col);
+      c.beginPath(); for (let x = from; x <= r + 1; x++) c.lineTo(x, y(x) - .16); c.lineDashOffset = from; c.globalAlpha = .28; dash(T.edge, .04, .22, .18); c.globalAlpha = 1; c.lineDashOffset = 0;
+    });
     for (let k = Math.floor(x0 / 4) - 1; k * 4 < x1 + 3; k++) {
-      const x = k * 4 + seed(k + 5) * 2, y = Sim.groundAt(L.top, x) - 1.9 - seed(k + 8) * 2.6, s = .5 + seed(k + 2) * .55;
-      { c.save(); c.translate(x, y); c.rotate(seed(k) - .5); rr(-s, -s * .75, s * 2, s * 1.5, .12); fill(T.deep); c.restore(); }
+      const x = k * 4 + seed(k + 5) * 2, y = ground(L, x) - 2.6 - seed(k + 8) * 2.4, s = .4 + seed(k + 2) * .4;
+      c.save(); c.translate(x, y); c.rotate(seed(k) - .5);
+      if (seed(k + 31) < .4) { circ(0, 0, s * .6); fill(T.deep); circ(0, 0, s * .42); line(under, .05); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { circ(i * s * .13, j * s * .13, s * .07); fill(under); } } // a lost button
+      else { rr(-s, -s * .75, s * 2, s * 1.5, .12); fill(T.deep); rr(-s + .1, -s * .75 + .1, s * 2 - .2, s * 1.5 - .2, .06); c.globalAlpha = .35; dash(T.edge, .035, .12, .1); c.globalAlpha = 1; } // a patch
+      c.restore();
     }
+    // The hem folds down the side of a gap, and its lower edge is cut with pinking shears
+    c.globalAlpha = .55; if (i) seg(a[0], a[1], a[0], bottom, trim, .36); if (i < L.chains.length - 1) seg(b[0], b[1], b[0], bottom, trim, .36); c.globalAlpha = 1;
+    const z0 = Math.floor(l * 4) - 1; c.beginPath(); for (let n = z0; n <= r * 4 + 1; n++) c.lineTo(n / 4, ground(L, n / 4) - (n % 2 ? .42 : .25)); for (let n = Math.ceil(r * 4) + 1; n >= z0; n -= 2) c.lineTo(n / 4, ground(L, n / 4)); c.closePath(); fill(trim);
     c.restore();
+    for (let k = Math.floor(l / 1.7); k < r / 1.7; k++) { // loose thread ends along the top
+      if (seed(k + 51) < .45) continue; const x = k * 1.7 + seed(k + 13), s = .12 + seed(k + 19) * .14; if (x < a[0] + .3 || x > b[0] - .3 && i < L.chains.length - 1) continue; const y = ground(L, x) - .03;
+      c.beginPath(); for (const o of [-.7, .1, .8]) { c.moveTo(x + o * .06, y); c.quadraticCurveTo(x + o * .06, y + s * .7, x + o * s, y + s * (1.2 - Math.abs(o) * .3)); } line(T.edge, .045);
+    }
     const top = d => { c.beginPath(); let on = 0; for (let j = 0; j < p.length; j++) { if (p[j + 1] && p[j + 1][0] < x0 - 1) continue; on++ ? c.lineTo(p[j][0], p[j][1] - d) : c.moveTo(p[j][0], p[j][1] - d); if (p[j][0] > x1 + 1) break; } };
     c.lineJoin = 'round'; top(.13); line(T.edge, .26); c.globalAlpha = .7; top(.13); dash(T.stitch, .035, .2, .2); c.globalAlpha = 1;
   });
@@ -214,7 +256,7 @@ function props(g, T, x0, x1, t) {
     if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
     if (u.k === 'press') { const h = u.top || 14, y = p.y + 1.7; if (!u.top) { rr(p.x - .16, y + .9, .32, h, .05); fill(STEEL); seg(p.x - .05, y + .9, p.x - .05, y + h, STEEL2, .08); } rr(p.x - u.w / 2 + .12, y + .25, u.w - .24, u.top ? h - .25 : .85, .12); fill('#36405a'); rr(p.x - u.w / 2 + .22, y + .42, u.w - .44, .3, .08); fill(INK); rr(p.x - u.w / 2, y, u.w, .3, .06); fill(STEEL); rr(p.x - u.w / 2, y, u.w, .13, .05); fill(RED); for (let i = 0; i < 3; i++) { const o = (t * .9 + i / 3) % 1; c.globalAlpha = (1 - o) * .6; circ(p.x + (i - 1) * u.w * .3, y - .1 - o * .5, .07 + o * .1); fill('#fff'); } c.globalAlpha = 1; }
     if (u.k === 'jack') { const up = p.y - u.y0; for (let j = 0; j < u.n; j++) { const x = u.x0 + (j + .5) * u.w / u.n - u.w / 2; c.beginPath(); c.ellipse(x, u.y0 - .08, .09, .045, 0, 0, TAU); fill('#1a0a1e'); if (up > -.68) { const h = up + .72; poly([[x - .07, u.y0 - .06], [x + .07, u.y0 - .06], [x, u.y0 + h - .04]]); fill(STEEL); poly([[x - .07, u.y0 - .06], [x, u.y0 - .06], [x, u.y0 + h - .04]]); fill('#fff'); } } }
-    if (u.k === 'cutter') { if (u.ay) { seg(u.x0, u.y0 - u.ay, u.x0, u.y0 + u.ay + 14, T.near, .1); } at(b, () => blade(u.r)); }
+    if (u.k === 'cutter') { if (u.ay) { let y = solid(g.L, u.x0, .1) ? ground(g.L, u.x0) : u.y0 - u.ay - u.r; for (const s of g.shelves) { const q = s.getPosition(); if (Math.abs(q.x - u.x0) < s.u.w / 2 && q.y < u.y0) y = Math.max(y, q.y + .2); } seg(u.x0, y, u.x0, u.y0 + u.ay + 14, T.tree, .1); rr(u.x0 - .3, y - .03, .6, .16, .06); fill(T.tree); } at(b, () => blade(u.r)); }
     if (u.k === 'shears') at(b, () => {
       circ(0, 0, .16); fill(INK); c.save(); c.translate(0, -u.len); 
       for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, 0); c.lineTo(s * .44, 1.7); c.lineTo(s * .06, 2.3); c.closePath(); fill(s < 0 ? '#f6f9ff' : STEEL2); c.beginPath(); c.ellipse(s * .42, 3.35, .32, .62, -s * .28, 0, TAU); line(RED2, .24); c.beginPath(); c.ellipse(s * .42, 3.35, .32, .62, -s * .28, 0, TAU); line(RED, .16); }
@@ -237,7 +279,7 @@ function props(g, T, x0, x1, t) {
   }
   for (const [i, b] of g.buttons.entries()) if (!b.got && see(b.x)) { const y = b.y + Math.sin(t * 3 + i) * .07; circ(b.x, y, .42); fill('rgba(255,255,255,.35)'); button(b.x, y, .3, GOLD, Math.sin(t * 1.4 + i) * .5); }
   const f = g.L.finish; if (see(f, 6)) {
-    const y = Sim.groundAt(g.L.top, f); c.save(); c.translate(f, y); 
+    const y = ground(g.L, f); c.save(); c.translate(f, y); 
     for (const x of [-1.9, 1.9]) { rr(x - .14, 0, .28, 4, .1); fill(INK); circ(x, 4.05, .26); fill(GREEN); }
     c.beginPath(); c.moveTo(-1.9, 3.75); c.quadraticCurveTo(0, 3.2, 1.9, 3.75); c.lineTo(1.9, 2.75); c.quadraticCurveTo(0, 2.2, -1.9, 2.75); c.closePath(); fill('#fff'); c.save(); c.clip(); c.fillStyle = INK; for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) c.fillRect(-1.95 + i * .33, 2.2 + j * .33, .33, .33); c.restore();
     c.beginPath(); c.moveTo(-1.9, 3.75); c.quadraticCurveTo(0, 3.2, 1.9, 3.75); line(INK, .08); c.restore();
@@ -245,11 +287,11 @@ function props(g, T, x0, x1, t) {
 }
 function signs(g, T, text) {
   for (const i of g.L.items) if (i.type === 'sign') {
-    const s = text(i.key, g.R); if (!s) continue; const fs = Math.max(.42, 15 / S); c.save(); c.translate(i.x, i.y); 
-    c.font = `600 ${fs}px Lexend, sans-serif`; const w = Math.max(...s.map(q => c.measureText(q).width)) + fs * 1.5, h = s.length * fs * 1.2 + fs * .9, y = 2.1;
+    const s = text(i.key, g.R); if (!s) continue; const fs = Math.max(.34, 14 / S); c.save(); c.translate(i.x, i.y); 
+    c.font = `600 ${fs}px Lexend, sans-serif`; const w = Math.max(...s.map(q => c.measureText(q).width)) + fs * 1.9, h = s.length * fs * 1.2 + fs * 1.1, y = 2.1;
     seg(-w * .3, 0, -w * .3, y + .1, INK, .1); seg(w * .3, 0, w * .3, y + .1, INK, .1);
-    rr(-w / 2, y, w, h, .16); fill('#fff');
-    c.scale(1, -1); c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; s.forEach((q, k) => c.fillText(q, 0, -(y + h - fs * .45 - (k + .52) * fs * 1.2))); c.restore();
+    rr(-w / 2, y - .06, w, h, .14); fill('rgba(20,30,60,.22)'); rr(-w / 2, y, w, h, .14); fill('#fff'); rr(-w / 2 + .09, y + .09, w - .18, h - .18, .08); dash('#b9c3d4', .03, .1, .08);
+    c.scale(1, -1); c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; s.forEach((q, k) => c.fillText(q, 0, -(y + h - fs * .55 - (k + .52) * fs * 1.2))); c.restore();
   }
 }
 
@@ -259,12 +301,14 @@ function spray(kind, x, y, n, o = {}) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = (o.v || 3) * (.3 + Math.random()); bits.push({ kind, x, y, vx: Math.cos(a) * v + (o.vx || 0), vy: Math.sin(a) * v + (o.vy || 0), r: (o.r || .12) * (.6 + Math.random() * .8), a, t: 0, life: (o.life || 2) * (.6 + Math.random() * .7), col: o.cols ? o.cols[i % o.cols.length] : '#fff' }); }
   if (bits.length > 220) bits.splice(0, bits.length - 220);
 }
+const ring = (x, y, col) => bits.push({ kind: 'ring', x, y, vx: 0, vy: 0, r: .35, a: 0, t: 0, life: .35, col });
+const streak = (x, y, vx, col = '#fff') => bits.push({ kind: 'streak', x, y, vx, vy: 0, r: .5 + Math.random() * .7, a: 0, t: 0, life: .3, col });
 function shout(x, y, s) { const l = bits.find(b => b.kind === 'text'); if (l && l.t < .45) return; bits = bits.filter(b => b.kind !== 'text'); bits.push({ kind: 'text', s, x, y, vx: 0, vy: 1.6, t: 0, life: .9, a: (Math.random() - .5) * .3 }); }
 function tick(dt, g) {
   for (const b of bits) {
-    b.t += dt; if (b.rest) continue; const gr = { fluff: -5, scrap: -9, dust: -1, bubble: 1.2, steam: 2.5, text: 0 }[b.kind], dr = { fluff: 1.6, bubble: 1.5, steam: 1.5, dust: 2 }[b.kind] || .2;
+    b.t += dt; if (b.rest) continue; const gr = { fluff: -5, scrap: -9, dust: -1, bubble: 1.2, steam: 2.5 }[b.kind] || 0, dr = { fluff: 1.6, bubble: 1.5, steam: 1.5, dust: 2 }[b.kind] || .2;
     b.vy += gr * dt; b.vx *= 1 - dr * dt; b.vy *= 1 - dr * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt;
-    if ((b.kind === 'fluff' || b.kind === 'scrap') && b.vy < 0) { const y = Sim.groundAt(g.L.top, b.x); if (b.y < y + b.r * .5 && b.y > y - .6 && solid(g.L, b.x, 0)) { b.y = y + b.r * .5; b.rest = true; } }
+    if ((b.kind === 'fluff' || b.kind === 'scrap') && b.vy < 0) { const y = ground(g.L, b.x); if (b.y < y + b.r * .5 && b.y > y - .6 && solid(g.L, b.x, 0)) { b.y = y + b.r * .5; b.rest = true; } }
   }
   bits = bits.filter(b => b.t < b.life);
 }
@@ -274,7 +318,9 @@ function drawBits() {
     if (b.kind === 'fluff') { circ(b.x - b.r * .4, b.y, b.r * .8); fill('#e9dfe6'); circ(b.x + b.r * .3, b.y + b.r * .2, b.r * .85); fill('#fff'); }
     else if (b.kind === 'scrap') { c.save(); c.translate(b.x, b.y); c.rotate(b.a * 3); c.fillStyle = b.col; c.fillRect(-b.r, -b.r * .4, b.r * 2, b.r * .8); c.restore(); }
     else if (b.kind === 'bubble') { circ(b.x, b.y, b.r); fill('rgba(255,255,255,.55)'); line('#fff', .03); }
-    else if (b.kind === 'text') { c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.scale(1, -1); c.font = `800 ${Math.max(.6, 20 / S)}px Lexend, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = .16; c.strokeText(b.s, 0, 0); c.fillStyle = '#fff'; c.fillText(b.s, 0, 0); c.restore(); }
+    else if (b.kind === 'text') { c.save(); c.translate(b.x, b.y); c.rotate(b.a); const e = Math.min(1, b.t / .16) - 1, pop = 1 + 2.9 * e ** 3 + 1.9 * e ** 2; c.scale(Math.max(.01, pop), -Math.max(.01, pop)); c.font = `800 ${Math.max(.6, 20 / S)}px Lexend, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = .16; c.strokeText(b.s, 0, 0); c.fillStyle = '#fff'; c.fillText(b.s, 0, 0); c.restore(); }
+    else if (b.kind === 'ring') { c.globalAlpha = 1 - k; circ(b.x, b.y, b.r + .7 * (1 - (1 - k) ** 2)); line(b.col, .12 * (1 - k)); }
+    else if (b.kind === 'streak') { c.globalAlpha = .7 * (1 - k); c.lineCap = 'round'; seg(b.x - b.r, b.y, b.x + b.r, b.y, b.col, .05); c.lineCap = 'butt'; }
     else { c.globalAlpha *= .6; circ(b.x, b.y, b.r * (1 + k * 2)); fill(b.kind === 'dust' ? b.col : '#fff'); }
   }
   c.globalAlpha = 1;
@@ -290,14 +336,19 @@ function flag(g, who, mine, taken) {
 }
 
 window.Draw = {
-  THEMES, spray, shout, tick, clear() { bits = []; },
+  THEMES, spray, shout, ring, streak, tick, clear() { bits = []; },
   frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
     c = ctx; alpha = a; S = cam.z; const T = THEMES[Sim.LEVELS.indexOf(g.L)], t = g.t;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); for (const o of others) doll(o); props(g, T, x0, x1, t); doll(g); drawBits();
+    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); shadow(g, g); doll(g); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
+  },
+  // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
+  iris(ctx, k, x, y, W, H, dpr, level) {
+    c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); const far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) * 1.1, r = 70 + (far - 70) * k * k, n = 44;
+    c.beginPath(); c.rect(0, 0, W, H); for (let i = 0; i <= n * 2; i++) { const a = -i / n * Math.PI, q = i % 2 ? r : r * .93; i ? c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : c.moveTo(x + q, y); } c.closePath(); c.fillStyle = SHADE[level][2]; c.fill('evenodd');
   },
   face(cv, id) { const s = c; c = cv.getContext('2d'); const n = cv.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.translate(n * .46, n * .56); c.scale(n / .82, -n / .82); head(id, 'happy'); c = s; },
 };
