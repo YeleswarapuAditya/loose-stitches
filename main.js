@@ -7,7 +7,7 @@ let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, musi
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 // Coins buy riders, and finishing the first five levels opens the rest. Adding ?preview to the address opens everything, to look around without earning it.
 const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
-const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => save.best[l.id]).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
+const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => save.best[l.id] || save.best[l.id.replace('-4', '-3')]).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
 const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = 0; };
 settleSave();
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
@@ -87,6 +87,8 @@ const react = {
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
+  lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.THEMES[LEVELS.indexOf(g.L)].edge] }); shake = Math.max(shake, .25); },
+  flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.6, 'Nope!'); },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
   dead() { diedAt = performance.now(); slowdown(.68, 1.25); cardAt = .95; tone(400, 80, .7, 'sawtooth', .12); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
@@ -122,7 +124,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[0, 'gggbgggcRgggxgcebgjggjggdddkgjjkgddcgggggxegjggjgggcjjgbgggggcdggdgeLRdggbgkxdbgbgegbgbggbbbbbgLgbxggbRdRkbgxggggb'], [1, 'gggdxgggggggRcjjggdddjgcgLgggggxxgjjggggLjgeLggbgggggggggjgddxdjggbgLkkkggdxxdgbbbLbxkbgbgRxggcggg']];
+const RUNS = [[0, 'gggedgggggggggjgggjjjgggdddjjgdgjjdgddbdgggxbgjjgjgggegjgjbbdbgggccgdgdgjjgggbbdjggggjjgggxbbggbgggdbjbxbggggggbgggjjcgggggggg'], [1, 'ggggggjgggggggggkggjbggggdddjggggjgddddcdddddddggggbgdcggxbcbjjggggjgggjgjgddbbbjggkgdgggggbxbdbbggggggjjbddddgggbgjjcggggxbbbbgbjgbbbggbgggggggxbbggkgggggggjjdbgggggg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -139,7 +141,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Run over', spool: 'Flattened' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Run over', spool: 'Flattened' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);

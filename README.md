@@ -18,7 +18,7 @@ On a phone, use the on-screen buttons.
 
 ## Levels, coins and riders
 
-Five levels are open from the start. Finishing all five opens five more.
+Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away.
 
 A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
 
