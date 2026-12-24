@@ -1,14 +1,18 @@
 // Loose Stitches: menus, controls, sound, camera and the main loop.
 {
-const $ = id => document.getElementById(id), { RIDERS, LEVELS, Game, DT } = Sim;
+const $ = id => document.getElementById(id), { RIDERS, LEVELS, FIRST, Game, DT } = Sim;
 const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'loose-stitches';
-let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true };
+let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [] };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
-if (!RIDERS[save.rider]) save.rider = 0; if (!LEVELS[save.level]) save.level = 0;
+// Coins buy riders, and finishing the first five levels opens the rest. Adding ?preview to the address opens everything, to look around without earning it.
+const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
+const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => save.best[l.id]).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
+const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = 0; };
+settleSave();
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0;
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1; // look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
 
 /* ---------- Sound ---------- */
@@ -40,6 +44,8 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10];
 const TUNES = [
   { key: 48, scale: MAJOR, beat: .27, chords: [0, 5, 3, 4] }, { key: 45, scale: MINOR, beat: .235, chords: [0, 5, 2, 4] }, { key: 50, scale: MAJOR, beat: .25, chords: [0, 3, 1, 4] },
   { key: 43, scale: MINOR, beat: .29, chords: [0, 3, 5, 4] }, { key: 47, scale: MINOR, beat: .22, chords: [0, 6, 5, 4] },
+  { key: 52, scale: MAJOR, beat: .24, chords: [0, 4, 5, 3] }, { key: 46, scale: MAJOR, beat: .21, chords: [0, 1, 3, 4] }, { key: 41, scale: MINOR, beat: .32, chords: [0, 1, 0, 4] },
+  { key: 53, scale: MAJOR, beat: .33, chords: [0, 2, 3, 3] }, { key: 45, scale: MINOR, beat: .205, chords: [0, 5, 6, 4] },
 ];
 const LINES = ['4.2.0.2.', '4..56.4.', '7.6.4.2.', '4...2.1.', '..2.4.2.', '4..56.7.', '9.7.6.4.', '2...4...']; // scale steps above the key, one per half beat
 let step8 = 0, nextNote = 0;
@@ -63,13 +69,16 @@ function music() {
 const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
 const quiet = {};
 const react = {
-  button(e) { const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
+  button(e) {
+    if (mode !== 'title') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
+    const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
   rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); slowdown(.4, .32); Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); shake = .5; },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
   thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
   knock(e) { tone(260 + Math.random() * 160, 140, .07, 'square', .08); },
   dodge(e) { for (let i = 0; i < 7; i++) Draw.streak(e.x - Math.random() * 1.5, e.y - .7 + i * .24, -3); hiss(.35, 900, .4, .7); tone(900, 300, .25, 'sine', .15); Draw.spray('scrap', e.x, e.y, 8, { v: 3, r: .07, life: .6, cols: SCRAPS }); },
+  armour(e) { [1900, 1240, 2500].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .16, i * .015)); hiss(.1, 5000, .4); Draw.ring(e.x, e.y, '#a9b4cd'); Draw.spray('scrap', e.x, e.y, 14, { v: 6, r: .1, life: 1.4, cols: ['#a9b4cd', '#56607c', '#eef2f9'] }); Draw.shout(e.x, e.y + 1.3, 'Clang!'); shake = .5; },
   shot() { tone(900, 260, .1, 'square', .22); hiss(.06, 2500, .3); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.shout(e.x, e.y + 1, 'Gate open!'); },
   hop(e) { spring -= 1.6; hiss(.1, 1100, .14); tone(240, 520, .13, 'triangle', .22); Draw.spray('dust', e.x, e.y, 6, { v: 2, r: .1, life: .5 }); },
   spring(e) { spring -= 2.4; Draw.ring(e.x, e.y + .4, '#16a870'); tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); Draw.shout(e.x - 1.2, e.y + 1.2, 'Sproing!'); },
@@ -91,7 +100,7 @@ const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: '
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
-function load() { g = new Game(save.level, save.rider); g.regrow = Race.room ? 3 : 0; settle(); skyline(); }
+function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
@@ -103,7 +112,7 @@ function play() {
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
-function menu() { over = false; show('menu'); mode = 'menu'; load(); drawMenu(); }
+function menu() { over = false; look = -1; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
 function resume() { mode = 'play'; show('hud'); }
 function pause() {
@@ -131,19 +140,24 @@ function band(kind, head, say, main, key, act, extra = {}) {
   show('band');
 }
 const FATE = { press: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Run over', spool: 'Flattened' };
+// What this try earned, and whether that is enough for a new rider
+function purse() {
+  if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
+  return ` You keep ${earned} ${earned === 1 ? 'coin' : 'coins'}${next ? `, enough to unlock ${next.name}` : ''}.`;
+}
 function finish() {
   if (Race.room && g.state === 'dead') return play();
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
-    return band('lose', FATE[g.killer] || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length], `Try ${tries() + 1}`, touch ? '' : 'Space', play, { at, far });
+    return band('lose', FATE[g.killer] || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), `Try ${tries() + 1}`, touch ? '' : 'Space', play, { at, far });
   }
-  const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t;
+  const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, shut = !more();
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   if (Race.room) return;
-  const n = save.level + 1 < LEVELS.length;
-  band('win', g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds on try ${tries()}${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}`, n ? 'Next level' : 'All done', touch ? '' : 'Enter', n ? () => { save.level++; play(); } : title,
-    { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} buttons`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
+  const fresh = shut && more(), i = save.level, n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
+  band('win', fresh ? 'Five new levels are open' : g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds on try ${tries()}${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
+    { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
 }
 
 /* ---------- Races ---------- */
@@ -158,7 +172,7 @@ Race.on.room = () => {
   if (Race.room.level !== save.level) { save.level = Race.room.level; if (mode === 'menu') load(); }
   if (mode === 'title') menu(); else if (mode === 'menu') drawMenu();
 };
-Race.on.start = () => { save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = false; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
+Race.on.start = () => { look = -1; save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = false; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
 Race.on.end = ({ winner, why, best }) => {
   release(); $('count').hidden = true; mode = 'pause'; over = true;
   const won = winner === Race.room.me, rows = best.sort((a, b) => (b.id === winner) - (a.id === winner) || b.at - a.at).map(b => `${called(b.id)} ${b.at}%`).join(', ');
@@ -174,12 +188,12 @@ $('jback').onclick = () => { title(); $('race').focus({ preventScroll: true }); 
 $('jhost').onclick = () => { wake(); joining(true); jsay('Opening a race\u2026'); Race.host(save.rider, save.level); };
 $('jform').onsubmit = e => { e.preventDefault(); wake(); join(Race.cleanCode($('jcode').value)); };
 $('share').onclick = async () => {
-  const url = location.href.split('#')[0] + '#race=' + Race.room.code, b = $('share'), say = s => { b.textContent = s; setTimeout(() => { b.textContent = touch ? 'Send link' : 'Copy link'; }, 1800); };
+  const url = location.href.split(/[?#]/)[0] + '#race=' + Race.room.code, b = $('share'), say = s => { b.textContent = s; setTimeout(() => { b.textContent = touch ? 'Send link' : 'Copy link'; }, 1800); };
   if (touch && navigator.share) { try { await navigator.share({ title: 'Loose Stitches', text: 'Race me!', url }); } catch {} return; }
   try { await navigator.clipboard.writeText(url); say('Copied'); } catch { say('Use the code'); }
 };
 function lobby() {
-  const r = Race.room; $('room').hidden = !r; $('mhead').textContent = r ? 'Race' : 'Pick a ride and a level'; $('play').disabled = false; $('play').textContent = 'Start'; if (!r) return;
+  const r = Race.room; $('room').hidden = !r; $('mhead').textContent = r ? 'Race' : 'Ride and level'; $('play').disabled = false; $('play').textContent = 'Start'; if (!r) return;
   $('code').textContent = r.code; if ($('share').textContent !== 'Copied') $('share').textContent = touch ? 'Send link' : 'Copy link';
   $('players').innerHTML = r.players.map(p => `<li><i style="background:${Race.PLAYERS[p.id].col}"></i>${Race.PLAYERS[p.id].name}<span>${p.id === r.me ? 'you, ' : ''}${RIDERS[p.rider].name}${p.wins ? `, ${p.wins} won` : ''}</span></li>`).join('');
   const wait = r.racing ? 'You\'re in the next race' : r.players.length < 2 ? 'Waiting for another rider' : r.host ? '' : 'Waiting for Blue to start';
@@ -198,15 +212,28 @@ function raceTick() {
 
 /* ---------- Menu ---------- */
 function drawMenu() {
-  $('riders').innerHTML = RIDERS.map((r, i) => `<button data-r="${i}" aria-pressed="${i === save.rider}"><canvas width="140" height="140"></canvas>${r.name}<small>${r.ride}</small></button>`).join('');
+  const at = look >= 0 ? look : save.rider;
+  $('purse').lastElementChild.textContent = save.coins; $('purse').setAttribute('aria-label', `${save.coins} coins`);
+  $('riders').innerHTML = RIDERS.map((r, i) => { const own = mineToRide(i); return `<button data-r="${i}" class="${own ? '' : 'shut'}" aria-pressed="${i === at}"><canvas width="140" height="140"></canvas>${r.name}<small>${own ? r.ride : `<i class="coin"></i>${r.cost}`}</small></button>`; }).join('');
   document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
-  $('tip').textContent = RIDERS[save.rider].tip;
-  $('levels').innerHTML = LEVELS.map((l, i) => { const b = best(i), n = save.tries[l.id]; return `<button data-l="${i}" aria-pressed="${i === save.level}"><i style="background:${Draw.THEMES[i].edge}">${i + 1}</i><span>${l.name}</span><small>${b ? b.t.toFixed(1) + 's' + (b.all && b.whole ? ', perfect' : '') : n ? `${n} ${n === 1 ? 'try' : 'tries'}, unbeaten` : l.blurb}</small></button>`; }).join('');
+  $('tip').textContent = RIDERS[at].tip;
+  const all = more() || Race.room?.level >= FIRST; $('levels').className = all ? 'many' : ''; $('locked').hidden = all; $('locked').lastElementChild.textContent = `Finish all five to open ${LEVELS.length - FIRST} more. ${done5()} of ${FIRST} done.`;
+  $('levels').innerHTML = LEVELS.slice(0, all ? LEVELS.length : FIRST).map((l, i) => { const b = best(i), n = save.tries[l.id]; return `<button data-l="${i}" aria-pressed="${i === save.level}"><i style="background:${Draw.THEMES[i].edge}">${i + 1}</i><span>${l.name}</span><small>${b ? b.t.toFixed(1) + 's' + (b.all && b.whole ? ', perfect' : '') : n ? `${n} ${n === 1 ? 'try' : 'tries'}, unbeaten` : all ? 'Not tried yet' : l.blurb}</small></button>`; }).join('');
   lobby();
+  if (look >= 0) { const r = RIDERS[look], short = r.cost - save.coins; $('play').disabled = short > 0; $('play').textContent = short > 0 ? `${r.name} needs ${short} more ${short === 1 ? 'coin' : 'coins'}` : `Unlock ${r.name} for ${r.cost} coins`; }
 }
-$('riders').onclick = e => { const b = e.target.closest('button'); if (b) { save.rider = +b.dataset.r; keep(); load(); drawMenu(); Race.rider(save.rider); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[save.rider].focus({ preventScroll: true }); } };
+$('riders').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.r;
+  if (mineToRide(i)) { look = -1; save.rider = i; keep(); } else look = i;
+  load(); drawMenu(); if (look < 0) Race.rider(i); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[i].focus({ preventScroll: true });
+};
+function buy() {
+  const r = RIDERS[look]; if (mineToRide(look) || save.coins < r.cost) return;
+  save.coins -= r.cost; save.owned.push(r.id); save.rider = look; look = -1; keep(); load(); drawMenu(); Race.rider(save.rider);
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .2, i * .08)); const p = g.ch.getPosition(); Draw.spray('scrap', p.x, p.y + 2.4, 40, { v: 5, vy: 3, r: .1, life: 2.4, cols: SCRAPS });
+}
 $('levels').onclick = e => { const b = e.target.closest('button'); if (b) { save.level = +b.dataset.l; keep(); load(); drawMenu(); Race.level(save.level); wake(); tone(500, 700, .1, 'triangle', .2); $('levels').children[save.level].focus({ preventScroll: true }); } };
-$('play').onclick = () => { if ($('play').disabled) return; wake(); landscape(); Race.room ? Race.start() : play(); };
+$('play').onclick = () => { if ($('play').disabled) return; wake(); if (look >= 0) return buy(); landscape(); Race.room ? Race.start() : play(); };
 $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
 $('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
@@ -219,7 +246,7 @@ $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels()
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
   document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute); $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
-  $('try').textContent = Race.room ? life : tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special;
+  $('try').textContent = Race.room ? life : tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special; $('fuel').parentElement.hidden = !(g.R.jet || g.R.id === 'pip' || g.R.armour); $('pname').previousElementSibling.hidden = !!g.R.armour;
 }
 
 /* ---------- Controls ---------- */
@@ -271,6 +298,11 @@ const SIGNS = {
   duck: () => [touch ? 'Hold Duck' : 'Hold Down to duck', touch ? 'under hot presses' : 'under hot presses'],
   dodge: () => [touch ? 'Tap Dodge to slip' : 'Shift to slip', 'through the pins'],
   spring: () => ['Bounce for the high road,', 'or jump over the spring'],
+  wind: () => ['The wind here pushes.', 'Green gusts lift you.'],
+  slick: () => ['Satin is slippery.', 'Brake early.'],
+  loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
+  dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
+  moon: () => ['Jumps go twice as high here.', 'Duck to come down.'],
   key: () => ['The gate ahead is locked.', 'The thimble is up high.'],
 };
 
@@ -323,7 +355,7 @@ function move(dt) {
     const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall);
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
-    if (g.jet) { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
+    if (g.jet && g.R.jet !== 'float') { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
@@ -344,7 +376,7 @@ function hud() {
   $('way').querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
   $('got').textContent = g.got;
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
-  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / 2.4)); $('fuel').style.transform = `scaleX(${g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready);
+  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / (g.R.slip || 2.4))); $('fuel').style.transform = `scaleX(${g.R.armour ? +g.armour : g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready);
 }
 function rolling() {
   if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
