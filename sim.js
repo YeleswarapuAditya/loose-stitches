@@ -18,6 +18,13 @@ const RIDERS = [
     hip: [-.14, .64], lean: -.06, duck: 1.42, hands: [[.24, .78], [.2, .78]], feet: [[.5, .16], [.42, .14]] },
 ];
 
+// How each ride comes apart after a fatal crash. Each piece is a cut-out of the whole, in the ride's own coordinates. The first piece keeps the ride's own body.
+const PIECES = {
+  pip: [[[-.08, -.2], [.85, -.2], [.85, .4], [.55, .41], [.55, .98], [-.08, .98]], [[-.8, -.2], [-.08, -.2], [-.08, .98], [-.8, .98]], [[.55, .41], [1.05, .41], [1.05, 1.05], [.55, 1.05]]],
+  baron: [[[-.36, 0], [.24, 0], [.36, .3], [.26, .55], [.42, 1.2], [-.3, 1.2], [-.22, .7], [-.4, .4]], [[-1.2, 0], [-.36, 0], [-.4, .4], [-.22, .7], [-.3, 1.2], [-1.2, 1.2]], [[.24, 0], [1.2, 0], [1.2, 1.2], [.42, 1.2], [.26, .55], [.36, .3]]],
+  nan: [[[-.8, 0], [-.12, 0], [-.2, .2], [-.05, .53], [-.8, .53]], [[-.12, 0], [.6, 0], [.6, .53], [-.05, .53], [-.2, .2]], [[-1.15, .53], [-.3, .53], [-.3, 1.6], [-1.15, 1.6]], [[-.3, .5], [.42, .5], [.42, .75], [-.3, .75]]],
+};
+
 /* ---------- Level building ---------- */
 class Track {
   constructor() { this.x = -14; this.y = 0; this.pts = [[-14, 7], [-14, 0]]; this.chains = [this.pts]; this.items = []; this.go(0, 0); }
@@ -100,7 +107,7 @@ class Game {
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
-    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = [];
+    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9;
     this.w = new pl.World({ gravity: V(0, -G) });
     this.buildLevel(); this.buildRide();
     for (const b of this.traps) if (HAZARDS[b.u.k]) this.filter(b, 0, HAZ, 0xffff);
@@ -254,7 +261,7 @@ class Game {
 
   letGo(jump, why) {
     if (!this.attached) return;
-    this.attached = false;
+    this.attached = false; this.offT = this.t;
     for (const j of [...this.grips, this.seat]) this.w.destroyJoint(j);
     this.grips = [];
     for (const b of this.wheels) b.j?.enableMotor(false);
@@ -266,7 +273,8 @@ class Game {
   sever(b) {
     const u = b.u; if (!u.on || !b.j) return;
     const p = b.getWorldPoint(V(0, u.kind === 'head' ? -.24 : .18));
-    this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true;
+    this.threads.push({ a: b.j.getBodyA(), b, p: b.j.getLocalAnchorA().clone(), q: b.j.getLocalAnchorB().clone(), t: this.t, snap: 0 });
+    this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true; u.tornT = this.t;
     const kid = { ua: 'la', ul: 'll' }[u.kind]; if (kid) this.parts[kid + u.id.slice(-1)].u.on = false;
     b.applyAngularImpulse(Math.sin(this.t * 91) * .06);
     this.emit('rip', p.x, p.y, { part: u.kind });
@@ -279,7 +287,36 @@ class Game {
     if (u.hp > 0) return;
     if (u.kind === 'torso') { u.burst = true; this.emit('burst', p.x, p.y); this.die('torso'); } else this.sever(b);
   }
-  die(why) { if (this.state !== 'play') return; this.letGo(false); this.state = 'dead'; this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
+  die(why) { if (this.state !== 'play') return; const riding = this.attached || this.t - this.offT < .4; this.letGo(false); this.state = 'dead'; if (why !== 'fell') this.wreck(why, riding); this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
+  // The crash itself. The try is already over, so none of this changes how a level plays.
+  wreck(why, riding) {
+    const kick = (b, x, y, s) => { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .8 + x, Math.max(v.y, 0) * .6 + y)); b.setAngularVelocity(b.getAngularVelocity() * .5 + s); };
+    for (const b of Object.values(this.parts)) if (b.u.kind === 'head' && b.u.torn) kick(b, -.6, 4.6, 5); else if (riding) kick(b, .5, 2.8, -1.4);
+    // Burst seams go one after another instead of all at once
+    this.rips = why === 'torso' ? ['uaF', 'ulB', 'head'].map((k, i) => [this.t + .1 + i * .13, k]) : [[this.t + .22, 'uaB']];
+    if (!riding) return;
+    const ch = this.ch, v = ch.getLinearVelocity().clone(), w = ch.getAngularVelocity(), a = ch.getAngle(), fix = [];
+    for (let f = ch.getFixtureList(); f; f = f.getNext()) fix.push(f); fix.forEach(f => ch.destroyFixture(f));
+    for (const b of this.wheels) if (b.j) { this.w.destroyJoint(b.j); b.j = null; }
+    this.pieces = PIECES[this.R.id].map((cut, i) => {
+      const xs = cut.map(p => p[0]), ys = cut.map(p => p[1]), lx = Math.max(-1, Math.min(...xs)), hx = Math.min(1, Math.max(...xs)), ly = Math.max(.02, Math.min(...ys)), hy = Math.min(1.35, Math.max(...ys)), mx = (lx + hx) / 2, my = (ly + hy) / 2;
+      const p = ch.getPosition(), b = i ? this.body('dynamic', p.x, p.y, a, { k: 'piece' }) : ch; b.px = ch.px; b.py = ch.py; b.pa = ch.pa;
+      b.createFixture({ shape: new pl.Box((hx - lx) * .4, (hy - ly) * .38, V(mx, my), 0), density: 1.2, friction: .6, restitution: .25, filterGroupIndex: -1 }); b.resetMassData(); b.setAngularDamping(.5);
+      const [ox, oy] = rot(mx, my - .3, a); b.setLinearVelocity(V(v.x * .75 + ox * 2.6, Math.max(v.y, 0) * .5 + 2.2 + oy * 2 + i * .5)); b.setAngularVelocity(w * .4 - ox * 2.4); return { b, cut };
+    });
+    this.wheels.forEach((b, i) => kick(b, i ? 1.8 : -1.5, 2.6 + i, 0));
+  }
+  // Threads hold a torn part for a moment, stretch, then give way.
+  tug() {
+    if (this.rips) this.rips = this.rips.filter(([t, k]) => { if (this.t < t) return true; const b = this.parts[k]; if (b.j) { this.sever(b); const v = b.getLinearVelocity(), s = k.endsWith('F') ? 1 : -1; b.setLinearVelocity(V(v.x + s * 1.6, v.y + 2.6)); } return false; });
+    if (this.state === 'dead') for (const b of [...this.all, ...(this.pieces || []).map(p => p.b)]) { const v = b.getLinearVelocity(), s = v.length(); if (s > 20) b.setLinearVelocity(V(v.x * 20 / s, v.y * 20 / s)); } // nothing shoots off faster than the eye can follow
+    for (const h of this.threads) {
+      if (h.snap) continue; const p = h.a.getWorldPoint(h.p), q = h.b.getWorldPoint(h.q), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
+      if (d > 1.5 || this.t - h.t > .8) { h.snap = this.t; continue; }
+      if (this.state === 'dead') { const m = h.b.getMass(); h.b.applyForce(V(dx * 14 * m, dy * 14 * m), q, true); }
+    }
+    this.threads = this.threads.filter(h => !h.snap || this.t - h.snap < .3);
+  }
   popWheel(b) { if (!b.j) return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
 
   save() { for (let b = this.w.getBodyList(); b; b = b.getNext()) { const p = b.getPosition(); b.px = p.x; b.py = p.y; b.pa = b.getAngle(); } }
@@ -368,6 +405,7 @@ class Game {
     }
     for (const s of this.boosts) if (tp.x > s.x && tp.x < s.x + s.w && Math.abs(tp.y - s.y) < 1.2) for (const b of this.connected) { const v = b.getLinearVelocity(); if (v.x < 16) b.setLinearVelocity(V(v.x + 34 * dt, v.y)); if (this.t % .1 < dt) this.emit('zip', tp.x, tp.y - .3); }
 
+    this.tug();
     this.q.length = 0;
     this.w.step(dt, 10, 8);
     this.unsink();
@@ -421,5 +459,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { RIDERS, LEVELS, Game, groundAt, DT };
+root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT };
 })(typeof window !== 'undefined' ? window : globalThis);

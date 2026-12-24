@@ -8,7 +8,7 @@ try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } ca
 if (!RIDERS[save.rider]) save.rider = 0; if (!LEVELS[save.level]) save.level = 0;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, slow = 0, shake = 0, freeze = 0, hush = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0;
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0;
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
 
 /* ---------- Sound ---------- */
@@ -64,8 +64,8 @@ const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
 const quiet = {};
 const react = {
   button(e) { const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
-  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 16, { v: 4, vy: 2, r: .14, life: 6 }); freeze = .05; Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); shake = .5; },
-  burst(e) { freeze = .09; hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 45, { v: 6, vy: 2, r: .17, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
+  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); slowdown(.4, .32); Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); shake = .5; },
+  burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
   thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
   knock(e) { tone(260 + Math.random() * 160, 140, .07, 'square', .08); },
@@ -78,10 +78,12 @@ const react = {
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
-  dead() { diedAt = performance.now(); slow = calm ? 0 : .7; cardAt = .8; tone(400, 80, .7, 'sawtooth', .12); },
+  dead() { diedAt = performance.now(); slowdown(.68, 1.25); cardAt = .95; tone(400, 80, .7, 'sawtooth', .12); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
 
+// Time slows and recovers along a curve, never with a jolt. A small tear can't cut short the slow motion of a crash.
+function slowdown(by, secs) { if (calm || slowT < slowFor && slowBy > by) return; slowBy = by; slowFor = secs; slowT = 0; }
 const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
 
 /* ---------- Starting and finishing ---------- */
@@ -89,7 +91,7 @@ const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
 function load() { g = new Game(save.level, save.rider); settle(); skyline(); }
-function settle() { Draw.clear(); acc = slow = shake = still = cardAt = freeze = squash = spring = flying = 0; snap(true); open = calm ? 1 : 0; }
+function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
 const show = (...on) => SCREENS.forEach(k => { $(k).hidden = !on.includes(k); });
@@ -271,12 +273,13 @@ function snap(now, dt = 0) {
   const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, q0 = b.getPosition(), a = Math.min(1, acc / DT), p = { x: b.px + (q0.x - b.px) * a, y: b.py + (q0.y - b.py) * a }, v = b.getLinearVelocity(), tall = H > W;
   let x, y, z, ox, oy;
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
-  else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .56 : .6); if (mode === 'title') ox = W * .42; }
-  if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * 7), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
+  else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .56 : .6); if (mode === 'title') ox = W * .42; }
+  if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 3.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
 }
-// Small touches that follow the ride each step: landings, dust from the back wheel, skids.
+// Small touches that follow the ride each step: landings, dust from the back wheel, skids, and stuffing that trails off torn parts.
 function feel(fall) {
+  if (mode !== 'menu') for (const b of Object.values(g.parts)) { const since = g.t - b.u.tornT, v = b.getLinearVelocity(); if (since < .8 && g.t % .07 < DT && v.length() > 1.5) { const q = b.getWorldPoint(new planck.Vec2(0, b.u.kind === 'head' ? -.27 : .18)); Draw.spray('fluff', q.x, q.y, 1, { v: .5, vx: v.x * .3, vy: v.y * .3, r: .085 * (1.1 - since), life: 2.5 }); } }
   if (mode === 'menu' || !g.attached || g.state !== 'play') { flying = 0; return; }
   const w = g.wheels[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.THEMES[LEVELS.indexOf(g.L)].stitch];
   if (g.grounded) {
@@ -289,8 +292,7 @@ function advance(dt) { hush = mode === 'title'; move(dt); hush = false; }
 function move(dt) {
   open = Math.min(1, open + dt / .42);
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
-  if (freeze > 0 && !calm && !Race.room) { freeze -= dt; return; }
-  if (slow > 0) { slow -= dt; dt *= .3; }
+  if (slowT < slowFor) { const k = slowT / slowFor, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; slowT += dt; dt *= 1 - slowBy * ease(k / .12) * ease((1 - k) / .55); }
   for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k)) ? 1 : 0;
   acc += dt;
   while (acc >= DT) {
@@ -303,6 +305,8 @@ function move(dt) {
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
+  // The body rocks back when it speeds up and dips when it brakes, on soft springs
+  if (dt > 0) { const vx = g.ch.getLinearVelocity().x, push = g.attached && g.grounded ? Math.max(-14, Math.min(14, (vx - lastV) / dt)) : 0; lastV = vx; tipV += ((push * .0055 - tip) * 130 - tipV * 15) * dt; tip += tipV * dt; g.tilt = calm ? 0 : tip; }
   Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6);
   if (cardAt > 0 && mode === 'play') { cardAt -= dt; if (cardAt <= 0) finish(); }
   if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 40)) demo();
