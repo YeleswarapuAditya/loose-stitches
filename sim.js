@@ -114,8 +114,8 @@ const LEVELS = [
     t.put('sign', 5, 0, { key: 'slick' }).flat(16).curve(18, -6).put('press', 0, 0, { w: 1.6 }).flat(8).put('pins', 0, 0, { w: 1.8 }).buttons(.9, 2.4).flat(12).put('sign', -6, 0, { key: 'loom' }).put('loom', 0, 0, { per: 2, on: .5 }).flat(9).put('loom', 0, 0, { per: 2, on: .5, ph: 1 }).flat(8);
     t.curve(16, -6).ramp(6, 1.8).buttons(3, 3.2, 3, 3, .6).gap(12, -2).curve(12, -2).flat(6).put('jack', 0, 0, { w: 1.2 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(9).put('cutter', 0, .5, { r: .8, ay: 0 }).buttons(0, 2.6).flat(10);
     t.curve(10, 2.4).put('loom', 0, 0, { per: 1.8, on: .5 }).curve(10, -2.4).flat(24).put('curtain', 0, 0).flat(9).put('bridge', 0, 0, { w: 11, crumble: true }).put('press', 5, 0, { w: 1.2 }).buttons(8, 1).gap(11, 0).flat(9).put('pins', 0, 0, { w: 2.2 }).flat(12);
-    t.curve(20, -9).put('press', 2, 0, { w: 1.4 }).flat(8.5).put('jack', 0, 0, { w: 1.2 }).buttons(0, 2.4).flat(10).put('loom', 0, 0, { per: 2.2, on: .5 }).flat(6).put('loom', 0, 0, { per: 2.2, on: .5, ph: 1.6 }).flat(10);
-    t.put('lift', 5, 0, { w: 4, ax: 1.4, sp: 1.5 }).buttons(5, 2.8).gap(11, .3).flat(12).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.3 }).flat(9).put('drop', 0, 0).flat(7).curve(14, -5).put('boost', 0, 0, { w: 4 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(8).put('pins', 0, 0, { w: 2 }).buttons(1, 2.4).flat(10).put('curtain', 0, 0).end();
+    t.curve(20, -9).put('press', 2, 0, { w: 1.4 }).flat(10).put('jack', 0, 0, { w: 1.2 }).buttons(0, 2.4).flat(14).put('loom', 0, 0, { per: 2.2, on: .45 }).flat(6).put('loom', 0, 0, { per: 2.2, on: .45, ph: 1.75 }).flat(11);
+    t.put('lift', 5, 0, { w: 4, ax: 1.4, sp: 1.5 }).buttons(5, 2.8).gap(11, .3).flat(12).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.3 }).flat(9).put('jack', 0, 0, { w: 1.2 }).flat(7).curve(14, -5).put('boost', 0, 0, { w: 4 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(8).put('pins', 0, 0, { w: 2 }).buttons(1, 2.4).flat(10).put('curtain', 0, 0).end();
   } },
   { id: 'blackout-1', name: 'Blackout', blurb: 'Somebody took the lamp', dark: true, make(t) {
     t.put('sign', 5, 0, { key: 'dark' }).flat(20).put('jack', 0, 0, { w: 1.2 }).flat(7).put('press', 0, 0, { w: 1.6 }).buttons(0, .8).flat(8).line(.02, .9).flat(7).put('curtain', 0, 0).flat(9).put('cutter', 0, .5, { r: .8, ay: 0 }).buttons(0, 2.6).flat(7).put('press', 0, 0, { w: 1.4 }).flat(8);
@@ -161,7 +161,8 @@ class Game {
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
     this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9;
-    this.looms = []; this.fans = []; this.armour = !!this.R.armour;
+    this.bridges = []; this.looms = []; this.fans = []; this.armour = !!this.R.armour;
+    this.regrow = 0; // seconds before a crumbled bridge or fallen patch comes back. 0 is never. Races turn it on.
     this.w = new pl.World({ gravity: V(0, -(this.L.g || G)) });
     this.buildLevel(); this.buildRide();
     for (const b of this.traps) if (HAZARDS[b.u.k]) this.filter(b, 0, HAZ, 0xffff);
@@ -201,7 +202,7 @@ class Game {
   add_lift(i) { const b = this.mover(i, { k: 'lift', w: i.w }, t => [i.x + (i.ax || 0) * Math.sin(t * i.sp + (i.ph || 0)), i.y - .2 + (i.ay || 0) * Math.sin(t * i.sp + (i.ph || 0)), 0]); this.traps.pop(); b.createFixture({ shape: new pl.Box(i.w / 2, .2), friction: 1.2 }); this.shelves.push(b); }
   // A patch that drops away shortly after something lands on it.
   add_tile(i) {
-    let b; b = this.mover(i, { k: 'tile', w: i.w }, t => { const s = b?.u.hit ? t - b.u.hit - .45 : 0; return [i.x, i.y - .2 - (s > 0 ? Math.min(60, 9 * s * s) : 0), 0]; });
+    let b; b = this.mover(i, { k: 'tile', w: i.w, x0: i.x, y0: i.y - .2 }, t => { const s = b?.u.hit ? t - b.u.hit - .45 : 0; return [i.x, i.y - .2 - (s > 0 ? Math.min(60, 9 * s * s) : 0), 0]; });
     this.traps.pop(); b.createFixture({ shape: new pl.Box(i.w / 2, .2), friction: .95 }); this.shelves.push(b);
   }
   // A curtain that comes and goes on a beat. Wait for it, or dodge.
@@ -250,12 +251,33 @@ class Game {
     for (let r = 0; r < i.n; r++) { const b = this.body('dynamic', i.x + (r % 2 ? .06 : -.04), i.y + .36 + r * .72, 0, { k: 'block', c: r }); b.createFixture({ shape: new pl.Box(.35, .35), density: .35, friction: .5 }); this.props.push(b); }
   }
   add_bridge(i) {
-    const n = Math.round(i.w / 1), w = i.w / n; let prev = this.ground;
+    const n = Math.round(i.w / 1), w = i.w / n, planks = [];
     for (let j = 0; j < n; j++) {
-      const b = this.body('dynamic', i.x + (j + .5) * w, i.y - .1, 0, { k: 'plank', w, j, cr: i.crumble, js: [] }); b.createFixture({ shape: new pl.Box(w / 2 + .02, .1), density: 7, friction: .9 });
-      const jt = this.w.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: -.16, upperAngle: .16 }, prev, b, V(i.x + j * w, i.y - .1))); this.props.push(b); b.u.js.push(jt); prev.u.js?.push(jt); prev = b;
+      const b = this.body('dynamic', i.x + (j + .5) * w, i.y - .1, 0, { k: 'plank', w, j, cr: i.crumble, js: [] }); b.createFixture({ shape: new pl.Box(w / 2 + .02, .1), density: 7, friction: .9 }); this.props.push(b); planks.push(b);
     }
+    this.bridges.push({ i, planks }); this.lace(i, planks);
+  }
+  lace(i, planks) {
+    const w = i.w / planks.length; let prev = this.ground;
+    planks.forEach((b, j) => {
+      const jt = this.w.createJoint(new pl.RevoluteJoint({ enableLimit: true, lowerAngle: -.16, upperAngle: .16 }, prev, b, V(i.x + j * w, i.y - .1))); b.u.js.push(jt); prev.u.js?.push(jt); prev = b;
+    });
     prev.u.js.push(this.w.createJoint(new pl.RevoluteJoint({}, prev, this.ground, V(i.x + i.w, i.y - .1))));
+  }
+  // Put crumbled bridges back once nobody has touched them for a while, unless the rider is in the way.
+  mend() {
+    for (const { i, planks } of this.bridges) {
+      const last = Math.max(...planks.map(b => b.u.hit || 0)); if (!i.crumble || !last || this.t - last < this.regrow) continue;
+      if (this.connected.some(b => { const p = b.getPosition(); return p.x > i.x - .1 && p.x < i.x + i.w + .1 && Math.abs(p.y - i.y) < .36; })) continue;
+      for (const b of planks) { for (const j of b.u.js) if (!j.gone) { j.gone = true; this.w.destroyJoint(j); } b.u.js = []; }
+      planks.forEach((b, j) => { b.px = i.x + (j + .5) * i.w / planks.length; b.py = i.y - .1; b.pa = 0; b.setTransform(V(b.px, b.py), 0); b.setLinearVelocity(V(0, 0)); b.setAngularVelocity(0); b.setAwake(true); b.u.hit = 0; b.u.grown = this.t; });
+      this.lace(i, planks); this.emit('regrow', i.x + i.w / 2, i.y);
+    }
+    for (const b of this.shelves) {
+      const u = b.u; if (u.k !== 'tile' || !u.hit || this.t - u.hit < this.regrow) continue;
+      if (this.connected.some(q => { const p = q.getPosition(); return Math.abs(p.x - u.x0) < u.w / 2 + .5 && Math.abs(p.y - u.y0) < .8; })) continue;
+      u.hit = 0; u.grown = this.t; b.setTransform(V(u.x0, u.y0), 0); b.setLinearVelocity(V(0, 0)); b.px = u.x0; b.py = u.y0; b.pa = 0; this.emit('regrow', u.x0, u.y0);
+    }
   }
 
   /* ---------- Vehicle and rag doll ---------- */
@@ -398,6 +420,7 @@ class Game {
     const play0 = this.state === 'play', front = (this.attached ? ch : T).getPosition().x;
     for (const { u } of this.movers) if (u.reach && this.state === 'play' && Math.abs(front - u.x0) < u.reach && this.t - (u.t0 ?? -9) > u.reset) { u.t0 = this.t; this.emit('ambush', u.x0, u.y0); }
     for (const { u } of this.props) if (u.cr && u.hit && this.t - u.hit > .42 && u.js.length) { for (const j of u.js) if (!j.gone) { j.gone = true; this.w.destroyJoint(j); } u.js = []; this.emit('snap', u.x, u.y); }
+    if (this.regrow) this.mend();
     for (const b of this.movers) { const [x, y, a] = b.f(this.t), p = b.getPosition(); b.setLinearVelocity(V((x - p.x) / dt, (y - p.y) / dt)); b.setAngularVelocity((a - b.getAngle()) / dt); }
     this.latent = this.latent.filter(i => {
       if (T.getPosition().x < i.x + 13 + i.at) return true;

@@ -342,7 +342,7 @@ function props(g, T, x0, x1, t) {
     c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(i % 2 ? .42 : -.42, h * i / 8); c.lineJoin = 'round'; line(STEEL, .09); line(STEEL2, .05); rr(-.85, h, 1.7, .2, .1); fill(GREEN2); rr(-.82, h + .05, 1.64, .15, .07); fill(GREEN); c.beginPath(); c.moveTo(-.7, h + .12); c.lineTo(.7, h + .12); dash('#fff', .03, .1, .08); c.restore();
   }
   for (const b of g.shelves) { const w = b.u.w; if (!see(b.getPosition().x, w / 2 + 1)) continue; at(b, () => {
-    if (b.u.k === 'tile') { const q = b.u.hit && t - b.u.hit < .45 ? Math.sin(t * 90) * .035 : 0; c.translate(q, 0); if (!b.u.hit) for (const x of [-w * .36, w * .36]) seg(x, .2, x, 16, T.near, .035); rr(-w / 2, -.24, w, .44, .12); fill(RED2); rr(-w / 2, -.12, w, .32, .1); fill(b.u.hit ? '#ff9a8c' : RED); c.beginPath(); c.moveTo(-w / 2 + .12, .04); c.lineTo(w / 2 - .12, .04); dash('#fff', .05, .14, .12); return; }
+    if (b.u.k === 'tile') { if (t - b.u.grown < .25) { const k = (t - b.u.grown) / .25; c.scale(k * (1.6 - .6 * k), k * (1.6 - .6 * k)); } const q = b.u.hit && t - b.u.hit < .45 ? Math.sin(t * 90) * .035 : 0; c.translate(q, 0); if (!b.u.hit) for (const x of [-w * .36, w * .36]) seg(x, .2, x, 16, T.near, .035); rr(-w / 2, -.24, w, .44, .12); fill(RED2); rr(-w / 2, -.12, w, .32, .1); fill(b.u.hit ? '#ff9a8c' : RED); c.beginPath(); c.moveTo(-w / 2 + .12, .04); c.lineTo(w / 2 - .12, .04); dash('#fff', .05, .14, .12); return; }
     if (b.u.k === 'lift') { seg(-w * .35, .2, -w * .35, 16, T.near, .05); seg(w * .35, .2, w * .35, 16, T.near, .05); }
     rr(-w / 2, -.24, w, .44, .14); fill(b.u.k === 'lift' ? GREEN2 : dark(T.edge, .6)); rr(-w / 2, -.12, w, .32, .12); fill(b.u.k === 'lift' ? GREEN : T.edge); c.beginPath(); c.moveTo(-w / 2 + .15, .04); c.lineTo(w / 2 - .15, .04); dash(b.u.k === 'lift' ? '#d6f7e9' : T.stitch, .05, .2, .16);
   }); }
@@ -372,10 +372,13 @@ function props(g, T, x0, x1, t) {
       rr(u.x0 - .9, u.y0 - .06, 1.8, .14, .05); fill(warn ? RED : STEEL2);
     }
   }
+  // A dashed line marks where a fallen bridge is about to come back
+  if (g.regrow) for (const { i, planks } of g.bridges) if (i.crumble && planks.some(b => b.u.hit && !b.u.js.length)) { seg(i.x, i.y - .1, i.x + i.w, i.y - .1, 'rgba(0,0,0,0)', .01); dash(T.edge, .08, .3, .25); }
   for (const b of g.props) {
     const u = b.u; if (!see(b.getPosition().x)) continue;
     at(b, () => {
       if (u.k === 'block') { const col = [RED, '#36405a', '#ffc53a', '#7a4fb0', '#8a76dd'][u.c % 5]; rr(-.36, -.36, .72, .72, .09); fill(dark(col, .65)); rr(-.33, -.31, .64, .64, .07); fill(col); rr(-.25, -.23, .48, .48, .04); dash('#fff', .03, .08, .07); c.save(); c.scale(1, -1); c.fillStyle = '#fff'; c.font = '800 .4px Lexend, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ABCDE'[u.c % 5], 0, .01); c.restore(); }
+      if (u.k === 'plank' && t - u.grown < .35) { const k = Math.max(0, Math.min(1, (t - u.grown - u.j * .015) / .22)); c.scale(k * (1.6 - .6 * k), k * (1.6 - .6 * k)); }
       if (u.k === 'plank') { if (u.cr) { c.fillStyle = '#8c1f1a'; c.fillRect(-u.w / 2 - .02, -.12, u.w + .04, .24); c.fillStyle = u.hit ? '#ff9a8c' : RED; c.fillRect(-u.w / 2 - .02, -.07, u.w + .04, .19); c.beginPath(); c.moveTo(-u.w / 2 + .05, .02); c.lineTo(u.w / 2 - .05, .02); dash('#fff', .035, .12, .1); return; } c.fillStyle = '#b88700'; c.fillRect(-u.w / 2 - .02, -.12, u.w + .04, .24); c.fillStyle = '#ffd13f'; c.fillRect(-u.w / 2 - .02, -.07, u.w + .04, .19); for (let i = 0; i < 5; i++) { c.fillStyle = '#4a2c00'; c.fillRect(-u.w / 2 + i * u.w / 5, i ? .04 : -.05, .025, i ? .08 : .17); } }
       if (u.k === 'spool') { const r = u.r; circ(0, 0, r); fill('#7a4a22'); circ(0, 0, r * .93); fill('#c98a48'); circ(0, 0, r * .76); fill('#2b6fd0'); for (let i = 1; i < 6; i++) { circ(0, 0, r * (.2 + i * .1)); line('#1d4f9c', .035); } circ(0, 0, r * .22); fill('#5c3414'); for (let i = 0; i < 5; i++) { circ(Math.cos(i * 1.257) * r * .84, Math.sin(i * 1.257) * r * .84, .05); fill('#7a4a22'); } }
     });
