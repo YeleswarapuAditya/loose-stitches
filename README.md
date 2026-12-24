@@ -32,4 +32,6 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
 
+When you change any script, raise the `?v=` number on every script tag in `index.html`. Browsers keep files for ten minutes, and without a new number a player can get the new page with an old script, which leaves buttons dead.
+
 There is no build step. To run it locally, open `index.html` in a browser.
