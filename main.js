@@ -3,57 +3,101 @@
 const $ = id => document.getElementById(id), { RIDERS, LEVELS, Game, DT } = Sim;
 const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'loose-stitches';
-let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false };
+let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 if (!RIDERS[save.rider]) save.rider = 0; if (!LEVELS[save.level]) save.level = 0;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, slow = 0, shake = 0, still = 0, acc = 0, last = 0, cardAt = 0;
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, slow = 0, shake = 0, freeze = 0, hush = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0;
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
 
 /* ---------- Sound ---------- */
-let ac, out, hum, humG;
+let ac, out, roll, rollF, rollG, tuneF, tuneG, noiseBuf;
 function wake() {
-  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-    out = ac.createGain(); out.gain.value = save.mute ? 0 : .5; out.connect(ac.destination);
-    hum = ac.createOscillator(); hum.type = 'triangle'; humG = ac.createGain(); humG.gain.value = 0; hum.connect(humG).connect(out); hum.start(); }
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } wire(ac); }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }
-function tone(f0, f1, d, type = 'sine', v = .3, wait = 0) { if (!ac || mode === 'title') return; const t = ac.currentTime + wait, o = ac.createOscillator(), n = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d); n.gain.setValueAtTime(v, t); n.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(n).connect(out); o.start(t); o.stop(t + d); }
-let noiseBuf;
-function hiss(d, f, v = .3, q = 1) { if (!ac || mode === 'title') return; if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const t = ac.currentTime, s = ac.createBufferSource(), b = ac.createBiquadFilter(), n = ac.createGain(); s.buffer = noiseBuf; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; n.gain.setValueAtTime(v, t); n.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(b).connect(n).connect(out); s.start(t, Math.random() * .5, d); }
+function wire(a) {
+  ac = a; const squeeze = ac.createDynamicsCompressor(); squeeze.threshold.value = -16; squeeze.ratio.value = 5;
+  out = ac.createGain(); out.gain.value = save.mute ? 0 : 1.5; out.connect(squeeze).connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // Wheels on cloth: a loop of low noise that follows the speed
+  roll = ac.createBufferSource(); roll.buffer = noiseBuf; roll.loop = true; rollF = ac.createBiquadFilter(); rollF.type = 'lowpass'; rollF.frequency.value = 200; rollG = ac.createGain(); rollG.gain.value = 0; roll.connect(rollF).connect(rollG).connect(out); roll.start();
+  tuneF = ac.createBiquadFilter(); tuneF.type = 'lowpass'; tuneF.frequency.value = 3000; tuneG = ac.createGain(); tuneG.gain.value = .22; tuneF.connect(tuneG).connect(out);
+}
+// Every note fades in over a few milliseconds, or it clicks. Harsh waves lose their top end.
+function note(f0, f1, d, type, v, t, to) {
+  const o = ac.createOscillator(), n = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + d);
+  n.gain.setValueAtTime(.0001, t); n.gain.linearRampToValueAtTime(v, t + .006); n.gain.exponentialRampToValueAtTime(.0005, t + d);
+  if (type === 'square' || type === 'sawtooth') { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 1800; o.connect(l).connect(n); } else o.connect(n);
+  n.connect(to); o.start(t); o.stop(t + d + .02);
+}
+function tone(f0, f1, d, type = 'sine', v = .3, wait = 0) { if (ac && !hush) note(f0, f1, d, type, type === 'square' || type === 'sawtooth' ? v * 2 : v, ac.currentTime + wait, out); }
+function hiss(d, f, v = .3, q = 1) { if (!ac || hush) return; const t = ac.currentTime, s = ac.createBufferSource(), b = ac.createBiquadFilter(), n = ac.createGain(); s.buffer = noiseBuf; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; n.gain.setValueAtTime(.0001, t); n.gain.linearRampToValueAtTime(v * 1.8, t + .004); n.gain.exponentialRampToValueAtTime(.0005, t + d); s.connect(b).connect(n).connect(out); s.start(t, Math.random(), d + .02); }
+
+// The tune: a plucked bass, offbeat chords and a small melody, written as it plays. Each level has its own key, speed and mood.
+const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10];
+const TUNES = [
+  { key: 48, scale: MAJOR, beat: .27, chords: [0, 5, 3, 4] }, { key: 45, scale: MINOR, beat: .235, chords: [0, 5, 2, 4] }, { key: 50, scale: MAJOR, beat: .25, chords: [0, 3, 1, 4] },
+  { key: 43, scale: MINOR, beat: .29, chords: [0, 3, 5, 4] }, { key: 47, scale: MINOR, beat: .22, chords: [0, 6, 5, 4] },
+];
+const LINES = ['4.2.0.2.', '4..56.4.', '7.6.4.2.', '4...2.1.', '..2.4.2.', '4..56.7.', '9.7.6.4.', '2...4...']; // scale steps above the key, one per half beat
+let step8 = 0, nextNote = 0;
+const pitch = (T, n) => 440 * 2 ** ((T.key + 12 * Math.floor(n / 7) + T.scale[(n % 7 + 7) % 7] - 69) / 12);
+function playStep(T, i, t) {
+  const bar = i >> 3, s = i & 7, ch = T.chords[bar & 3], pluck = (n, v, d) => note(pitch(T, n), pitch(T, n), d, 'triangle', v, t, tuneF);
+  if (s === 0 || s === 4) pluck(ch - (s ? 3 : 0), .3, .42);
+  if (s === 2 || s === 6) for (const n of [ch + 7, ch + 9, ch + 11]) pluck(n % 7 + 7, .07, .16);
+  const m = LINES[bar & 7][s]; if (!(bar & 8) || m === '.') return;
+  const q = +m + (s ? 0 : [0, 1, -1].find(d => (+m + d - ch + 7) % 7 % 2 === 0 && (+m + d - ch + 7) % 7 < 5)); // a bar always opens on a note of its chord
+  pluck(q + 14, .13, .3); note(pitch(T, q + 21), pitch(T, q + 21), .12, 'sine', .035, t, tuneF);
+}
+function music() {
+  if (!ac || ac.state !== 'running') return; const t = ac.currentTime, soft = mode === 'pause' || mode === 'play' && g.state === 'dead', T = TUNES[mode === 'title' ? 0 : save.level];
+  tuneF.frequency.setTargetAtTime(soft ? 420 : 3000, t, .08); tuneG.gain.setTargetAtTime(!save.music ? 0 : soft ? .15 : .22, t, .08);
+  if (!save.music || save.mute) return; if (nextNote < t - .1) nextNote = t + .06;
+  while (nextNote < t + .14) { playStep(T, step8++ % 128, nextNote); nextNote += T.beat * (step8 % 2 ? 1.08 : .92); }
+}
 
 /* ---------- What happens when things happen ---------- */
 const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
 const quiet = {};
 const react = {
-  button(e) { tone(880, 1320, .12, 'square', .12); tone(1320, 1760, .16, 'square', .1, .08); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
-  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 16, { v: 4, vy: 2, r: .14, life: 6 }); Draw.shout(e.x, e.y + .8, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); shake = .5; },
-  burst(e) { hiss(.5, 1200, .9, .6); Draw.spray('fluff', e.x, e.y, 45, { v: 6, vy: 2, r: .17, life: 7 }); Draw.shout(e.x, e.y + 1, 'Poof!'); shake = .8; },
+  button(e) { const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
+  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 16, { v: 4, vy: 2, r: .14, life: 6 }); freeze = .05; Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); shake = .5; },
+  burst(e) { freeze = .09; hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 45, { v: 6, vy: 2, r: .17, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
-  thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); },
+  thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
   knock(e) { tone(260 + Math.random() * 160, 140, .07, 'square', .08); },
-  dodge(e) { hiss(.35, 900, .4, .7); tone(900, 300, .25, 'sine', .15); Draw.spray('scrap', e.x, e.y, 8, { v: 3, r: .07, life: .6, cols: SCRAPS }); },
-  shot() { tone(900, 300, .08, 'square', .1); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.shout(e.x, e.y + 1, 'Gate open!'); },
-  hop(e) { tone(260, 620, .16, 'triangle', .3); Draw.spray('dust', e.x, e.y, 6, { v: 2, r: .1, life: .5 }); },
-  spring(e) { tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); Draw.shout(e.x, e.y + 1.6, 'Sproing!'); },
-  zip() { hiss(.08, 3000, .15); },
+  dodge(e) { for (let i = 0; i < 7; i++) Draw.streak(e.x - Math.random() * 1.5, e.y - .7 + i * .24, -3); hiss(.35, 900, .4, .7); tone(900, 300, .25, 'sine', .15); Draw.spray('scrap', e.x, e.y, 8, { v: 3, r: .07, life: .6, cols: SCRAPS }); },
+  shot() { tone(900, 260, .1, 'square', .22); hiss(.06, 2500, .3); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.shout(e.x, e.y + 1, 'Gate open!'); },
+  hop(e) { spring -= 1.6; hiss(.1, 1100, .14); tone(240, 520, .13, 'triangle', .22); Draw.spray('dust', e.x, e.y, 6, { v: 2, r: .1, life: .5 }); },
+  spring(e) { spring -= 2.4; Draw.ring(e.x, e.y + .4, '#16a870'); tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); Draw.shout(e.x - 1.2, e.y + 1.2, 'Sproing!'); },
+  zip(e) { hiss(.08, 3000, .15); Draw.streak(e.x - 1, e.y + Math.random() * 1.8, 2, '#d6f7e9'); },
   wheel(e) { tone(500, 120, .2, 'square', .14); Draw.spray('scrap', e.x, e.y, 8, { v: 5, r: .08, life: 1.5, cols: SCRAPS }); },
-  ambush() { tone(1400, 500, .09, 'square', .14); hiss(.12, 5000, .3); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
+  ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
-  dead() { slow = calm ? 0 : .7; cardAt = .8; tone(400, 80, .7, 'sawtooth', .12); },
+  dead() { diedAt = performance.now(); slow = calm ? 0 : .7; cardAt = .8; tone(400, 80, .7, 'sawtooth', .12); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
+
+const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
 
 /* ---------- Starting and finishing ---------- */
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
-function load() { g = new Game(save.level, save.rider); Draw.clear(); acc = 0; slow = 0; shake = 0; still = 0; cardAt = 0; snap(true); }
+function load() { g = new Game(save.level, save.rider); settle(); skyline(); }
+function settle() { Draw.clear(); acc = slow = shake = still = cardAt = freeze = squash = spring = flying = 0; snap(true); open = calm ? 1 : 0; }
+const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
 const show = (...on) => SCREENS.forEach(k => { $(k).hidden = !on.includes(k); });
+// How far this try got. Saved even when the player skips the losing strip.
+function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
+const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 400; // a fresh press after dying goes straight to the next try
 function play() {
+  if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running) { life++; again(); } return; }
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
 function menu() { over = false; show('menu'); mode = 'menu'; load(); drawMenu(); }
@@ -69,12 +113,12 @@ function pause() {
 const RUNS = [[0, 'gggbgggcRgggxgcebgjjggggdddcjgLddgdeddRddgcgggggexxgjjggggggjggdbgbdcgggjggdggjdbRgggcgxegbbbxgggebggggbxggcb'], [1, 'gggdxgggggggRcjjggddxjjedddddddddddcggggggxgcgjjkgggjggggbbbgRggkgggggejxdggdggexgxLRxxxxbggbggbbggbbbggkgbgebbgdjgjjgjbgggg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
-function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[run][0]); Draw.clear(); acc = slow = shake = still = cardAt = 0; snap(true); }
+function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
 
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || !!Race.room; $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || !!Race.room; $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === ''; $('bmusic').hidden = key !== 'P';
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
     const [u, i, n, s] = $('track').children, put = (e, p) => { e.style.left = p + '%'; e.style.transform = `translateX(-${p}%)`; };
@@ -88,8 +132,7 @@ function finish() {
   if (Race.room && g.state === 'dead') return play();
   const id = g.L.id;
   if (g.state === 'dead') {
-    const at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0;
-    save.far[id] = Math.max(far, at); keep();
+    const { at, far } = bank();
     return band('lose', FATE[g.killer] || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length], `Try ${tries() + 1}`, touch ? '' : 'Space', play, { at, far });
   }
   const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t;
@@ -167,9 +210,11 @@ $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScr
 $('again').onclick = play; $('pause').onclick = () => mode === 'pause' ? resume() : pause();
 $('bail').onclick = () => { if (mode === 'play' && !waiting()) g.eject(); $('bail').blur(); };
 $('stuck').onclick = () => { g.attached ? g.eject() : play(); $('stuck').blur(); };
-$('mute').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : .5; labels(); };
+$('mute').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
+$('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
+addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
-  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute);
+  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute); $('bmusic').textContent = save.music ? 'Music off' : 'Music on';
   $('try').textContent = Race.room ? life : tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special;
 }
 
@@ -188,7 +233,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
   if (!$('band').hidden) { if (yes || (plain && g.state === 'dead' && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
-  const k = MAP[e.code]; if (!k) return; e.preventDefault(); wake();
+  const k = MAP[e.code]; if (skip() && (yes || plain && k === 'jump')) { e.preventDefault(); return play(); }
+  if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); }
   if (e.repeat && k !== 'eject') return;
   if (k === 'eject') { if (!e.repeat && !waiting()) g.eject(); } else held[k] = 1;
@@ -198,14 +244,15 @@ const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#pa
 addEventListener('pointerdown', e => {
   wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); }
   if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 400) { e.preventDefault(); return play(); }
-  const k = under(e); if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
+  const k = under(e); if (skip() && (k === 'jump' || e.target === cv)) { e.preventDefault(); return play(); }
+  if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
   if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); paint();
 });
 addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); paint(); } });
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (fingers.delete(e.pointerId)) paint(); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n === 'pointerup') wake(); if (fingers.delete(e.pointerId)) paint(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 $('pad').addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-const away = () => { release(); if (!Race.room) pause(); if (humG) humG.gain.value = 0; };
+const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.value = 0; };
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
 
 const SIGNS = {
@@ -221,27 +268,41 @@ const SIGNS = {
 function size() { W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; }
 addEventListener('resize', () => { size(); snap(true); });
 function snap(now, dt = 0) {
-  const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, p = b.getPosition(), v = b.getLinearVelocity(), tall = H > W;
+  const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, q0 = b.getPosition(), a = Math.min(1, acc / DT), p = { x: b.px + (q0.x - b.px) * a, y: b.py + (q0.y - b.py) * a }, v = b.getLinearVelocity(), tall = H > W;
   let x, y, z, ox, oy;
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
   else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .56 : .6); if (mode === 'title') ox = W * .42; }
-  if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * 7), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * k; cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
-  const q = calm ? 0 : shake * 9; cam.sx = (Math.random() - .5) * q; cam.sy = (Math.random() - .5) * q;
+  if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * 7), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
+  const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
 }
-function advance(dt) {
-  if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return;
+// Small touches that follow the ride each step: landings, dust from the back wheel, skids.
+function feel(fall) {
+  if (mode === 'menu' || !g.attached || g.state !== 'play') { flying = 0; return; }
+  const w = g.wheels[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.THEMES[LEVELS.indexOf(g.L)].stitch];
+  if (g.grounded) {
+    if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .6 + s * .7, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
+    flying = 0; const skid = g.input.back && vx > 3;
+    if (w.j && (skid ? g.t % .05 < DT : vx > 6 && g.t % .11 < DT)) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
+  } else flying += DT;
+}
+function advance(dt) { hush = mode === 'title'; move(dt); hush = false; }
+function move(dt) {
+  open = Math.min(1, open + dt / .42);
+  if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
+  if (freeze > 0 && !calm && !Race.room) { freeze -= dt; return; }
   if (slow > 0) { slow -= dt; dt *= .3; }
   for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k)) ? 1 : 0;
   acc += dt;
   while (acc >= DT) {
     acc -= DT;
     if (mode === 'title') { const now = PUSH[RUNS[run][1][beat++ / 12 | 0]] || ['back']; for (const k of ['go', 'back', 'left', 'right', 'jump', 'duck', 'dodge']) g.input[k] = now.includes(k) ? 1 : 0; }
-    g.step();
+    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall);
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
     if (g.jet) { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
+  spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
   Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6);
   if (cardAt > 0 && mode === 'play') { cardAt -= dt; if (cardAt <= 0) finish(); }
   if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 40)) demo();
@@ -257,12 +318,15 @@ function hud() {
   $('got').textContent = g.got;
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
   const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / 2.4)); $('fuel').style.transform = `scaleX(${g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready * 100 + '%');
-  if (humG) { const w = g.wheels[0].getAngularVelocity(), on = mode === 'play' && g.attached && g.state === 'play'; hum.frequency.value = 55 + Math.min(130, Math.abs(w) * 3.2); humG.gain.value = on ? Math.min(.09, Math.abs(w) * .004) : 0; }
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, mode === 'pause' ? 1 : acc / DT, k => mode === 'menu' || mode === 'title' ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play' || mode === 'pause') hud(); }
-function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); requestAnimationFrame(loop); }
+function rolling() {
+  if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
+  rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.2, v * .016) : Math.min(.05, v * .003), t, .04);
+}
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode === 'menu' || mode === 'title' ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, LEVELS.indexOf(g.L)); if (mode === 'play' || mode === 'pause') hud(); }
+function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
 { const m = location.hash.match(/^#race=([a-z]{5})$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } }
-window.LooseStitches = { get game() { return g; }, get mode() { return mode; } };
+window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; } };
 }
