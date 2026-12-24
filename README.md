@@ -16,12 +16,20 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 
 On a phone, use the on-screen buttons.
 
+## Races
+
+Press **Race a friend** on the title screen to race two to four riders, each on their own device. One player starts a race and shares the link or the five-letter code. The first over the line wins, or whoever got furthest after three minutes. Riders can see each other but can't touch.
+
+There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) introduces the players through its free public server, then the browsers talk to each other directly. To use your own PeerJS server, set `window.RACE_SERVER = { host, port, path }` before `race.js` loads.
+
 ## Files
 
 - `index.html`: page, menus and styles
 - `main.js`: controls, sound and menus
+- `race.js`: online races
 - `sim.js`: physics and levels
 - `draw.js`: art
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
+- `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
 
 There is no build step. To run it locally, open `index.html` in a browser.
