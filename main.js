@@ -134,7 +134,8 @@ let tape, cue = null, reel = null; // cue: a showing being got ready. reel: the 
 const lost = () => !$('band').hidden && $('band').classList.contains('lose'), bail = () => { if (g.alive()) tape.bail(); g.eject(); };
 function rerun() {
   if (reel?.over && !cue) cue = new Replay.Reel(tape);
-  if (!cue?.wind(4) || performance.now() - bandAt < 900) return; // let the real crash settle first
+  const settled = performance.now() - bandAt > 900; // the real crash gets to finish smoothly first
+  if (!cue?.wind(settled ? 10 : 4) || !settled) return;
   reel = cue; cue = null; g = reel.g; mode = 'replay'; settle(); $('replay').hidden = false;
 }
 
