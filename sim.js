@@ -168,7 +168,7 @@ class Game {
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
-    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9;
+    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9; this.rush = V(0, 0);
     this.bridges = []; this.lids = []; this.flag = this.L.flag; this.fled = 0; this.looms = []; this.fans = []; this.armour = !!this.R.armour;
     this.regrow = 0; // seconds before a crumbled bridge or fallen patch comes back. 0 is never. Races turn it on.
     this.w = new pl.World({ gravity: V(0, -(this.L.g || G)) });
@@ -401,30 +401,33 @@ class Game {
   }
   die(why) { if (this.state !== 'play') return; const riding = this.attached || this.t - this.offT < .4; this.letGo(false); this.state = 'dead'; if (why !== 'fell') this.wreck(why, riding); this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
   // The crash itself. The try is already over, so none of this changes how a level plays.
+  // Everything keeps the speed it had just before the hit and bursts away from the middle of the ride in the same instant.
   wreck(why, riding) {
-    const kick = (b, x, y, s) => { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .8 + x, Math.max(v.y, 0) * .6 + y)); b.setAngularVelocity(b.getAngularVelocity() * .5 + s); };
-    for (const b of Object.values(this.parts)) if (b.u.kind === 'head' && b.u.torn) kick(b, -.6, 4.6, 5); else if (riding) kick(b, .5, 2.8, -1.4);
-    // Burst seams go one after another instead of all at once
-    this.rips = why === 'torso' ? ['uaF', 'ulB', 'head'].map((k, i) => [this.t + .1 + i * .13, k]) : [[this.t + .22, 'uaB']];
+    const ch = this.ch, a = ch.getAngle(), now = (riding ? ch : this.parts.torso).getLinearVelocity(), vx = now.x * .45 + this.rush.x * .5, vy = Math.max(-3, Math.min(6, now.y * .5 + this.rush.y * .3)), pace = Math.min(1, Math.hypot(vx, vy) / 9);
+    const mid = this.parts.torso.getPosition().clone(), roll = -(3 + 4 * pace);
+    // The rider leaves in one tumbling arc, turning around the chest, so the seams between the parts aren't yanked
+    if (riding) for (const b of Object.values(this.parts)) { const p = b.getPosition(); b.setLinearVelocity(V(vx + 1.2 + pace * 1.6 - roll * (p.y - mid.y), vy + 3.6 + pace * 1.4 + roll * (p.x - mid.x))); b.setAngularVelocity(roll); }
+    const head = this.parts.head; if (head.u.torn) { head.setLinearVelocity(V(vx * .7 - .8, vy + 6)); head.setAngularVelocity(7); }
+    // Burst seams follow each other within a tenth of a second
+    this.rips = (why === 'torso' ? ['uaF', 'ulB', 'head'] : ['uaB', 'llF']).map((k, i) => [this.t + .02 + i * .04, k]);
     if (!riding) return;
-    const ch = this.ch, v = ch.getLinearVelocity().clone(), w = ch.getAngularVelocity(), a = ch.getAngle(), fix = [];
-    for (let f = ch.getFixtureList(); f; f = f.getNext()) fix.push(f); fix.forEach(f => ch.destroyFixture(f));
+    const fix = []; for (let f = ch.getFixtureList(); f; f = f.getNext()) fix.push(f); fix.forEach(f => ch.destroyFixture(f));
     for (const b of this.wheels) if (b.j) { this.w.destroyJoint(b.j); b.j = null; }
     this.pieces = PIECES[this.R.id].map((cut, i) => {
       const xs = cut.map(p => p[0]), ys = cut.map(p => p[1]), lx = Math.max(-1, Math.min(...xs)), hx = Math.min(1, Math.max(...xs)), ly = Math.max(.02, Math.min(...ys)), hy = Math.min(1.35, Math.max(...ys)), mx = (lx + hx) / 2, my = (ly + hy) / 2;
       const p = ch.getPosition(), b = i ? this.body('dynamic', p.x, p.y, a, { k: 'piece' }) : ch; b.px = ch.px; b.py = ch.py; b.pa = ch.pa;
-      b.createFixture({ shape: new pl.Box((hx - lx) * .4, (hy - ly) * .38, V(mx, my), 0), density: 1.2, friction: .6, restitution: .25, filterGroupIndex: -1 }); b.resetMassData(); b.setAngularDamping(.5);
-      const [ox, oy] = rot(mx, my - .3, a); b.setLinearVelocity(V(v.x * .75 + ox * 2.6, Math.max(v.y, 0) * .5 + 2.2 + oy * 2 + i * .5)); b.setAngularVelocity(w * .4 - ox * 2.4); return { b, cut };
+      b.createFixture({ shape: new pl.Box((hx - lx) * .4, (hy - ly) * .38, V(mx, my), 0), density: 1.2, friction: .5, restitution: .3, filterGroupIndex: -1 }); b.resetMassData(); b.setAngularDamping(.8);
+      const [ox, oy] = rot(mx, my - .25, a); b.setAngularVelocity(-ox * 7 - 2 * pace); b.setLinearVelocity(V(vx * .85 + ox * 5.5, vy + 3 + oy * 4 + i * .6)); return { b, cut };
     });
-    this.wheels.forEach((b, i) => kick(b, i ? 1.8 : -1.5, 2.6 + i, 0));
+    this.wheels.forEach((b, i) => { b.setLinearVelocity(V(vx * (i ? 1.15 : .6) + (i ? 3.4 : -2.6), vy + 3.4 + i * 1.2)); b.setAngularVelocity(-(vx + (i ? 6 : -4)) / b.u.r); });
   }
   // Threads hold a torn part for a moment, stretch, then give way.
   tug() {
-    if (this.rips) this.rips = this.rips.filter(([t, k]) => { if (this.t < t) return true; const b = this.parts[k]; if (b.j) { this.sever(b); const v = b.getLinearVelocity(), s = k.endsWith('F') ? 1 : -1; b.setLinearVelocity(V(v.x + s * 1.6, v.y + 2.6)); } return false; });
+    if (this.rips) this.rips = this.rips.filter(([t, k]) => { if (this.t < t) return true; const b = this.parts[k]; if (b.j) { this.sever(b); const v = b.getLinearVelocity(), s = k.endsWith('F') ? 1 : -1; b.setLinearVelocity(V(v.x + s * 2.6, v.y + 2.4)); } return false; });
     if (this.state === 'dead') for (const b of [...this.all, ...(this.pieces || []).map(p => p.b)]) { const v = b.getLinearVelocity(), s = v.length(); if (s > 20) b.setLinearVelocity(V(v.x * 20 / s, v.y * 20 / s)); } // nothing shoots off faster than the eye can follow
     for (const h of this.threads) {
       if (h.snap) continue; const p = h.a.getWorldPoint(h.p), q = h.b.getWorldPoint(h.q), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy);
-      if (d > 1.5 || this.t - h.t > .8) { h.snap = this.t; continue; }
+      if (d > 1.3 || this.t - h.t > (this.state === 'dead' ? .35 : .8)) { h.snap = this.t; continue; }
       if (this.state === 'dead') { const m = h.b.getMass(); h.b.applyForce(V(dx * 14 * m, dy * 14 * m), q, true); }
     }
     this.threads = this.threads.filter(h => !h.snap || this.t - h.snap < .3);
@@ -529,6 +532,7 @@ class Game {
     }
     for (const s of this.boosts) if (tp.x > s.x && tp.x < s.x + s.w && Math.abs(tp.y - s.y) < 1.2) for (const b of this.connected) { const v = b.getLinearVelocity(); if (v.x < 16) b.setLinearVelocity(V(v.x + 34 * dt, v.y)); if (this.t % .1 < dt) this.emit('zip', tp.x, tp.y - .3); }
 
+    if (play) { const v = (this.attached ? ch : T).getLinearVelocity(); this.rush.x += (v.x - this.rush.x) * .15; this.rush.y += (v.y - this.rush.y) * .15; } // speed over the last tenth of a second, for the crash
     this.tug();
     this.q.length = 0;
     this.w.step(dt, 10, 8);
