@@ -433,7 +433,7 @@ function move(dt) {
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
     if (g.jet && g.R.jet !== 'float') { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
-    if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
+    if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d > 0 && d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
   // The body rocks back when it speeds up and dips when it brakes, on soft springs
