@@ -74,6 +74,30 @@ const Villains = pen => {
     c.save(); c.translate(1.1, 3); c.rotate(Math.atan2(-3, Math.abs(u.spot - gx))); rr(-.3, -.17, .85, .34, .08); fill(INK); poly([[.5, -.17], [.85, -.32], [.85, .32], [.5, .17]]); fill(STEEL2); c.restore();
     c.restore();
   }
+  // A security guard. Awake, he turns with his torch; asleep, he slumps where he stands. Down in the vents he stands in a hatch.
+  function watchman(u, g, t) {
+    const f = u.f, soon = Math.abs(f) < .01 && Math.abs(g.gaze(u, g.t + .45)) > .01, up = Math.min(1, Math.abs(f) * 4), nod = 1 - up, way = f < 0 || !f && g.gaze(u, g.t + .8) < 0 ? -1 : 1, BLUE = '#3f6f8f', DEEP = '#264a63', shake = soon ? Math.sin(t * 60) * .04 : 0, breath = nod * Math.sin(t * 2.4) * .04;
+    c.save(); c.translate(u.x + shake, u.y); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.scale(way * Math.max(.45, nod, Math.abs(f)), 1);
+    for (const x of [-.2, .22]) { seg(x, .95, x, .2, INK, .46); seg(x, .95, x, .2, DEEP, .32); rr(x - .2, -.02, .58, .3, .1); fill(INK); }
+    rr(-.56, .85, 1.12, 1.25 + breath, .4); fill(INK); rr(-.48, .92, .96, 1.1 + breath, .34); fill(BLUE); rr(-.48, .98, .96, .16, .03); fill('#20160f'); circ(.2, 1.66, .1); fill('#d8b04a');
+    c.save(); c.translate(.04 + nod * .2, 2.42 - nod * .2 + breath); c.rotate(-nod * .55);
+    circ(0, 0, .44); fill(INK); circ(0, 0, .37); fill(SKIN); circ(.38, -.05, .12); fill(INK); circ(.37, -.05, .08); fill('#c98566');
+    if (nod > .5) { seg(.08, .02, .28, .02, INK, .05); } else { circ(.18, .05, .09); fill('#fff'); circ(.21, .05, .05); fill(INK); }
+    c.beginPath(); c.arc(-.02, .14, .46, 0, Math.PI); c.closePath(); line(INK, .1); fill(DEEP); rr(-.06, .1, .74, .12, .05); fill(INK); circ(.14, .38, .08); fill('#d8b04a'); c.restore();
+    const hy = u.low ? 1 : 1.75 - nod * .75, hx = u.low ? .5 : .62 - nod * .15; seg(-.1, 1.85, hx - .1, hy, INK, .34); seg(-.1, 1.85, hx - .1, hy, BLUE, .22);
+    c.save(); c.translate(hx, hy); c.rotate(-nod * 1.1); rr(-.16, -.1, .46, .2, .05); fill(INK); poly([[.28, -.1], [.46, -.18], [.46, .18], [.28, .1]]); fill(up > .5 ? '#fff3b8' : STEEL2); c.restore(); circ(hx - .04, hy, .14); fill(INK); circ(hx - .04, hy, .09); fill(SKIN);
+    c.restore(); if (u.hatch) { rr(u.x - .8, u.y - .05, 1.6, .95, .06); fill(INK); for (let i = 0; i < 3; i++) { rr(u.x - .7, u.y + .06 + i * .27, 1.4, .17, .04); fill(i % 2 ? '#5d7f82' : '#6d9194'); } }
+    if (soon) { circ(u.x, u.y + 3.5, .46); fill('#fff'); tag(u.x, u.y + 3.46, '!', .8, RED); } else if (nod > .9) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); for (const [o, col] of [[.04, INK], [0, '#fff']]) tag(u.x + .5 + k * .9 + o, u.y + 2.8 + k * 1.1 - o, 'z', .4 + k * .4, col); c.globalAlpha = 1; }
+  }
+  // Exactly the shape that counts as being seen
+  function cone(u) {
+    const a = Math.abs(u.f), d = Math.sign(u.f), r = u.reach * a, y = u.y, h = u.low ? 1.2 : 1.8 + 1.6 * a, s = u.low ? 1.2 : 1.8; if (a < .12) return;
+    const hot = u.seen > 0, k = c.createLinearGradient(u.x, y, u.x + d * r, y); k.addColorStop(0, hot ? 'rgba(255,120,90,.85)' : 'rgba(255,226,110,.85)'); k.addColorStop(1, hot ? 'rgba(255,80,60,.5)' : 'rgba(255,232,140,.5)');
+    const at = [[u.x + d * .2, y], [u.x + d * .2, y + s], [u.x + d * r, y + h], [u.x + d * r, y]]; poly(at); fill(k); seg(...at[1], ...at[2], hot ? RED : 'rgba(255,248,214,.8)', .05);
+    c.beginPath(); c.ellipse(u.x + d * (r + .2) / 2, y + .03, r / 2, .1, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)');
+  }
+  const watched = (g, x0, x1, f) => { for (const u of g.watches) if (u.x > x0 - 5 && u.x < x1 + 5) f(u); };
   // The torch beam. Drawn after the dark, so it is the one bright thing in the room.
   function beam(u, g) {
     const y = u.y0, d = u.spot > u.x0 + u.w / 2 + (u.spot - u.x0 - u.w / 2) * .55 ? 1 : -1, gx = u.x0 + u.w / 2 + (u.spot - u.x0 - u.w / 2) * .55 + d * 1.6, h = y + 2.75, hot = u.seen > 0, k = c.createLinearGradient(gx, h, u.spot, y);
@@ -230,9 +254,9 @@ rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e
 
   const each = (g, x0, x1, f) => { for (const u of g.villains) if (u.x0 < x1 + 6 && u.x0 + u.w > x0 - 6) f(u); }, body = (g, u) => g.traps.find(b => b.u === u);
   return {
-    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.cheer) crowd(g, t); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chief(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
-    front(ctx, g, t, x0, x1) { c = ctx; each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
+    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.cheer) crowd(g, t); watched(g, x0, x1, u => watchman(u, g, t)); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chief(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
+    front(ctx, g, t, x0, x1) { c = ctx; if (!g.L.dark) watched(g, x0, x1, cone); each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
     torch(ctx, g) { c = ctx; for (const u of g.villains) if ((u.k === 'chief' || u.k === 'head') && !u.grab) torch(u, g); },
-    light(ctx, g, t, x0, x1) { c = ctx; for (const q of g.ropes) if (q.pal && q.x > x0 - 3 && q.x < x1 + 3) pal(q, t); each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } if (u.k === 'castoff') castoff(u, g, t); if (u.grab) { chief(u, g, t); ambush(u, g); } }); },
+    light(ctx, g, t, x0, x1) { c = ctx; watched(g, x0, x1, u => { c.globalAlpha = .5; watchman(u, g, t); c.globalAlpha = 1; cone(u); }); for (const q of g.ropes) if (q.pal && q.x > x0 - 3 && q.x < x1 + 3) pal(q, t); each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } if (u.k === 'castoff') castoff(u, g, t); if (u.grab) { chief(u, g, t); ambush(u, g); } }); },
   };
 };
