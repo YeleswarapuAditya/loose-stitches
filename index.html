@@ -59,17 +59,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #way u{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--blue)}#way i{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--blue);border:2px solid #fff}
 #moves{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:8px;font-size:14px;font-weight:600;color:#fff;white-space:nowrap}
 #moves div{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;border-radius:12px;background:rgba(27,35,51,.5)}#moves .done{opacity:0;transform:translateY(8px)}
-.touch #moves,.plain #pad span{display:none}
+.touch #moves,.plain #pad :not(#pdodge)>span{display:none}
 #replay{position:fixed;left:calc(var(--sl) + 12px);top:calc(var(--st) + 12px);height:44px;display:flex;align-items:center;gap:9px;padding:0 16px;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(20,30,60,.14);font-weight:600;pointer-events:none}#replay svg{color:var(--blue)}#rclock{min-width:38px;font-weight:800;font-variant-numeric:tabular-nums}
 .touch #replay{height:36px;top:calc(var(--st) + 8px);padding:0 12px;font-size:14px}
 #stuck{position:absolute;left:50%;top:76px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:12px;white-space:nowrap}
-/* Touch buttons sit in one low row, under the track. Each also answers to touches just outside it (see under() in main.js) */
-#pad{position:absolute;inset:auto 14px 10px;height:58px;display:flex;gap:10px;touch-action:none}
-#pad button{position:relative;width:66px;border-radius:16px;overflow:hidden;background:rgba(27,35,51,.34);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4);color:#fff;display:grid;place-content:center;justify-items:center;gap:1px;font-size:12px;line-height:1.2;touch-action:none}
+/* Touch buttons: back and forward under the left thumb, up over down under the right one, and dodge beside them. Each also answers to touches just outside it (see under() in main.js) */
+#pad{position:absolute;inset:auto 14px 10px;display:flex;align-items:flex-end;gap:8px;touch-action:none;pointer-events:none}
+#pad button{position:relative;width:70px;height:58px;border-radius:16px;overflow:hidden;background:rgba(27,35,51,.45);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4);color:#fff;display:grid;place-content:center;justify-items:center;gap:1px;font-size:12px;line-height:1.2;touch-action:none}
+#updown{display:grid;gap:8px}#pad #updown button{width:78px;height:50px}#updown svg{margin:-2px 0}
 #pad svg{width:26px;height:26px}#pad svg,#pad span{position:relative}
-#pad [data-k=dodge]{margin-left:auto}#pad [data-k=go],#pad [data-k=jump]{width:80px}
+#pad [data-k=go]{width:80px}#pad #pdodge{margin:0 0 20px auto;width:68px;height:68px;border-radius:50%;gap:0;font-weight:600}#pdodge svg{width:34px;height:26px;fill:currentColor;stroke:none}
 #pad button.on{background:#fff;color:var(--ink)}
-#pdodge::before{content:"";position:absolute;inset:0;background:var(--blue);opacity:.7;transform-origin:left;transform:scaleX(var(--fill,1))}#pdodge.on::before{opacity:0}
+/* A ring runs round the dodge button while it refills, and the button turns blue once it is ready */
+#pdodge::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--blue) calc(var(--fill,1)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px))}#pad #pdodge.ready:not(.on){background:rgba(47,111,228,.8)}#pdodge:not(.ready) svg,#pdodge:not(.ready) span{opacity:.6}
 .touch #stat{top:8px}.touch #stat span{height:30px;font-size:14px}.touch #way{top:21px}.touch #pause{top:1px}.touch #stuck{top:54px}
 
 #turn{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center;background:#cfe6f7}
@@ -140,10 +142,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 <section id="how" class="pop" role="dialog" aria-labelledby="htitle" hidden><div class="sheet">
   <h2 id="htitle">Reach the finish with your head on</h2>
   <dl>
-    <dt><kbd class="kb">&larr;</kbd><kbd class="kb">&rarr;</kbd><span class="tc">Ride</span></dt><dd><span class="kb">Brake and ride</span><span class="tc">Hold it to go. Brake slows you down.</span></dd>
-    <dt><kbd class="kb">&uarr;</kbd><span class="tc">Jump</span></dt><dd>Over pins, blades and gaps. Hold it to go higher. It also lets go of a loose thread.</dd>
-    <dt><kbd class="kb">&darr;</kbd><span class="tc">Duck</span></dt><dd>Under hot presses and high shots. In the air, it drops you fast.</dd>
-    <dt><kbd class="kb">Shift</kbd><span class="tc">Dodge</span></dt><dd>Slip through anything sharp for half a second</dd>
+    <dt><kbd class="kb">&larr; A</kbd><kbd class="kb">&rarr; D</kbd><span class="tc">&larr; &rarr;</span></dt><dd>Forward to ride. Back slows you down, then reverses.</dd>
+    <dt><kbd class="kb">&uarr; W</kbd><span class="tc">&uarr;</span></dt><dd>Over pins, blades and gaps. Hold it to go higher. It also lets go of a loose thread.</dd>
+    <dt><kbd class="kb">&darr; S</kbd><span class="tc">&darr;</span></dt><dd>Under hot presses and high shots. In the air, it drops you fast.</dd>
+    <dt><kbd class="kb">Space</kbd><span class="tc">Dodge</span></dt><dd>Slip through anything sharp for half a second</dd>
     <dt><i style="background:#e5342f"></i><i style="background:#ffc21a"></i><i style="background:#16a870"></i></dt><dd>Red hurts, green helps, and yellow coins unlock new riders. You keep them even when you crash.</dd>
     <dt><kbd class="kb">H</kbd><kbd class="kb">P</kbd><span class="tc">Pause</span></dt><dd><span class="kb">Show the controls again, or pause to restart</span><span class="tc">Restart, or show the button names again</span></dd>
   </dl>
@@ -185,13 +187,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div id="count" aria-live="assertive" hidden></div>
   <button id="pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   <button id="stuck" hidden></button>
-  <div id="moves" hidden><div data-k="go"><kbd>&larr;</kbd><kbd>&rarr;</kbd>Brake, ride</div><div data-k="jump"><kbd>&uarr;</kbd><span id="pname">Jump</span></div><div data-k="duck"><kbd>&darr;</kbd>Duck</div><div data-k="dodge"><kbd>Shift</kbd>Dodge</div></div>
+  <div id="moves" hidden><div data-k="go"><kbd>&larr; A</kbd><kbd>&rarr; D</kbd>Back, forward</div><div data-k="jump"><kbd>&uarr; W</kbd><span id="pname">Jump</span></div><div data-k="duck"><kbd>&darr; S</kbd>Duck</div><div data-k="dodge"><kbd>Space</kbd>Dodge</div></div>
   <div id="pad" hidden>
-    <button data-k="back" aria-label="Brake"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Brake</span></button>
-    <button data-k="go" aria-label="Ride"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Ride</span></button>
-    <button data-k="dodge" id="pdodge" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M12 6l6 6-6 6M5 6l6 6-6 6"/></svg><span>Dodge</span></button>
-    <button data-k="duck" aria-label="Duck"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 10l6 6 6-6M5 21h14"/></svg><span>Duck</span></button>
-    <button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 17V5M6 10l6-6 6 6M5 21h14"/></svg><span>Jump</span></button>
+    <button data-k="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Back</span></button>
+    <button data-k="go" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Forward</span></button>
+    <button data-k="dodge" id="pdodge" aria-label="Dodge"><svg viewBox="0 0 34 26"><circle cx="8" cy="13" r="7" opacity=".3"/><circle cx="15" cy="13" r="8" opacity=".5"/><path d="M23 4a9 9 0 1 0 .01 0zM22.500 9.500a1.500 1.500 0 1 1-.01 0zM27 9.500a1.500 1.500 0 1 1-.01 0z" fill-rule="evenodd"/></svg><span>Dodge</span></button>
+    <div id="updown"><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Jump</span></button>
+    <button data-k="duck" aria-label="Duck"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Duck</span></button></div>
   </div>
 </div>
 
@@ -204,13 +206,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bail">Bail out<kbd>Z</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=21"></script>
-<script src="sim.js?v=21"></script>
-<script src="dye.js?v=21"></script>
-<script src="villains.js?v=21"></script>
-<script src="draw.js?v=21"></script>
-<script src="race.js?v=21"></script>
-<script src="replay.js?v=21"></script>
-<script src="main.js?v=21"></script>
+<script src="planck.min.js?v=22"></script>
+<script src="sim.js?v=22"></script>
+<script src="dye.js?v=22"></script>
+<script src="villains.js?v=22"></script>
+<script src="draw.js?v=22"></script>
+<script src="race.js?v=22"></script>
+<script src="replay.js?v=22"></script>
+<script src="main.js?v=22"></script>
 </body>
 </html>

@@ -8,20 +8,20 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 
 | Key | Action |
 | --- | --- |
-| Right / Left | Ride / brake |
-| Up | Jump, or let go of a loose thread |
-| Down | Duck, or drop fast in mid-air |
-| Shift | Dodge |
+| Right / Left, or D / A | Forward / back (slows you down, then reverses) |
+| Up or W | Jump, or let go of a loose thread |
+| Down or S | Duck, or drop fast in mid-air |
+| Space | Dodge (Shift, E and X work too) |
 | Z | Bail out |
 | P or Esc | Pause: restart, levels, sound, bail out |
 | R | Restart |
 | H | Show or hide the controls |
 
-On a phone, use the on-screen buttons. The controls are named on screen until you have used each one a few times, and Show controls in the pause menu brings them back.
+On a phone, use the on-screen arrows and the Dodge button. On a computer, the controls are named on screen until you have used each one a few times. Show controls in the pause menu names them again on both.
 
 ## Levels, coins and riders
 
-Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
+Beating a level opens the next one, ten in all. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 The toys are escaping the factory, and some of its staff mind:
 
