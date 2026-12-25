@@ -202,6 +202,9 @@ const SHIFTS = {
   feint: [[-1, 1.2], [-.2, .35], [-1, .8], [1, 1.4]], // starts to turn, then thinks better of it
   start: [[0, .3], [-1, 1.1], [1, .5], [0, .3]], // a light sleeper: wakes once when somebody comes near, with the torch down low
 };
+// The torch: where it's held, how far it shines, and the angles of its lower and upper edge. Then the light around the guard's boots.
+const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: 1, len: 2.4, down: -.8, up: .05 }, POOL = { x: 1.15, w: 1.1, h: .95 };
+const GRAB = .24; // how long the claw takes to come down
 const FLATTENS = { press: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
   constructor(level, rider) {
@@ -323,14 +326,18 @@ class Game {
   // The Night Guard sweeps a torch along the floor, and doubles back. Duck behind a crate, or dodge through the light.
   add_guard(i) { this.villains.push({ k: 'guard', x0: i.x, y0: i.y, w: i.w, sp: i.sp, r: 2.2, spot: i.x + i.w, seen: 0 }); }
   // Security guards nod off, or turn this way and that. Go past while it's dark, or dodge through the light. A light sleeper's torch lies low enough to jump.
-  add_watch(i) { const beats = SHIFTS[i.as], low = i.as === 'start'; this.watches.push({ x: i.x, y: i.y, beats, len: beats.reduce((n, b) => n + b[1], 0), near: low ? 8 : 0, reach: low ? 3 : 4, low, hatch: i.hatch, ph: i.ph || 0, t0: -99, f: 0, seen: 0 }); }
+  add_watch(i) { const beats = SHIFTS[i.as], low = i.as === 'start'; this.watches.push({ x: i.x, y: i.y, beats, len: beats.reduce((n, b) => n + b[1], 0), near: low ? 8 : 0, reach: low ? 3.2 : 4.1, low, cone: low ? LOW : TALL, hatch: i.hatch, ph: i.ph || 0, t0: -99, f: 0, seen: 0 }); }
   // Where a guard's torch points at time t, from -1 to 1. Turning takes a moment, and the light is shortest halfway round.
   gaze(u, t = this.t) {
     let s = u.near ? t - u.t0 : (t + u.ph) % u.len, was = u.near ? 0 : u.beats[u.beats.length - 1][0]; if (s >= u.len) return 0;
     for (const [f, d] of u.beats) { if (s < d) { const k = Math.min(1, s / .3); return was + (f - was) * k * k * (3 - 2 * k); } s -= d; was = f; } return was;
   }
-  // The cone of light: it starts at the torch and gets taller further out. f is where the torch points.
-  inBeam(u, x, y, f = u.f) { const d = (x - u.x) * Math.sign(f), h = y - u.y; return Math.abs(f) > .12 && d > .2 && d < u.reach * Math.abs(f) && h > -1 && h < (u.low ? 1.2 : 1.8 + 1.6 * d / u.reach); }
+  // The cone of light: narrow at the torch, wide and round at the far end, cut off by the floor. A little light also spills around the guard's own boots.
+  // f is where the torch points. While it swings round, the cone is seen end-on and looks shorter. villains.js draws exactly this shape.
+  inBeam(u, x, y, f = u.f) {
+    const k = Math.abs(f), d = (x - u.x) * Math.sign(f) / k, h = y - u.y, q = u.low ? LOW : TALL, a = Math.atan2(h - q.y, d - q.x); if (k <= .12 || h < -1) return false;
+    return d > q.x && Math.hypot(d - q.x, h - q.y) < q.len && a > q.down && a < q.up || Math.hypot((d - POOL.x) / POOL.w, Math.max(0, h) / POOL.h) < 1;
+  }
   // The Chief Toy runs you down, and it is always a little quicker than you. But no toy may be seen moving, so when the guard's torch passes it has to stand still and look for sale. The torch is no friend of yours either.
   add_chief(i) { this.villains.push({ k: 'chief', pace: i.v, grab: i.grab, x0: i.x, y0: i.y, w: i.w, r: 2, x: i.x - 10, px: i.x - 10, v: 0, spot: null, wait: 0, n: 0, next: 0, froze: -9, seen: 0, done: 0 }); }
   // The Head Chief herds you along a hall with three locked gates. A gate only gives while the torch holds the Head Chief still.
@@ -380,7 +387,7 @@ class Game {
     const lit = (u, on, who = 'guard') => { // caught in a torch, unless ducking behind a crate or dodging
       u.hid = this.dodge > 0 || this.attached && this.fold > .5 && this.crates.some(q => Math.abs(q.x - x) < 1.1 && Math.abs(q.y - y) < 1.6);
       if (on && !u.hid) { if (!u.seen) this.emit('spotted', x, y, { who, n: this.watches.indexOf(u) }); u.seen += DT; } else u.seen = Math.max(0, u.seen - DT);
-      if (u.seen > .12 && !(this.attached && this.shield())) { this.hurt(this.parts.torso, 999); this.killer = who; }
+      if (u.seen > .12 && !(this.attached && this.shield())) { this.killer = who; this.die('caught'); }
     };
     const under = u => Math.abs(x - u.spot) < u.r;
     for (const u of this.watches) {
@@ -613,7 +620,7 @@ class Game {
   limbs() { return ['uaF', 'uaB', 'ulF', 'ulB'].filter(k => this.parts[k].u.on && this.parts[k.replace('u', 'l').replace('ll', 'll')].u.on).length; }
 
   letGo(jump, why) {
-    if (!this.attached) return;
+    if (!this.attached || this.why === 'caught') return;
     this.unhook(); this.attached = false; this.offT = this.t;
     for (const j of [...this.grips, this.seat]) this.w.destroyJoint(j);
     this.grips = [];
@@ -624,7 +631,7 @@ class Game {
   }
   eject() { if (this.alive()) this.letGo(true); }
   sever(b) {
-    const u = b.u; if (!u.on || !b.j) return;
+    const u = b.u; if (!u.on || !b.j || this.why === 'caught') return;
     const p = b.getWorldPoint(V(0, u.kind === 'head' ? -.24 : .18));
     this.threads.push({ a: b.j.getBodyA(), b, p: b.j.getLocalAnchorA().clone(), q: b.j.getLocalAnchorB().clone(), t: this.t, snap: 0 });
     this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true; u.tornT = this.t;
@@ -634,13 +641,24 @@ class Game {
     if (u.kind === 'head') this.die('head');
   }
   hurt(b, d, why) {
-    const u = b.u; if (u.hp <= 0) return;
+    const u = b.u; if (u.hp <= 0 || this.why === 'caught') return;
     u.hp -= d; const p = b.getPosition();
     if (d > 6) this.emit('ouch', p.x, p.y, { d });
     if (u.hp > 0) return;
     if (u.kind === 'torso') { u.burst = true; this.emit('burst', p.x, p.y); this.die('torso'); } else this.sever(b);
   }
-  die(why) { if (this.state !== 'play') return; const riding = this.attached || this.t - this.offT < .4; this.letGo(false); this.state = 'dead'; if (why !== 'fell') this.wreck(why, riding); this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
+  die(why) { if (this.state !== 'play') return; if (why === 'caught') return this.seize(); const riding = this.attached || this.t - this.offT < .4; this.letGo(false); this.state = 'dead'; if (why !== 'fell') this.wreck(why, riding); this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
+  // Caught by the light. Nothing breaks: a claw comes down, takes hold of the toy and carries it back into the factory. The try is over the moment the light has you.
+  seize() {
+    this.unhook(); this.state = 'dead'; this.why = 'caught'; this.endT = this.t; this.dodge = 0; const p = this.parts.torso.getPosition(), q = (this.attached ? this.ch : this.parts.torso).getPosition(); this.spot = { x: q.x, y: q.y }; this.emit('dead', p.x, p.y, { why: 'caught' });
+  }
+  get nabbed() { return this.why === 'caught' ? this.t - this.endT : -1; } // seconds since the light caught you, or -1
+  hoist() {
+    const s = this.nabbed, list = this.connected; if (s < GRAB) { for (const b of list) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .8, Math.min(v.y, 1))); } return; }
+    if (s - DT < GRAB) { const p = this.parts.torso.getPosition(); this.emit('clamp', p.x, p.y); }
+    const up = s > 2.5 ? 0 : Math.min(13, (s - GRAB) * 26), sway = Math.sin((s - GRAB) * 9) * .5 * Math.exp(-(s - GRAB) * 2), firm = [this.attached && this.ch, this.parts.torso, this.parts.head];
+    for (const b of list) { this.filter(b, -1, 1, 0); const v = b.getLinearVelocity(), k = firm.includes(b) ? 1 : .4; b.setLinearVelocity(V(v.x + (sway - v.x) * k, v.y + (up - v.y) * k)); b.setAngularVelocity(b.getAngularVelocity() * .9); }
+  }
   // The crash itself. The try is already over, so none of this changes how a level plays.
   // Everything keeps the speed it had just before the hit and bursts away from the middle of the ride in the same instant.
   wreck(why, riding) {
@@ -673,7 +691,7 @@ class Game {
     }
     this.threads = this.threads.filter(h => !h.snap || this.t - h.snap < .3);
   }
-  popWheel(b) { if (!b.j) return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
+  popWheel(b) { if (!b.j || this.why === 'caught') return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
 
   save() { for (let b = this.w.getBodyList(); b; b = b.getNext()) { const p = b.getPosition(); b.px = p.x; b.py = p.y; b.pa = b.getAngle(); } }
 
@@ -783,7 +801,7 @@ class Game {
     for (const s of this.boosts) if (tp.x > s.x && tp.x < s.x + s.w && Math.abs(tp.y - s.y) < 1.2) for (const b of this.connected) { const v = b.getLinearVelocity(); if (v.x < 16) b.setLinearVelocity(V(v.x + 34 * dt, v.y)); if (this.t % .1 < dt) this.emit('zip', tp.x, tp.y - .3); }
 
     if (play) { const v = (this.attached ? ch : T).getLinearVelocity(); this.rush.x += (v.x - this.rush.x) * .15; this.rush.y += (v.y - this.rush.y) * .15; } // speed over the last tenth of a second, for the crash
-    this.tug();
+    this.tug(); if (this.why === 'caught') this.hoist();
     this.q.length = 0;
     this.w.step(dt, 10, 8);
     this.unsink();
@@ -849,5 +867,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT };
+root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT, POOL };
 })(typeof window !== 'undefined' ? window : globalThis);
