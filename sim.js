@@ -145,7 +145,7 @@ const LEVELS = [
     t.put('fan', -1, 0, { w: 17, ay: 6, tall: 13, vent: true }).flat(5).put('creep', 0, 0, { w: 2.8, dx: 6 }).buttons(5, 4).flat(23).put('press', 0, 0, { w: 1.4 }).flat(10).curve(16, -6).flat(8).put('cutter', 0, .5, { r: .9, ay: 0 }).flat(10).put('curtain', 0, 0).flat(9);
     t.put('fan', 0, 0, { w: 20, ay: -5, tall: 9 }).put('tile', 5, 0, { w: 3 }).put('tile', 11, .3, { w: 3 }).buttons(11, 1.6).pool(15.5, 0, { h: -2.2, amp: .9, sp: 1.3 }).flat(12).put('drop', 0, 0).end('lid');
   } },
-  { id: 'thread-4', name: 'The Last Thread', blurb: 'Nobody leaves unsealed', make(t) {
+  { id: 'thread-4', name: 'The Last Thread', blurb: 'Nobody leaves unsealed', cheer: 'You\'re out!', make(t) {
     t.put('chaser', -15, 0, { v: 6.2 }).flat(20).put('watch', 0, 0, { as: 'nap' }).flat(12).put('press', 0, 0, { w: 1.4 }).flat(8).put('fan', 0, 0, { w: 10, ax: -7 }).flat(5).put('pins', 0, 0, { w: 1.6 }).buttons(.8, 2.4).flat(11).put('curtain', 0, 0).flat(7).lid(4).flat(9);
     t.put('tile', 4, .2, { w: 3 }).put('tile', 9.5, .6, { w: 3 }).put('tile', 15, 1, { w: 3 }).buttons(9.5, 2.8).gap(19, 1).flat(9).put('swing', 0, 6.4, { len: 5.2, amp: 1, sp: 2.2, r: .75 }).flat(8).put('press', 0, 0, { w: 1.6 }).flat(9).curve(16, -6).flat(7).put('loom', 0, 0, { per: 1.9, on: .5 }).flat(9);
     t.put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 15 }).put('pins', 14, 4, { w: 1.4 }).buttons(11, 5).buttons(19, 5).flat(8).put('cutter', 0, .5, { r: .8, ay: 0 }).flat(6).put('press', 0, 0, { w: 1.4, top: 1.5 }).flat(16).put('gun', 5, 0, { per: 1.15, pat: 'lhh' }).flat(12).put('slam', 0, 0, { w: 2 }).flat(10);
@@ -428,7 +428,7 @@ class Game {
           if (u.spot === null) { if (near && t > u.next) { u.spot = G.x + 9; u.wait = n === 1 ? .7 : 0; this.emit('sweep', u.spot, u.y0); } }
           else {
             if (u.wait > 0 && u.spot - x < 5) u.wait -= DT; else u.spot -= [9, 9, 15][n % 3] * DT;
-            if (Math.abs(u.spot - u.x) < u.r + .4) { if (t - u.froze > .5) this.emit('pose', u.x, u.y0); u.froze = t; still = true; } lit(u, under(u)); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.9; }
+            if (Math.abs(u.spot - u.x) < u.r + .4) { if (t - u.froze > .5) this.emit('pose', u.x, u.y0, { who: u.k }); u.froze = t; still = true; } lit(u, under(u)); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.9; }
           }
           const gap = x - u.x; u.v = still ? 0 : Math.min(u.v + 60 * DT, near ? (gap > 7 ? 12 : 2.3) : Math.max(9, v.x + Math.max(.5, Math.min(24, 2.4 * (gap - 4.4))))); u.x += u.v * DT;
           if (still && G && x > G.x - 2.2) { G.open = t; G.b.setActive(false); u.next = t + 1; if (n === u.gates.length - 1) { u.done = t; u.spot ??= u.x + 12; this.emit('rise', G.x, u.y0); } else this.emit('freed', G.x, u.y0, { left: u.gates.length - n - 1 }); }
@@ -446,7 +446,7 @@ class Game {
         else if (u.spot === null) { if (t > u.next) { u.spot = x + 17; u.n++; u.wait = u.n % 2 ? 0 : .5; this.emit('sweep', u.spot, u.y0); } }
         else {
           if (u.wait > 0 && u.spot - x < 6) { u.wait -= DT; u.spot += v.x * DT; } else u.spot -= (u.n % 2 ? 8 : 12) * DT; // every other sweep hangs back a moment first
-          if (Math.abs(u.spot - u.x) < u.r + .3) { if (t - u.froze > .5) this.emit('pose', u.x, u.y0); u.froze = t; }
+          if (Math.abs(u.spot - u.x) < u.r + .3) { if (t - u.froze > .5) this.emit('pose', u.x, u.y0, { who: u.k }); u.froze = t; }
           lit(u, under(u)); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.5; }
         }
         const still = t - u.froze < 1, want = still || t - u.met < .3 ? 0 : Math.max(10.5, v.x + Math.max(.8, Math.min(24, 2.6 * (x - u.x - 3.4)))); u.v = still ? 0 : Math.min(want, u.v + 70 * DT); if (!u.done || Math.abs(u.spot - u.x) > 2) u.x = Math.min(u.x + u.v * DT, u.x0 + u.w + 2);
@@ -867,5 +867,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT, POOL, GRAB, GONE };
+root.Sim = { PIECES, RIDERS, LEVELS, LEN, TALL, Game, groundAt, DT, POOL, GRAB, GONE };
 })(typeof window !== 'undefined' ? window : globalThis);
