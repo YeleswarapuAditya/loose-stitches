@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), { RIDERS, LEVELS, FIRST, Game, DT } = Sim;
 const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'loose-stitches';
-let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [] };
+let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 // Coins buy riders, and finishing the first five levels opens the rest. Adding ?preview to the address opens everything, to look around without earning it.
 const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
@@ -103,11 +103,21 @@ const react = {
 function slowdown(by, secs) { if (calm || slowT < slowFor && slowBy > by) return; slowBy = by; slowFor = secs; slowT = 0; }
 const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' });
 
+/* ---------- Showing the controls ---------- */
+// The controls are on screen until each has been used a few times. After that they only come back when asked for, with H or from the pause strip.
+const MOVES = ['go', 'jump', 'duck', 'dodge'], OFTEN = 3;
+if (!save.used) { const seen = Object.values(save.tries).reduce((a, n) => a + n, 0) >= 10; save.used = Object.fromEntries(MOVES.map(k => [k, seen ? OFTEN : 0])); }
+const knows = k => (save.used[k] || 0) >= OFTEN, novice = () => save.help || !MOVES.every(knows);
+let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you ride past.
+function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
+function teach() { lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || (MOVES.includes(k) ? !knows(k) : (Race.room ? life : tries()) <= OFTEN); document.body.classList.toggle('plain', lesson.plain); }
+function help() { save.help = !save.help; keep(); teach(); labels(); }
+
 /* ---------- Starting and finishing ---------- */
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
-function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; settle(); skyline(); }
+function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band', 'replay'];
@@ -122,10 +132,11 @@ function play() {
 function menu() { over = false; look = -1; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
 function resume() { mode = 'play'; show('hud'); }
+let seen = 0, coinsTill = 0; // the coin count shows for a moment after each coin
 function pause() {
   if (mode !== 'play' || (g.state !== 'play' && !Race.room)) return; mode = 'pause'; release();
   if (Race.room) return band('', 'Still racing', 'The race carries on without you while this is open.', 'Keep going', 'P', resume, { quit: 'Leave race' });
-  band('', 'Paused', touch ? 'Jump low things, duck high things, dodge anything sharp.' : 'Up jumps, Down ducks or drops you out of a jump, Shift dodges. Z bails out, R restarts.', 'Keep going', 'P', resume);
+  band('', 'Paused', `${g.got} of ${g.L.nButtons} coins, ${g.time.toFixed(1)} seconds.`, 'Keep going', 'P', resume);
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
@@ -147,7 +158,7 @@ function rerun() {
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || !!Race.room; $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === ''; $('bmusic').hidden = key !== 'P'; $('bsound').hidden = key !== 'P' || !touch;
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bail').hidden = !g.attached || waiting(); $('bhelp').hidden = !save.help && !lesson.plain && (touch || g.t <= 20); // already showing $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
     const [u, i, n, s] = $('track').children, put = (e, p) => { e.style.left = p + '%'; e.style.transform = `translateX(-${p}%)`; };
@@ -168,13 +179,13 @@ function finish() {
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
-    return band('lose', (g.killer === 'chased' && save.level === 1 ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), `Try ${tries() + 1}`, touch ? '' : 'Space', play, { at, far });
+    return band('lose', (g.killer === 'chased' && save.level === 1 ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, shut = !more();
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   if (Race.room) return;
   const fresh = shut && more(), i = save.level, n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
-  band('win', fresh ? 'Five new levels are open' : g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds on try ${tries()}${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
+  band('win', fresh ? 'Five new levels are open' : g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
     { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
 }
 
@@ -236,7 +247,7 @@ function drawMenu() {
   document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
   $('tip').textContent = RIDERS[at].tip;
   const all = more() || Race.room?.level >= FIRST; $('levels').className = all ? 'many' : ''; $('locked').hidden = all; $('locked').lastElementChild.textContent = `Finish all five to open ${LEVELS.length - FIRST} more. ${done5()} of ${FIRST} done.`;
-  $('levels').innerHTML = LEVELS.slice(0, all ? LEVELS.length : FIRST).map((l, i) => { const b = best(i), n = save.tries[l.id]; return `<button data-l="${i}" aria-pressed="${i === save.level}"><i style="background:${Draw.THEMES[i].edge}">${i + 1}</i><span>${l.name}</span><small>${b ? b.t.toFixed(1) + 's' + (b.all && b.whole ? ', perfect' : '') : n ? `${n} ${n === 1 ? 'try' : 'tries'}, unbeaten` : all ? 'Not tried yet' : l.blurb}</small></button>`; }).join('');
+  $('levels').innerHTML = LEVELS.slice(0, all ? LEVELS.length : FIRST).map((l, i) => { const b = best(i), n = save.tries[l.id]; return `<button data-l="${i}" aria-pressed="${i === save.level}"><i style="background:${Draw.THEMES[i].edge}">${i + 1}</i><span>${l.name}</span><small>${b ? b.t.toFixed(1) + 's' + (b.all && b.whole ? ', perfect' : '') : n ? 'Not beaten yet' : all ? 'Not tried yet' : l.blurb}</small></button>`; }).join('');
   lobby();
   if (look >= 0) { const r = RIDERS[look], short = r.cost - save.coins; $('play').disabled = short > 0; $('play').textContent = short > 0 ? `${r.name} needs ${short} more ${short === 1 ? 'coin' : 'coins'}` : `Unlock ${r.name} for ${r.cost} coins`; }
 }
@@ -255,23 +266,22 @@ $('play').onclick = () => { if ($('play').disabled) return; wake(); if (look >= 
 $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
 $('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
-$('again').onclick = play; $('pause').onclick = () => mode === 'pause' ? resume() : pause();
-$('bail').onclick = () => { if (mode === 'play' && !waiting()) bail(); $('bail').blur(); };
+$('pause').onclick = () => mode === 'pause' ? resume() : pause();
+$('bail').onclick = () => { resume(); bail(); $('bail').blur(); }; $('bhelp').onclick = help;
 $('stuck').onclick = () => { g.attached ? bail() : play(); $('stuck').blur(); };
-$('mute').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
-$('bsound').onclick = $('mute').onclick;
+$('bsound').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
 $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
-  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('waves').style.display = save.mute ? 'none' : ''; $('mute').setAttribute('aria-pressed', !save.mute); $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
-  $('try').textContent = Race.room ? life : tries(); $('of').textContent = g.L.nButtons; $('pname').textContent = g.R.special; $('fuel').parentElement.hidden = !(g.R.jet || g.R.id === 'pip' || g.R.armour); $('pname').previousElementSibling.hidden = !!g.R.armour;
+  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
+  $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('pname').textContent = g.R.id === 'pip' ? 'Jump, and again in the air' : g.R.jet ? `Jump, hold for ${g.R.special.toLowerCase()}` : 'Jump';
 }
 
 /* ---------- Controls ---------- */
 const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck', KeyC: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
 const waiting = () => Race.room?.running && performance.now() < Race.room.go;
 const held = {}, fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
-const pressed = k => { taps.add(k); if (k === 'jump' || k === 'duck') latest = k; };
+const pressed = k => { taps.add(k); learn(k); if (k === 'jump' || k === 'duck') latest = k; };
 function release() { for (const k in held) held[k] = 0; fingers.clear(); taps.clear(); paint(); }
 function paint() { document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', [...fingers.values()].includes(b.dataset.k))); }
 addEventListener('keydown', e => {
@@ -282,7 +292,8 @@ addEventListener('keydown', e => {
   if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
-  if (!$('band').hidden) { if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
+  if (e.code === 'KeyH' && !e.repeat) return help();
+  if (!$('band').hidden) { if (mode === 'pause' && !over && MAP[e.code] === 'eject' && !$('bail').hidden) return $('bail').click(); if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
   const k = MAP[e.code]; if (skip() && (yes || plain && k === 'jump')) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); size(); }
@@ -311,7 +322,6 @@ const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.v
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
 
 const SIGNS = {
-  go: () => touch ? ['Hold Ride', 'to get going'] : ['Hold Right to ride'],
   jump: () => [touch ? 'Tap Jump' : 'Up to jump', 'Hold to go higher'],
   duck: () => [touch ? 'Hold Duck' : 'Hold Down to duck', touch ? 'under hot presses' : 'under hot presses'],
   dodge: () => [touch ? 'Tap Dodge to slip' : 'Shift to slip', 'through the pins'],
@@ -390,23 +400,35 @@ function move(dt) {
 }
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 function hud() {
-  $('stuck').hidden = still < 2; if (still >= 2) $('stuck').textContent = g.attached ? `Stuck? Bail out${touch ? '' : ' (Z)'}` : `Stuck? Restart${touch ? '' : ' (R)'}`; $('bail').hidden = !g.attached;
-  $('clock').textContent = Race.room?.running ? clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now())) : g.time.toFixed(1);
+  $('stuck').hidden = still < 2; if (still >= 2) $('stuck').textContent = g.attached ? `Stuck? Bail out${touch ? '' : ' (Z)'}` : `Stuck? Restart${touch ? '' : ' (R)'}`;
+  $('clock').hidden = !Race.room?.running; if (Race.room?.running) $('clock').textContent = clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now()));
+  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); $('got').textContent = `${seen} of ${g.L.nButtons}`;
+  $('moves').hidden = !save.help && (lesson.plain || g.t > 20 || g.state !== 'play'); for (const m of $('moves').children) m.classList.toggle('done', !save.help && knows(m.dataset.k));
   $('way').firstElementChild.style.background = $('way').lastElementChild.style.background = mine()?.col || '';
   if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
   $('way').querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
-  $('got').textContent = g.got;
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
-  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / (g.R.slip || 2.4))); $('fuel').style.transform = `scaleX(${g.R.armour ? +g.armour : g.fuel})`; $('slip').style.transform = `scaleX(${ready})`; $('pdodge').style.setProperty('--fill', ready);
+  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / (g.R.slip || 2.4))); $('pdodge').style.setProperty('--fill', ready);
+}
+// Dodge and jet refill on two small bars over the rider's head, seen only while they are refilling
+let bars = [];
+function gauges() {
+  const ready = 1 - g.dodgeCool / (g.R.slip || 2.4), on = g.attached && g.state === 'play', a = Math.min(1, acc / DT), h = g.parts.head, q = h.getPosition(), x = (h.px + (q.x - h.px) * a - cam.x) * cam.z + cam.ox + cam.sx; let y = (cam.y - h.py - (q.y - h.py) * a) * cam.z + cam.oy + cam.sy - cam.z * .8 - 8;
+  [[touch ? 1 : ready, '#2f6fe4'], [g.R.jet ? g.fuel : 1, '#ffffff']].forEach(([v, col], i) => {
+    bars[i] = Math.max(0, Math.min(1, (bars[i] || 0) + (on && v < .99 ? .2 : -.1))); if (!bars[i]) return;
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = bars[i]; ctx.lineCap = 'round';
+    for (const [w, c, to] of [[8, 'rgba(27,35,51,.6)', 1], [4, col, Math.max(0, v)]]) { ctx.beginPath(); ctx.moveTo(x - 17, y); ctx.lineTo(x - 17 + 34 * to, y); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); }
+    ctx.restore(); y -= 11;
+  });
 }
 function rolling() {
   if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
   rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.2, v * .016) : Math.min(.05, v * .003), t, .04);
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode === 'menu' || mode === 'title' || mode === 'replay' ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, LEVELS.indexOf(g.L)); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, LEVELS.indexOf(g.L)); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
 { const m = location.hash.match(/^#race=([a-z]{5})$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } }
-window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; } };
+window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; }, get life() { return life; } };
 }

@@ -13,8 +13,11 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | Down | Duck, or drop fast in mid-air |
 | Shift | Dodge |
 | Z | Bail out |
+| P or Esc | Pause: restart, levels, sound, bail out |
+| R | Restart |
+| H | Show or hide the controls |
 
-On a phone, use the on-screen buttons.
+On a phone, use the on-screen buttons. The controls are named on screen until you have used each one a few times, and Show controls in the pause menu brings them back.
 
 ## Levels, coins and riders
 
