@@ -1,14 +1,15 @@
 // Loose Stitches: menus, controls, sound, camera and the main loop.
 {
-const $ = id => document.getElementById(id), { RIDERS, LEVELS, FIRST, Game, DT } = Sim;
+const $ = id => document.getElementById(id), { RIDERS, LEVELS, Game, DT } = Sim;
 const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'loose-stitches';
 let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
-// Coins buy riders, and finishing the first five levels opens the rest. Adding ?preview to the address opens everything, to look around without earning it.
+// Coins buy riders, and finishing a level opens the next one. Adding ?preview to the address opens everything, to look around without earning it.
 const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
-const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => Object.keys(save.best).some(k => k.replace(/\d+$/, '') === l.id.replace(/\d+$/, ''))).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
-const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = 0; };
+const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id);
+const beaten = i => Object.keys(save.best).some(k => k.replace(/\d+$/, '') === LEVELS[i].id.replace(/\d+$/, '')), openTo = i => peek || !i || beaten(i - 1) || beaten(i); // beating an older layout of a level still counts
+const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = LEVELS.findLastIndex((l, i) => openTo(i)); };
 settleSave();
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
@@ -116,7 +117,7 @@ if (!save.used) { const seen = Object.values(save.tries).reduce((a, n) => a + n,
 const knows = k => (save.used[k] || 0) >= OFTEN, novice = () => save.help || !MOVES.every(knows);
 let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you ride past.
 function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
-function teach() { lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || (MOVES.includes(k) ? !knows(k) : (Race.room ? life : tries()) <= OFTEN); document.body.classList.toggle('plain', lesson.plain); }
+function teach() { lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || (MOVES.includes(k) ? !knows(k) : (Race.room ? life : tries()) <= OFTEN); document.body.classList.toggle('plain', !save.help); }
 function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
@@ -164,7 +165,7 @@ function rerun() {
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bail').hidden = !g.attached || waiting(); $('bhelp').hidden = !save.help && !lesson.plain && (touch || g.t <= 20); // no need to offer what is already on screen
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bail').hidden = !g.attached || waiting(); $('bhelp').hidden = !touch && !save.help && !lesson.plain && g.t <= 20; // no need to offer what is already on screen
   $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
@@ -188,11 +189,11 @@ function finish() {
     const { at, far } = bank();
     return band('lose', (g.killer === 'chased' && save.level === 1 ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
-  const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, shut = !more();
+  const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, i = save.level, shut = LEVELS[i + 1] && !openTo(i + 1);
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   if (Race.room) return;
-  const fresh = shut && more(), i = save.level, n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
-  band('win', fresh ? 'Five new levels are open' : g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
+  const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
+  band('win', g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
     { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
 }
 
@@ -264,7 +265,7 @@ function about() {
   const [head, text] = $('about').children, r = RIDERS[look >= 0 ? look : save.rider], tell = (a, b) => { head.textContent = a; text.textContent = b; };
   if (asked === 'rider') return tell(r.name, `${r.ride}. ${r.tip}`);
   if (asked === null) return tell(`Level ${save.level + 1}`, `Riding as ${r.name}. ${touch ? 'Tap' : 'Click'} a level or a rider to see more.`);
-  if (peeking()) return tell(`Level ${asked + 1} is locked`, `Finish levels 1 to ${FIRST} to open it. ${done5()} of ${FIRST} done.`);
+  if (peeking()) return tell(`Level ${asked + 1} is locked`, `Beat level ${asked} to open it.`);
   const l = LEVELS[save.level], b = best(save.level), n = save.tries[l.id] || 0, count = `${n} ${n === 1 ? 'try' : 'tries'}`;
   tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'} in ${b.t.toFixed(1)} seconds${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}`);
 }
@@ -299,11 +300,11 @@ function labels() {
 }
 
 /* ---------- Controls ---------- */
-const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck', KeyC: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
+const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'dodge', KeyE: 'dodge', ArrowDown: 'duck', KeyS: 'duck', KeyC: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
 const waiting = () => Race.room?.running && performance.now() < Race.room.go;
-const held = {}, fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
+const held = {}, down = new Set(), fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
 const pressed = k => { taps.add(k); learn(k); if (k === 'jump' || k === 'duck') latest = k; };
-function release() { for (const k in held) held[k] = 0; fingers.clear(); taps.clear(); paint(); }
+function release() { down.clear(); for (const k in held) held[k] = 0; fingers.clear(); taps.clear(); paint(); }
 function paint() { document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', [...fingers.values()].includes(b.dataset.k))); }
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -319,13 +320,13 @@ addEventListener('keydown', e => {
   if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); size(); }
   if (e.repeat && k !== 'eject') return;
-  if (k === 'eject') { if (!e.repeat && !waiting()) bail(); } else { held[k] = 1; pressed(k); }
+  if (k === 'eject') { if (!e.repeat && !waiting()) bail(); } else { down.add(e.code); held[k] = 1; pressed(k); }
 });
-addEventListener('keyup', e => { const k = MAP[e.code]; if (k) held[k] = 0; });
+addEventListener('keyup', e => { const k = MAP[e.code]; down.delete(e.code); if (k) held[k] = [...down].some(c => MAP[c] === k) ? 1 : 0; }); // letting go of D while Right is still held keeps going
 // The touch button nearest to a finger, within a thumb's width of it, so the buttons can be small and still easy to hit
 function under(e) {
   if (!touch || mode !== 'play' || $('hud').hidden || !$('turn').hidden) return; let best = 44, k;
-  for (const b of $('pad').children) { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (d < best) { best = d; k = b.dataset.k; } }
+  for (const b of $('pad').querySelectorAll('button')) { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (d < best) { best = d; k = b.dataset.k; } }
   return k;
 }
 addEventListener('pointerdown', e => {
@@ -343,9 +344,9 @@ const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.v
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
 
 const SIGNS = {
-  jump: () => [touch ? 'Tap Jump' : 'Up to jump', 'Hold to go higher'],
-  duck: () => [touch ? 'Hold Duck' : 'Hold Down to duck', touch ? 'under hot presses' : 'under hot presses'],
-  dodge: () => [touch ? 'Tap Dodge to slip' : 'Shift to slip', 'through the pins'],
+  jump: () => [touch ? 'Tap \u2191 to jump' : 'Up or W to jump', 'Hold to go higher'],
+  duck: () => [touch ? 'Hold \u2193 to duck' : 'Hold Down or S to duck', 'under hot presses'],
+  dodge: () => [touch ? 'Tap Dodge to slip' : 'Space to slip', 'through the pins'],
   spring: () => ['Bounce for the high road,', 'or jump over the spring'],
   wind: () => ['The wind here pushes.', 'Green gusts lift you.'],
   slick: () => ['Satin is slippery.', 'Brake early.'],
@@ -355,7 +356,7 @@ const SIGNS = {
   moon: () => ['Jumps go twice as high here.', 'Duck to come down.'],
   stitcher: () => ['The Stitcher aims ahead of you.', 'Change speed, or dodge.'],
   inspector: () => ['The Inspector rejects', 'anything that moves fast.'],
-  guard: () => [touch ? 'Hold Duck behind a crate' : 'Duck behind a crate', 'until the light has passed'],
+  guard: () => [touch ? 'Hold \u2193 behind a crate' : 'Duck behind a crate', 'until the light has passed'],
   sealer: () => ['Pull its three plugs.', 'Dodge the plate.'],
   key: () => ['The gate ahead is locked.', 'The thimble is up high.'],
 };
@@ -433,7 +434,7 @@ function hud() {
   if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
   $('way').querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
-  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / (g.R.slip || 2.4))); $('pdodge').style.setProperty('--fill', ready);
+  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / (g.R.slip || 2.4))); $('pdodge').style.setProperty('--fill', ready); $('pdodge').classList.toggle('ready', ready === 1);
 }
 // Dodge and jet refill on two small bars over the rider's head, seen only while they are refilling
 let bars = [];

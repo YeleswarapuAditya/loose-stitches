@@ -113,7 +113,6 @@ const LEVELS = [
     t.put('curtain', 0, 0).flat(8).put('bridge', 0, 0, { w: 14, crumble: true }).put('press', 4, 0, { w: 1.2 }).put('cutter', 10, 3.7, { r: .9, ay: 2.4, sp: 2 }).buttons(7, 1).gap(14, 0).flat(9).put('creep', 0, 0, { w: 1.6, dx: 4 }).flat(13).put('needle', 0, 0, { per: 1.9 }).flat(7).put('drip', 0, 0, { reach: 3.2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('drop', 0, 0).flat(8);
     t.curve(16, -6).put('boost', 0, 0, { w: 4 }).flat(4).ramp(6, 2.2).buttons(3, 3, 2, 3).gap(11, -1.4).curve(11, -3).flat(9).put('curtain', 0, 0).flat(7).put('jack', 0, 0, { w: 1.4 }).flat(10).put('press', 0, 0, { w: 1.6 }).flat(8).put('cutter', 0, .5, { r: 1, ay: 0 }).buttons(0, 2.8).flat(8).put('drop', 0, 0).end('creep');
   } },
-  // The second set opens once the first five are finished.
   { id: 'laundry-3', name: 'Laundry Day', blurb: 'Quality control is watching', make(t) {
     t.put('sign', 7, 0, { key: 'wind' }).flat(17).put('fan', 0, 0, { w: 13, ax: -6.5 }).flat(6.5).put('pins', 0, 0, { w: 1.6 }).buttons(.8, 2.4).flat(11).put('press', 0, 0, { w: 1.6 }).flat(9).put('swing', 0, 6.6, { len: 5.4, amp: .95, sp: 2.1, r: .75 }).flat(8).put('jack', 0, 0, { w: 1.2 }).buttons(0, 2.6).flat(7).lid(4).flat(10);
     t.put('fan', 1, -9, { w: 16, ay: 15, tall: 17 }).put('cutter', 8.5, 5.4, { r: .9, ay: 0 }).buttons(5, 2.4).buttons(13, 3).gap(17, .5).flat(8).put('curtain', 0, 0).flat(9).put('fan', 0, 0, { w: 15, ax: 13 }).flat(7).put('press', 0, 0, { w: 1.4 }).flat(6).put('pins', 0, 0, { w: 2.2 }).buttons(1.1, 2.4).flat(17);
@@ -151,7 +150,6 @@ const LEVELS = [
     t.put('sign', -6, 0, { key: 'sealer' }).put('sealer', 0, 0, { w: 56 }).put('plug', 17, .5).put('pins', 23, 0, { w: .8 }).put('plug', 46, .5).put('plug', 30, 3).buttons(27, .8).flat(64).end('slam');
   } },
 ];
-const FIRST = 5; // levels open from the start; the rest unlock together once these are finished
 for (const L of LEVELS) {
   const t = new Track(); L.make(t);
   L.chains = t.chains; L.top = surface(t.chains); L.items = t.items;
@@ -721,5 +719,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { PIECES, RIDERS, LEVELS, FIRST, Game, groundAt, DT };
+root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT };
 })(typeof window !== 'undefined' ? window : globalThis);
