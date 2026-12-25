@@ -9,7 +9,7 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | Key | Action |
 | --- | --- |
 | Right / Left | Ride / brake |
-| Up | Jump |
+| Up | Jump, or let go of a loose thread |
 | Down | Duck, or drop fast in mid-air |
 | Shift | Dodge |
 | Z | Bail out |
@@ -21,7 +21,7 @@ On a phone, use the on-screen buttons. The controls are named on screen until yo
 
 ## Levels, coins and riders
 
-Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away.
+Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 The toys are escaping the factory, and some of its staff mind:
 
@@ -55,6 +55,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `sim.js`: physics and levels
 - `draw.js`: art
 - `villains.js`: art for the villains
+- `dye.js`: art for dye pools, pipes and threads
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
 
