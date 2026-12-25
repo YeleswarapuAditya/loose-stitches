@@ -88,7 +88,7 @@ const Villains = pen => {
     const out = (col, w = .11) => { c.save(); c.lineJoin = 'round'; line(INK, w * 2); c.restore(); fill(col); };
     const leg = (px, s, col, boot) => { c.save(); c.translate(px, 1.25 + bob); c.rotate(s * .7); rr(-.27, -1.05, .54, 1.2, .24); out(col); rr(-.3, -1.22, .92, .46, .2); out(boot); c.restore(); };
     const arm = (px, py, th, col) => { c.save(); c.translate(px, py); c.rotate(th); rr(-.22, -1.25, .44, 1.4, .22); out(col); rr(-.24, -1.02, .48, .2, .06); fill(SATIN); circ(0, -1.3, .27); out('#fff'); c.restore(); };
-    c.save(); if (down) { c.beginPath(); c.rect(x - 6, pen.ground(g.L, u.x), 12, 12); c.clip(); } c.translate(x, y); if (boss) c.scale(1.4, 1.4); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
+    c.save(); if (down) { c.beginPath(); c.rect(x - 6, pen.ground(g.L, u.x), 12, 12); c.clip(); } c.translate(x, y); if (boss) c.scale(1.4, 1.4); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, u.hop || 0);
     if (k > .05 && !u.grab) { // for sale: the card it would have been sold on
       c.save(); c.globalAlpha = k; c.translate(0, 0); rr(-1.75, .02, 3.5, 5.35 * k, .18); fill('rgba(255,255,255,.3)'); line('rgba(255,255,255,.95)', .07); c.restore();
     }

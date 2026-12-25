@@ -355,6 +355,13 @@ class Game {
   haunt() {
     const b = this.attached ? this.ch : this.parts.torso, { x, y } = b.getPosition(), v = b.getLinearVelocity(), t = this.t;
     const grab = who => { if (this.attached && this.shield()) return; this.hurt(this.parts.torso, 999); this.killer = who; };
+    // Whoever runs after you catches you at arm's length on the ground, and leaps for you if you try to go over. Nobody gets behind them.
+    const pounce = (u, still, arm, tall) => {
+      const gap = x - u.x, h = y - groundAt(this.L.top, u.x); u.hop = (u.hop || 0) + ((!still && gap < 3 && h > tall ? Math.min(6, h - tall + 1) : 0) - (u.hop || 0)) * .25;
+      if (this.attached && t - (u.back ?? -9) < .7) { u.v = 0; u.x += Math.max(-30 * DT, Math.min(30 * DT, x - 7 - u.x)); return; } // thrown off by the armour
+      if (still || gap >= (h < tall ? arm : .4)) return;
+      if (this.attached && this.shield()) u.back = t; else { this.hurt(this.parts.torso, 999); this.killer = 'chief'; }
+    };
     for (const q of this.belts) if (x > q.x && x < q.x + q.w && Math.abs(y - q.y) < 2) this.drag(q.ax);
     for (const q of this.jaws) if (x > q.x && x < q.x + q.w && y < q.y - 1.2 && this.state === 'play') { this.hurt(this.parts.torso, 999); this.killer = 'shredder'; }
     const lit = (u, on) => { // caught in a torch, unless ducking behind a crate or dodging
@@ -398,14 +405,14 @@ class Game {
           }
           const gap = x - u.x; u.v = still ? 0 : Math.min(u.v + 60 * DT, near ? (gap > 7 ? 12 : 2.3) : Math.max(9, v.x + Math.max(.5, Math.min(24, 2.4 * (gap - 4.4))))); u.x += u.v * DT;
           if (still && G && x > G.x - 2.2) { G.open = t; G.b.setActive(false); u.next = t + 1; if (n === u.gates.length - 1) { u.done = t; u.spot ??= u.x + 12; this.emit('rise', G.x, u.y0); } else this.emit('freed', G.x, u.y0, { left: u.gates.length - n - 1 }); }
-          if (!still && Math.abs(gap) < 1.7 && y - groundAt(this.L.top, u.x) < 5) grab('chief');
+          pounce(u, still, 1.5, 5);
         }
       } else if (u.k === 'chief') {
         if (!u.met) continue;
         if (u.grab) { // down in the vents nobody shines a torch. Something else is waiting for it there.
           if (u.met === t) u.x = u.px = x - 8; u.px = u.x; if (u.done) continue;
           if (x > u.x0 + u.w - 2 && u.x > u.x0 + u.w - 9 || x > u.x0 + u.w + 6) { u.x = Math.max(u.x, u.x0 + u.w - 9); u.px = u.x; u.done = t; this.emit('ambushed', u.x, u.y0); continue; }
-          u.v = t - u.met < .4 ? 0 : Math.max(u.pace, x - u.x > 9 ? v.x : 0); u.x += u.v * DT; if (Math.abs(x - u.x) < 1.3 && y - groundAt(this.L.top, u.x) < 3.4) grab('chief'); continue;
+          u.v = t - u.met < .4 ? 0 : Math.max(u.pace, x - u.x > 9 ? v.x : 0); u.x += u.v * DT; pounce(u, false, 1.3, 3.4); continue;
         } if (u.met === t) { u.x = u.px = x - 7; u.next = t + 1.1; } u.px = u.x;
         if (!u.done && x > u.x0 + u.w) { u.done = t; if (u.spot === null) u.spot = u.x + 16; this.emit('sold', u.x, u.y0); }
         if (u.done) { u.spot += Math.max(-22 * DT, Math.min(22 * DT, u.x - u.spot)); u.seen = 0; if (Math.abs(u.spot - u.x) < u.r) u.froze = t; } // the light finds it at last, and stays
@@ -416,7 +423,7 @@ class Game {
           lit(u, true); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.5; }
         }
         const still = t - u.froze < 1, want = still || t - u.met < .3 ? 0 : Math.max(10.5, v.x + Math.max(.8, Math.min(24, 2.6 * (x - u.x - 3.4)))); u.v = still ? 0 : Math.min(want, u.v + 70 * DT); if (!u.done || Math.abs(u.spot - u.x) > 2) u.x = Math.min(u.x + u.v * DT, u.x0 + u.w + 2);
-        if (!u.done && !still && Math.abs(x - u.x) < 1.3 && y - groundAt(this.L.top, u.x) < 3.4 && !(this.attached && this.shield())) { this.hurt(this.parts.torso, 999); this.killer = 'chief'; }
+        if (!u.done) pounce(u, still, 1.3, 3.4);
       } else if (u.k === 'stamp') {
         if (!inside) { u.look = 0; continue; } if (!u.from) u.from = t;
         const [wait, real] = u.beats[u.n % u.beats.length], s = t - u.from - wait; // eyes: 0 down, 1 about to look, 2 looking
@@ -768,7 +775,10 @@ class Game {
     for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; this.got++; this.emit('button', b.x, b.y, { i }); }
     if (this.key && !this.key.got && this.state === 'play' && Math.min(Math.hypot(tp.x - this.key.x, tp.y + .4 - this.key.y), Math.hypot(hp.x - this.key.x, hp.y - this.key.y)) < 1.4) { this.key.got = true; this.gate.setActive(false); this.gate.u.open = this.t; this.emit('key', this.key.x, this.key.y); }
     const p = T.getPosition();
-    if (this.chaser && this.state === 'play') { const c = this.chaser.getPosition(); if (Math.hypot(p.x - c.x, p.y - c.y) < 2.7) { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; } }
+    if (this.chaser) { // it leaps for anyone who tries to go over it, so there is no way behind
+      const c = this.chaser.getPosition(), u = this.chaser.u, up = p.y - c.y; u.hop = (u.hop || 0) + ((this.state === 'play' && p.x - c.x < 3.6 && up > 2 ? Math.min(6, up - 1) : 0) - (u.hop || 0)) * .25;
+      if (this.state === 'play' && (p.x < c.x || Math.hypot(p.x - c.x, up) < 2.7)) { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; }
+    }
     if (this.state === 'play') {
       if (p.x > this.L.finish) { this.state = 'won'; this.endT = this.t; this.emit('won', p.x, p.y); }
       else if (p.y < groundAt(this.L.top, p.x) - 9) (this.killer = 'fell', this.die('fell'));

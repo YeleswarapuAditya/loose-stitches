@@ -434,7 +434,7 @@ function blade(r) {
 }
 // The Machine: the factory's oldest sewing machine, off its table and after its toys. It bites as it rolls.
 function machine(b, t) {
-  const q = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha, bite = Math.abs(Math.sin(a * 2.2)), hop = Math.abs(Math.sin(a * 2.2 + .6)) * .1, DEEP = '#7d1518';
+  const q = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha, bite = Math.abs(Math.sin(a * 2.2)), hop = Math.abs(Math.sin(a * 2.2 + .6)) * .1 + (b.u.hop || 0), DEEP = '#7d1518';
   c.save(); c.translate(q.x, q.y - 2.2 + hop); c.lineJoin = 'round';
   c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04 - hop, 2.7, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
   c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-1.9, 3.4 - i * .5); c.bezierCurveTo(-2.8, 3.3 + Math.sin(t * 7 + i) * .4, -3.4, 2.8 - i * .3 + Math.sin(t * 6 + i * 2) * .5, -4.3 - i * .3, 2.6 - i * .4 + Math.sin(t * 5 + i) * .5); line(['#f4ecd8', '#5bb8b0', '#efc98a'][i], .07); } c.lineCap = 'butt'; // torn threads trailing behind
@@ -462,7 +462,7 @@ function elder(b, t) {
   const leg = (x, k, col) => { c.save(); c.translate(x, 1.55 + bob); c.rotate(k * .62); rr(-.45, -1.15, .9, 1.5, .42); out(col); c.translate(.16, -1.12 + Math.max(0, -k) * .1); c.rotate(-k * .4); c.beginPath(); c.ellipse(.1, -.1, .72, .36, 0, 0, TAU); out(col); c.restore(); };
   const tuft = (x, y, r) => { for (const [i, j, k] of [[-.6, 0, .7], [.5, .15, .75], [0, .5, .8], [0, 0, .8]]) { circ(x + i * r, y + j * r, r * k); fill(i || j ? '#e6e0d6' : '#fffaf0'); } };
   c.save(); c.translate(q.x, q.y - 2.2);
-  c.globalAlpha = .25; c.beginPath(); c.ellipse(-.2, .04, 2.3, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
+  c.globalAlpha = .25; c.beginPath(); c.ellipse(-.2, .04, 2.3, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, b.u.hop || 0);
   leg(-.35, -s, OLD);
   c.translate(0, bob); c.rotate(-.05 + s * .035);
   c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-1.5, 3.1 - i * .55); c.bezierCurveTo(-2.1, 3.1 - i * .5 + Math.sin(t * 7 + i) * .25, -2.5, 2.6 - i * .4 + Math.sin(t * 6 + i * 2) * .3, -3.1 - i * .25, 2.7 - i * .5 + Math.sin(t * 5 + i) * .35); line(['#f4ecd8', '#5bb8b0', '#efc98a'][i], .07); } // it is coming undone
