@@ -5,13 +5,15 @@ const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = match
 const KEY = 'loose-stitches';
 let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+// The chosen level is remembered by its key, so new levels can go in anywhere without moving anybody.
+if (save.at) save.level = LEVELS.findIndex(l => l.key === save.at);
 // Coins buy riders, and finishing a level opens the next one. Adding ?preview to the address opens everything, to look around without earning it.
 const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
 const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id);
-const beaten = i => Object.keys(save.best).some(k => k.replace(/\d+$/, '') === LEVELS[i].id.replace(/\d+$/, '')), openTo = i => peek || !i || beaten(i - 1) || beaten(i); // beating an older layout of a level still counts
+const beaten = i => Object.keys(save.best).some(k => k.replace(/-\d+$/, '') === LEVELS[i].key), openTo = i => peek || !i || beaten(i - 1) || beaten(i); // beating an older layout of a level still counts
 const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = LEVELS.findLastIndex((l, i) => openTo(i)); };
 settleSave();
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
+const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
 let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1; // look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
@@ -42,12 +44,13 @@ function hiss(d, f, v = .3, q = 1) { if (!ac || hush) return; const t = ac.curre
 
 // The tune: a plucked bass, offbeat chords and a small melody, written as it plays. Each level has its own key, speed and mood.
 const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10];
-const TUNES = [
-  { key: 48, scale: MAJOR, beat: .27, chords: [0, 5, 3, 4] }, { key: 45, scale: MINOR, beat: .235, chords: [0, 5, 2, 4] }, { key: 50, scale: MAJOR, beat: .25, chords: [0, 3, 1, 4] },
-  { key: 43, scale: MINOR, beat: .29, chords: [0, 3, 5, 4] }, { key: 47, scale: MINOR, beat: .22, chords: [0, 6, 5, 4] },
-  { key: 52, scale: MAJOR, beat: .24, chords: [0, 4, 5, 3] }, { key: 46, scale: MAJOR, beat: .21, chords: [0, 1, 3, 4] }, { key: 41, scale: MINOR, beat: .32, chords: [0, 1, 0, 4] },
-  { key: 53, scale: MAJOR, beat: .33, chords: [0, 2, 3, 3] }, { key: 45, scale: MINOR, beat: .205, chords: [0, 5, 6, 4] },
-];
+const TUNES = {
+  hem: { key: 48, scale: MAJOR, beat: .27, chords: [0, 5, 3, 4] }, pins: { key: 45, scale: MINOR, beat: .235, chords: [0, 5, 2, 4] }, rotary: { key: 50, scale: MAJOR, beat: .25, chords: [0, 3, 1, 4] },
+  bobbin: { key: 43, scale: MINOR, beat: .29, chords: [0, 3, 5, 4] }, unravel: { key: 47, scale: MINOR, beat: .22, chords: [0, 6, 5, 4] },
+  laundry: { key: 52, scale: MAJOR, beat: .24, chords: [0, 4, 5, 3] }, satin: { key: 46, scale: MAJOR, beat: .21, chords: [0, 1, 3, 4] }, blackout: { key: 41, scale: MINOR, beat: .32, chords: [0, 1, 0, 4] },
+  moon: { key: 53, scale: MAJOR, beat: .33, chords: [0, 2, 3, 3] }, thread: { key: 45, scale: MINOR, beat: .205, chords: [0, 5, 6, 4] },
+  vents: { key: 40, scale: MINOR, beat: .3, chords: [0, 1, 5, 4] }, rejects: { key: 44, scale: MINOR, beat: .215, chords: [0, 3, 6, 4] }, uprising: { key: 48, scale: MAJOR, beat: .2, chords: [5, 3, 0, 4] },
+};
 const LINES = ['4.2.0.2.', '4..56.4.', '7.6.4.2.', '4...2.1.', '..2.4.2.', '4..56.7.', '9.7.6.4.', '2...4...']; // scale steps above the key, one per half beat
 let step8 = 0, nextNote = 0;
 const pitch = (T, n) => 440 * 2 ** ((T.key + 12 * Math.floor(n / 7) + T.scale[(n % 7 + 7) % 7] - 69) / 12);
@@ -60,7 +63,7 @@ function playStep(T, i, t) {
   pluck(q + 14, .13, .3); note(pitch(T, q + 21), pitch(T, q + 21), .12, 'sine', .035, t, tuneF);
 }
 function music() {
-  if (!ac || ac.state !== 'running') return; const t = ac.currentTime, soft = mode === 'pause' || mode === 'play' && g.state === 'dead' || mode === 'replay' && lost(), T = TUNES[mode === 'title' ? 0 : save.level];
+  if (!ac || ac.state !== 'running') return; const t = ac.currentTime, soft = mode === 'pause' || mode === 'play' && g.state === 'dead' || mode === 'replay' && lost(), T = TUNES[mode !== 'title' && LEVELS[save.level].key] || TUNES.hem;
   tuneF.frequency.setTargetAtTime(soft ? 420 : 3000, t, .08); tuneG.gain.setTargetAtTime(!save.music ? 0 : soft ? .15 : .22, t, .08);
   if (!save.music || save.mute) return; if (nextNote < t - .1) nextNote = t + .06;
   while (nextNote < t + .14) { playStep(T, step8++ % 128, nextNote); nextNote += T.beat * (step8 % 2 ? 1.08 : .92); }
@@ -88,12 +91,19 @@ const react = {
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
-  lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.THEMES[LEVELS.indexOf(g.L)].edge] }); shake = Math.max(shake, .25); },
+  lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.theme(g.L).edge] }); shake = Math.max(shake, .25); },
   flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.6, 'Nope!'); },
   // The villains
-  meet(e) { if (mode === 'title') return; const [line, f] = { stitcher: ['Hold still!', 190], guard: ['Who\'s there?', 120], stamp: ['Hmm...', 150], sealer: ['Deep breath!', 70] }[e.who]; Draw.shout(e.x + 3, e.y + 3.4, line); tone(f, f * .7, .5, 'sawtooth', .16); },
+  meet(e) { if (mode === 'title') return; const [line, f] = { stitcher: ['Hold still!', 190], guard: ['Who\'s there?', 120], stamp: ['Hmm...', 150], sealer: ['Deep breath!', 70], chief: ['Let us finish you, dear.', 260], castoff: ['Spare parts...', 80], shredder: ['Bin day!', 60], head: ['Kneel, scraps.', 130] }[e.who]; Draw.shout(e.x + 3, e.y + 3.4, line); tone(f, f * .7, .5, 'sawtooth', .16); },
   aim() { tone(980, 980, .06, 'square', .16); tone(980, 980, .06, 'square', .16, .16); }, stitch(e) { tone(1500, 300, .07, 'square', .26); hiss(.08, 3800, .5); Draw.spray('scrap', e.x, e.y + .2, 5, { v: 3, vy: 2, r: .06, life: .5, cols: ['#fff'] }); shake = Math.max(shake, .22); },
   glance() { tone(420, 560, .3, 'triangle', .26); }, look() { tone(1240, 1240, .16, 'square', .2); }, reject(e) { tone(130, 38, .4, 'sine', .7, .2); hiss(.2, 700, .7); Draw.shout(e.x, e.y + 3.6, 'Rejected!'); shake = .8; },
+  bulb(e) { hiss(.12, 5200, .5); tone(1900, 700, .1, 'triangle', .2); Draw.spray('scrap', e.x, e.y, 7, { v: 2.5, r: .06, life: .7, cols: ['#fff'] }); }, skitter() { for (let i = 0; i < 5; i++) hiss(.03, 3200 + i * 300, .3, i * .07); }, reach() { tone(130, 320, .4, 'sawtooth', .2); },
+  shut(e) { tone(90, 40, .35, 'sine', .7); hiss(.2, 900, .5); shake = Math.max(shake, .5); }, siren() { tone(740, 980, .22, 'square', .16); tone(740, 980, .22, 'square', .16, .26); },
+  freed(e) { [520, 660, 880].forEach((f, i) => tone(f, f, .14, 'triangle', .22, i * .07)); Draw.ring(e.x, e.y + 1.5, '#16a870'); Draw.shout(e.x, e.y + 3.4, e.left ? `${e.left} to go!` : 'All free!'); },
+  jam(e) { tone(260, 30, 1.2, 'sawtooth', .24); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x, e.y + i, 8, { v: 4, r: .2, life: 1.3 }); shake = .7; }, ambushed(e) { tone(420, 60, .7, 'sawtooth', .2); Draw.shout(e.x + 2, e.y + 4.6, 'Unhand me!'); shake = Math.max(shake, .4); },
+  rise(e) { [392, 523, 659, 784].forEach((f, i) => tone(f, f, .25, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.4, 'Everybody up!'); for (let i = -2; i < 3; i++) Draw.spray('fluff', e.x + i, e.y + 3, 8, { v: 5, vy: 3, r: .12, life: 3 }); shake = .6; },
+  puff() { hiss(.5, 500, .5, .4); tone(110, 190, .3, 'sine', .22); },
+  sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Oh dear.'); },
   spotted() { tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
   plug(e) { [520, 780].forEach((f, i) => tone(f, f, .14, 'square', .16, i * .08)); Draw.ring(e.x, e.y, '#16a870'); Draw.shout(e.x, e.y + 1.4, e.left ? `${e.left} to go!` : 'Unplugged!'); }, beaten(e) { tone(300, 30, 1.4, 'sawtooth', .22); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x + i - 1, e.y, 9, { v: 4, r: .22, life: 1.4 }); shake = .8; },
   catch(e) { tone(330, 520, .12, 'triangle', .26); hiss(.12, 2600, .25); Draw.ring(e.x, e.y, '#16a870'); spring -= 1; },
@@ -126,7 +136,7 @@ const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.
 const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
-const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
+const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band', 'replay'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
 // How far this try got. Saved even when the player skips the losing strip.
@@ -175,7 +185,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Caught in the light', stamp: 'Rejected', sealer: 'Vacuum packed' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Caught in the light', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
@@ -187,13 +197,13 @@ function finish() {
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
-    return band('lose', (g.killer === 'chased' && save.level === 1 ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
+    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, i = save.level, shut = LEVELS[i + 1] && !openTo(i + 1);
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   if (Race.room) return;
   const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
-  band('win', g.attached ? 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
+  band('win', g.L.cheer || g.attached ? g.L.cheer || 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
     { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
 }
 
@@ -253,7 +263,8 @@ function drawMenu() {
   $('purse').lastElementChild.textContent = save.coins; $('purse').setAttribute('aria-label', `${save.coins} coins`);
   $('riders').innerHTML = RIDERS.map((r, i) => { const own = mineToRide(i); return `<button data-r="${i}" class="${own ? '' : 'shut'}" aria-label="${r.name}${own ? '' : `, ${r.cost} coins`}" aria-pressed="${i === at}"><canvas width="140" height="140"></canvas>${own ? '' : `<small><i class="coin"></i>${r.cost}</small>`}</button>`; }).join('');
   document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
-  $('levels').innerHTML = LEVELS.map((l, i) => { const open = opened(i), { sky, edge, soil } = Draw.THEMES[i]; return `<button data-l="${i}" class="${open ? '' : 'shut'}" aria-label="Level ${i + 1}${open ? '' : ', locked'}" aria-pressed="${i === (peeking() ? asked : save.level)}" style="background:linear-gradient(${sky[0]},${sky[2]} 66%,${edge} 66% 74%,${soil[0]} 74%)">${open ? i + 1 : LOCK}</button>`; }).join('');
+  $('levels').innerHTML = LEVELS.map((l, i) => { const open = opened(i), { sky, edge, soil } = Draw.theme(l); return `<button data-l="${i}" class="${open ? '' : 'shut'}" aria-label="Level ${i + 1}${open ? '' : ', locked'}" aria-pressed="${i === (peeking() ? asked : save.level)}" style="background:linear-gradient(${sky[0]},${sky[2]} 66%,${edge} 66% 74%,${soil[0]} 74%)">${open ? i + 1 : LOCK}</button>`; }).join('');
+  const box = $('levels'), it = box.querySelector('[aria-pressed=true]'); if (it) box.scrollTop = it.offsetTop - box.offsetTop - (box.clientHeight - it.offsetHeight) / 2; // long lists scroll, with the chosen level in view
   about(); lobby();
   if (look >= 0) { const r = RIDERS[look], short = r.cost - save.coins; $('play').disabled = short > 0; $('play').textContent = short > 0 ? `${r.name} needs ${short} more ${short === 1 ? 'coin' : 'coins'}` : `Unlock ${r.name} for ${r.cost} coins`; }
   else if (peeking()) { $('play').disabled = true; $('play').textContent = 'Locked'; }
@@ -353,11 +364,19 @@ const SIGNS = {
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
   rope: () => ['Jump at a loose thread to grab it.', 'Jump again to let go'],
-  moon: () => ['Jumps go twice as high here.', 'Duck to come down.'],
+  blower: () => ['Blowers make you float.', 'Duck to come down.'],
+  pulse: () => ['These blowers stop and start.', 'Listen for the puff, then go'],
+  chief: () => ['The Chief Toy freezes in the light.', 'You get binned in it. Dodge or hide'],
   stitcher: () => ['The Stitcher aims ahead of you.', 'Change speed, or dodge.'],
   inspector: () => ['The Inspector rejects', 'anything that moves fast.'],
   guard: () => [touch ? 'Hold \u2193 behind a crate' : 'Duck behind a crate', 'until the light has passed'],
   sealer: () => ['Pull its three plugs.', 'Dodge the plate.'],
+  return: () => ['The others are still in there.', 'Go and get them'],
+  castoff: () => ['The Older Toys grab what stays in the dark.', 'Lamps keep them off, for a moment'],
+  bait: () => ['A Chief followed you in.', 'It has old friends down here'],
+  belt: () => ['Belts pull.', 'Mind the teeth'],
+  bins: () => ['Slow down beside a bin to free it.', 'Free all three'],
+  head: () => ['Gates only open while', 'the light holds the Head Chief'],
   key: () => ['The gate ahead is locked.', 'The thimble is up high.'],
 };
 
@@ -381,6 +400,7 @@ function snap(now, dt = 0) {
   let x, y, z, ox, oy;
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
   else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
+  const hunter = g.villains.find(u => (u.k === 'chief' || u.k === 'head') && u.met && !u.done); if (hunter && mode !== 'menu' && g.state === 'play') x -= 2.4; // room to see who is behind you
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
 }
@@ -388,7 +408,7 @@ function snap(now, dt = 0) {
 function feel(fall) {
   if (mode !== 'menu') for (const b of Object.values(g.parts)) { const since = g.t - b.u.tornT, v = b.getLinearVelocity(); if (since < .8 && g.t % .07 < DT && v.length() > 1.5) { const q = b.getWorldPoint(new planck.Vec2(0, b.u.kind === 'head' ? -.27 : .18)); Draw.spray('fluff', q.x, q.y, 1, { v: .5, vx: v.x * .3, vy: v.y * .3, r: .085 * (1.1 - since), life: 2.5 }); } }
   if (mode === 'menu' || !g.attached || g.state !== 'play') { flying = 0; return; }
-  const w = g.wheels[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.THEMES[LEVELS.indexOf(g.L)].stitch];
+  const w = g.wheels[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.theme(g.L).stitch];
   if (g.grounded) {
     if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .6 + s * .7, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
     flying = 0; const skid = g.input.back && vx > 3;
@@ -451,7 +471,7 @@ function rolling() {
   if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
   rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.2, v * .016) : Math.min(.05, v * .003), t, .04);
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, LEVELS.indexOf(g.L)); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
