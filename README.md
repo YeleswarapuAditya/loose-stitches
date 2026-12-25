@@ -25,7 +25,7 @@ Beating a level opens the next one, thirteen in all. Expect ground that isn't th
 
 The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 
-- **Security guards** (every level) are there to stop toys escaping, but they nod off, or turn this way and that. Go past while it's dark, or dodge through the light. Anyone caught in a torch stays in one piece: a claw carries them back to the factory. In a chase they're light sleepers: they wake as you come near, with the torch low enough to jump. A Chief Toy freezes in their light too.
+- **Security guards** (every level) are there to stop toys escaping, but they nod off, or turn this way and that. Go past while it's dark, or dodge through the light. Anyone caught in a torch stays in one piece: a claw carries them back to the factory. In a chase they're light sleepers: they wake as you come near, with the torch low enough to jump. A Chief Toy freezes in their light too. Light that can catch you has a red edge.
 - **Patchwork Elder** (level 2) chases you.
 - **The Chief Toy** (level 3) runs faster than you do, but has to freeze whenever the guard's torch passes. Stay out of the torch yourself: dodge, or duck behind a crate.
 - **The Stitcher** (level 4) aims its needles where you're heading. Change speed or dodge.
@@ -51,6 +51,8 @@ After a crash or a finish, the run plays again behind the choices: the last few 
 
 Press **Race a friend** on the title screen to race two to four riders, each on their own device. One player starts a race and shares the link or the five-letter code. The first over the line wins, or whoever got furthest after three minutes. Riders can see each other but can't touch.
 
+Winning a race by crossing the line first counts as beating the level, so it opens the next one for the winner.
+
 There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) introduces the players through its free public server, then the browsers talk to each other directly. To use your own PeerJS server, set `window.RACE_SERVER = { host, port, path }` before `race.js` loads.
 
 ## Files
@@ -66,6 +68,8 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `dye.js`: art for dye pools, pipes and threads
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
+
+When you change levels, physics or race messages, also raise `VERSION` in `race.js`, so that players on different versions can't race each other.
 
 When you change any script, raise the `?v=` number on every script tag in `index.html`. Browsers keep files for ten minutes, and without a new number a player can get the new page with an old script, which leaves buttons dead. `race.js` passes its own number on to `peerjs.min.js`.
 
