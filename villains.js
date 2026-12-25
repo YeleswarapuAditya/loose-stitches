@@ -101,7 +101,7 @@ const Villains = pen => {
     c.beginPath(); c.moveTo(q.x, q.y); c.arc(q.x, q.y, q.len, q.down, q.up); c.closePath(); fill(k); edge(); circ(q.x, q.y, .13); fill('#fffbe6');
     const far = q.x + Math.sqrt(q.len ** 2 - q.y ** 2), near = q.x - q.y / Math.tan(q.down); c.beginPath(); c.ellipse((far + near) / 2, .02, (far - near) / 2, .09, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)'); c.restore();
   }
-  // The factory's claw. It takes runaway toys back in one piece. Unfinished toys don't get a box, only a label.
+  // The factory's claw. It takes stray toys back in one piece. Unfinished toys don't get a box, only a label.
   function claw(o, t) {
     const s = o.nabbed; if (!(s >= 0) || s > Sim.GONE) return; const b = o.parts.torso, p = now(b), drop = Math.min(1, s / Sim.GRAB), shut = Math.max(0, Math.min(1, (s - Sim.GRAB + .07) / .08)), y = p.y + 1.35 + 10 * (1 - drop) ** 2, sw = Math.sin((s - Sim.GRAB) * 7) * .22 * shut * Math.exp(-Math.max(0, s - Sim.GRAB) * 3);
     c.save(); c.translate(p.x, y); c.lineJoin = c.lineCap = 'round'; seg(0, .4, 0, 22, INK, .2); seg(0, .4, 0, 22, STEEL2, .09);
