@@ -8,38 +8,48 @@ const RED = '#e5342f', RED2 = '#a81e1e', GOLD = '#ffc21a', GREEN = '#16a870', GR
 // all softened by the veil so that red things, coins and green helpers stay the brightest on screen.
 const base = { cap: .22, near: '#8a5a4a' };
 const shelf = (far, near, foot, a, b, o = {}) => [{ base: .5, par: 6, col: far, foot, stand: a, gap: 125, size: 74, skip: .15, lip: near }, { base: .8, par: 14, col: near, foot: far, stand: b, gap: 235, size: 122, skip: .2, lip: far, ...o }];
-const THEMES = [
+const THEMES = {
   // Hem Lane: the work table in the morning
-  { ...base, sky: ['#2f7f86', '#4b9b9c', '#6fb3ad'], paper: 'dots', window: ['#ffe9b0', '#fff7de'], soil: ['#b5713f', '#6d3c22'], band: '#8c5230', stone: '#d99c62', edge: '#f0c27e', light: '#ffe6b4', stitch: '#fff1d2', wood: ['#c98a50', '#a8673a'], metal: '#24454f', threads: ['#e08a6a', '#e3bd72', '#3f7fb8', '#f4ecd8', '#8b5a9e', '#5f9f98'],
+  hem: { ...base, sky: ['#2f7f86', '#4b9b9c', '#6fb3ad'], paper: 'dots', window: ['#ffe9b0', '#fff7de'], soil: ['#b5713f', '#6d3c22'], band: '#8c5230', stone: '#d99c62', edge: '#f0c27e', light: '#ffe6b4', stitch: '#fff1d2', wood: ['#c98a50', '#a8673a'], metal: '#24454f', threads: ['#e08a6a', '#e3bd72', '#3f7fb8', '#f4ecd8', '#8b5a9e', '#5f9f98'],
     land: shelf('#b87443', '#a2602f', '#56a19f', ['books', 'jar', 'spool', 'crate'], ['machine', 'spool', 'crate', 'jar']) },
   // Pincushion Pass: lilac felt at sundown
-  { ...base, sky: ['#7a4a86', '#a4659c', '#cf8fae'], paper: 'stripes', window: ['#ffb27d', '#ffe3b0'], soil: ['#5b4a94', '#2f2758'], band: '#41356f', stone: '#8677c4', edge: '#a893e6', light: '#d9ccff', seam: true, stitch: '#efe8ff', wood: ['#d79a63', '#8d4f4a'], metal: '#f1e3ee', threads: ['#efc98a', '#5bb8b0', '#f4ecf6', '#e79a80', '#6f7fd6'],
+  pins: { ...base, sky: ['#7a4a86', '#a4659c', '#cf8fae'], paper: 'stripes', window: ['#ffb27d', '#ffe3b0'], soil: ['#5b4a94', '#2f2758'], band: '#41356f', stone: '#8677c4', edge: '#a893e6', light: '#d9ccff', seam: true, stitch: '#efe8ff', wood: ['#d79a63', '#8d4f4a'], metal: '#f1e3ee', threads: ['#efc98a', '#5bb8b0', '#f4ecf6', '#e79a80', '#6f7fd6'],
     land: shelf('#8d4f4a', '#7a413f', '#b06f9c', ['cushion', 'jar', 'books', 'spool'], ['cushion', 'spool', 'jar', 'cushion']) },
   // Rotary Club: the cutting mat, squared off for measuring
-  { ...base, sky: ['#c79a5b', '#dcb679', '#ecd3a2'], paper: 'stripes', window: ['#bfe0e6', '#f3faf5'], soil: ['#2f5a62', '#16323a'], band: '#23474f', stone: '#5b8a90', edge: '#4f8a90', light: '#c8e8e2', grid: true, stitch: '#e6f6f2', wood: ['#8f5a3c', '#6f4330'], metal: '#3a4a5c', threads: ['#f2e6cd', '#5d8f97', '#b9785a', '#7c6a9c', '#4a6d8c'],
+  rotary: { ...base, sky: ['#c79a5b', '#dcb679', '#ecd3a2'], paper: 'stripes', window: ['#bfe0e6', '#f3faf5'], soil: ['#2f5a62', '#16323a'], band: '#23474f', stone: '#5b8a90', edge: '#4f8a90', light: '#c8e8e2', grid: true, stitch: '#e6f6f2', wood: ['#8f5a3c', '#6f4330'], metal: '#3a4a5c', threads: ['#f2e6cd', '#5d8f97', '#b9785a', '#7c6a9c', '#4a6d8c'],
     land: shelf('#8a5638', '#734430', '#d9b57c', ['books', 'iron', 'jar', 'crate'], ['form', 'spool', 'machine', 'crate']) },
   // Bobbin Works: denim, long after closing
-  { ...base, sky: ['#14213f', '#203459', '#2f4a73'], window: ['#16264d', '#3f6399'], moon: true, soil: ['#3a5a86', '#182846'], band: '#263f66', stone: '#5d82b5', edge: '#7fa8dc', light: '#cfe4ff', seam: true, stitch: '#e9f3ff', wood: ['#7d5a4d', '#4d3a45'], metal: '#0f1a30', threads: ['#b08a68', '#5f86b8', '#a9b7cf', '#8a6fa8', '#4f7f8f'],
+  bobbin: { ...base, sky: ['#14213f', '#203459', '#2f4a73'], window: ['#16264d', '#3f6399'], moon: true, soil: ['#3a5a86', '#182846'], band: '#263f66', stone: '#5d82b5', edge: '#7fa8dc', light: '#cfe4ff', seam: true, stitch: '#e9f3ff', wood: ['#7d5a4d', '#4d3a45'], metal: '#0f1a30', threads: ['#b08a68', '#5f86b8', '#a9b7cf', '#8a6fa8', '#4f7f8f'],
     land: shelf('#4d3a45', '#3a2c39', '#263c62', ['spool', 'jar', 'crate', 'books'], ['machine', 'spool', 'crate', 'jar']) },
   // The Long Unravel: the knitting corner by lamplight
-  { ...base, sky: ['#4f4a7c', '#86709a', '#d9a99c'], paper: 'dots', window: ['#6a4a8c', '#f0a08a'], soil: ['#54456f', '#261d3a'], band: '#3b2f54', stone: '#8a76a6', edge: '#c3a4c9', light: '#ffe9e0', seam: true, stitch: '#fff0ea', wood: ['#a9694c', '#6e3f42'], metal: '#4a2c42', threads: ['#f0dcc4', '#8a6aa4', '#d9a07c', '#5a7fa0', '#c77f96'],
+  unravel: { ...base, sky: ['#4f4a7c', '#86709a', '#d9a99c'], paper: 'dots', window: ['#6a4a8c', '#f0a08a'], soil: ['#54456f', '#261d3a'], band: '#3b2f54', stone: '#8a76a6', edge: '#c3a4c9', light: '#ffe9e0', seam: true, stitch: '#fff0ea', wood: ['#a9694c', '#6e3f42'], metal: '#4a2c42', threads: ['#f0dcc4', '#8a6aa4', '#d9a07c', '#5a7fa0', '#c77f96'],
     land: shelf('#6b4650', '#573846', '#a5809c', ['yarn', 'books', 'yarn', 'crate'], ['yarn', 'yarn', 'spool', 'yarn']) },
   // Laundry Day: fresh towels and a line of washing
-  { ...base, sky: ['#7fc0dd', '#a9d9ea', '#d8f0f2'], paper: 'tiles', window: ['#d9f3ff', '#ffffff'], line: true, soil: ['#e6eef4', '#8fb2c9'], band: '#b7d0e0', stone: '#ffffff', edge: '#5b9cc4', light: '#d5eefb', seam: true, stitch: '#ffffff', wood: ['#f3f7f8', '#cfdfe6'], metal: '#5d8199', threads: ['#f3b7a6', '#5b9cc4', '#ffffff', '#f0dc9f', '#8f8fc8'],
+  laundry: { ...base, sky: ['#7fc0dd', '#a9d9ea', '#d8f0f2'], paper: 'tiles', window: ['#d9f3ff', '#ffffff'], line: true, soil: ['#e6eef4', '#8fb2c9'], band: '#b7d0e0', stone: '#ffffff', edge: '#5b9cc4', light: '#d5eefb', seam: true, stitch: '#ffffff', wood: ['#f3f7f8', '#cfdfe6'], metal: '#5d8199', threads: ['#f3b7a6', '#5b9cc4', '#ffffff', '#f0dc9f', '#8f8fc8'],
     land: shelf('#c2d6df', '#aec8d4', '#b9e0ea', ['books', 'iron', 'jar', 'iron'], ['crate', 'spool', 'jar', 'spool']) },
   // Satin Slide: a bolt of satin, rolled out
-  { ...base, sky: ['#b9b3dc', '#d8cfe9', '#f3e6ef'], paper: 'stripes', window: ['#fbe3ea', '#ffffff'], soil: ['#6b7fd0', '#343f86'], band: '#5162b0', stone: '#93a4ea', edge: '#a9baf6', light: '#ffffff', shiny: true, stitch: '#f1f4ff', wood: ['#e2c9a8', '#b893a0'], metal: '#6a5f94', threads: ['#f4dce6', '#8fa0e0', '#fff8f0', '#c79ac4', '#e6cfa2'],
+  satin: { ...base, sky: ['#b9b3dc', '#d8cfe9', '#f3e6ef'], paper: 'stripes', window: ['#fbe3ea', '#ffffff'], soil: ['#6b7fd0', '#343f86'], band: '#5162b0', stone: '#93a4ea', edge: '#a9baf6', light: '#ffffff', shiny: true, stitch: '#f1f4ff', wood: ['#e2c9a8', '#b893a0'], metal: '#6a5f94', threads: ['#f4dce6', '#8fa0e0', '#fff8f0', '#c79ac4', '#e6cfa2'],
     land: shelf('#a78bb0', '#93779f', '#d5c0dc', ['spool', 'form', 'jar'], ['form', 'spool', 'form', 'jar']) },
   // Blackout: the back room with the lights off
-  { ...base, sky: ['#0b1120', '#16203a', '#243252'], window: ['#0e1730', '#26385f'], soil: ['#2c3d5e', '#101a2e'], band: '#1c2944', stone: '#4a618c', edge: '#7189bd', light: '#c9d8f7', seam: true, stitch: '#d2dcf5', wood: ['#4a4152', '#2d2a3c'], metal: '#0c1322', threads: ['#6a6078', '#4a6088', '#77809a', '#5e527c', '#476a78'],
+  blackout: { ...base, sky: ['#0b1120', '#16203a', '#243252'], window: ['#0e1730', '#26385f'], soil: ['#2c3d5e', '#101a2e'], band: '#1c2944', stone: '#4a618c', edge: '#7189bd', light: '#c9d8f7', seam: true, stitch: '#d2dcf5', wood: ['#4a4152', '#2d2a3c'], metal: '#0c1322', threads: ['#6a6078', '#4a6088', '#77809a', '#5e527c', '#476a78'],
     land: shelf('#29283a', '#201f30', '#1b2741', ['jar', 'spool', 'books'], ['form', 'machine', 'spool', 'form']) },
   // Stuffing Room: drifts of cotton, sacks and hoppers, and fluff that never lands
-  { ...base, sky: ['#5e4640', '#8a6a5e', '#bf9c86'], paper: 'stripes', window: ['#e8c9a0', '#fbeed6'], fluffy: true, soil: ['#c9b698', '#7d6751'], band: '#a8926f', stone: '#efe4cd', edge: '#f7f0e2', light: '#ffffff', seam: true, stitch: '#b79f7e', wood: ['#a97b58', '#755040'], metal: '#5a5f73', threads: ['#e6d3b4', '#7f97a8', '#c79a86', '#a595b0', '#8fa598'],
+  moon: { ...base, sky: ['#5e4640', '#8a6a5e', '#bf9c86'], paper: 'stripes', window: ['#e8c9a0', '#fbeed6'], fluffy: true, soil: ['#c9b698', '#7d6751'], band: '#a8926f', stone: '#efe4cd', edge: '#f7f0e2', light: '#ffffff', seam: true, stitch: '#b79f7e', wood: ['#a97b58', '#755040'], metal: '#5a5f73', threads: ['#e6d3b4', '#7f97a8', '#c79a86', '#a595b0', '#8fa598'],
     land: [{ base: .6, par: 7, col: '#c7ab95', foot: '#94766a', stand: ['hopper', 'sack', 'crate'], gap: 165, size: 96, skip: .12, roll: 16, f: .013 }, { base: .82, par: 16, col: '#a98a79', foot: '#7a6055', stand: ['sack', 'spool', 'sack'], gap: 260, size: 100, skip: .3, roll: 20, f: .014 }] },
   // The Last Thread: a storm at the window
-  { ...base, sky: ['#3a3f52', '#59607a', '#8a8a96'], paper: 'stripes', window: ['#4a5470', '#c9c39a'], soil: ['#4b3a56', '#1f1628'], band: '#33263d', stone: '#7d6590', edge: '#b59a5e', light: '#f3e2a8', seam: true, stitch: '#3b2c33', wood: ['#7a5a48', '#4a3838'], metal: '#262a3a', threads: ['#b9a27a', '#6b7894', '#cfc8bd', '#7f6088', '#567a7c'],
+  thread: { ...base, sky: ['#3a3f52', '#59607a', '#8a8a96'], paper: 'stripes', window: ['#4a5470', '#c9c39a'], soil: ['#4b3a56', '#1f1628'], band: '#33263d', stone: '#7d6590', edge: '#b59a5e', light: '#f3e2a8', seam: true, stitch: '#3b2c33', wood: ['#7a5a48', '#4a3838'], metal: '#262a3a', threads: ['#b9a27a', '#6b7894', '#cfc8bd', '#7f6088', '#567a7c'],
     land: shelf('#4b3a3c', '#3c2e33', '#666a80', ['books', 'crate', 'jar', 'form'], ['machine', 'form', 'crate', 'yarn']) },
-];
+  // The Vents: cold tin, and nothing swept since the first toys
+  vents: { ...base, sky: ['#0a1518', '#13262a', '#1d3a3d'], paper: 'tiles', soil: ['#3b5a5c', '#14282c'], band: '#25413f', stone: '#5f8482', edge: '#7fa5a0', light: '#c4e0d8', stitch: '#cfe5dd', wood: ['#4a5350', '#2c3634'], metal: '#0b181b', threads: ['#6d7a6a', '#4f6f78', '#87806c', '#63586c', '#4c7468'],
+    land: shelf('#22393b', '#182b2d', '#13262a', ['sack', 'crate', 'jar'], ['form', 'sack', 'crate']) },
+  // The Reject Wing: concrete, stencils and full bins
+  rejects: { ...base, sky: ['#4c5468', '#6d7488', '#979baa'], paper: 'stripes', window: ['#8f97a8', '#cdd2da'], soil: ['#5f6473', '#2b2e3a'], band: '#4a4e5d', stone: '#9ba1b0', edge: '#b9bfcc', light: '#eef1f6', stitch: '#2f3340', wood: ['#7f7568', '#584f48'], metal: '#3a4050', threads: ['#a99a83', '#6f88a0', '#9b7f86', '#8a8f7a', '#7d7596'],
+    land: shelf('#6a6c79', '#53556a', '#7f8494', ['reject', 'crate', 'reject'], ['reject', 'hopper', 'reject']) },
+  // The Uprising: the showroom, where the finished ones stand
+  uprising: { ...base, sky: ['#27345f', '#4b5c94', '#8f9fcb'], paper: 'dots', window: ['#c7d2f2', '#ffffff'], soil: ['#d9d2c6', '#8d8597'], band: '#bcb4b4', stone: '#fffaf0', edge: '#ffffff', light: '#ffffff', shiny: true, stitch: '#8b93b8', wood: ['#e7dccb', '#b9a894'], metal: '#3c4774', threads: ['#e9d8c0', '#8ba3d8', '#c9a5b8', '#9fb7a8', '#b7a5d6'],
+    land: shelf('#5d6aa0', '#4a568a', '#8290c2', ['boxed', 'boxed', 'books'], ['boxed', 'form', 'boxed']) },
+};
+const theme = L => THEMES[L.key] || THEMES.hem;
 const LOOK = {
   pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
   baron: { skin: '#b8785a', thread: '#26437a', top: '#26437a', low: '#b8785a', shoe: '#b8785a', order: ['armB', 'legB', 'legF', 'torso', 'head', 'ride', 'armF'] },
@@ -313,6 +323,13 @@ const fade = (y0, y1, stops) => { const g = c.createLinearGradient(0, y0, 0, y1)
 
 // The things on the shelves. Drawn upright in screen pixels around their foot. k picks the colours.
 const STAND = {
+  // Finished toys, boxed for sale. They don't move. They can't.
+  boxed(k, h, T) {
+    const w = h * .36, fur = ['#d9b48c', '#c9a7a0', '#e3d3b6', '#a9b6cf'][k % 4]; rr(-w, -h * 1.15, w * 2, h * 1.15, h * .04); fill(T.threads[k % T.threads.length]); rr(-w * .8, -h * .98, w * 1.6, h * .8, h * .04); fill('#f8f4ff');
+    rr(-w * .42, -h * .56, w * .84, h * .38, h * .1); fill(fur); for (const d of [-1, 1]) { circ(d * w * .36, -h * .84, h * .07); fill(dark(fur, .85)); rr(d * w * .5 - w * .13, -h * .52, w * .26, h * .22, h * .05); fill(dark(fur, .92)); } circ(0, -h * .7, h * .16); fill(fur); for (const d of [-1, 1]) { circ(d * h * .06, -h * .72, h * .02); fill(INK); } c.beginPath(); c.arc(0, -h * .68, h * .06, .3, Math.PI - .3); line(INK, h * .013);
+    const a = c.globalAlpha; c.globalAlpha = a * .4; poly([[-w * .8, -h * .5], [-w * .2, -h * .98], [w * .15, -h * .98], [-w * .8, -h * .24]]); fill('#fff'); c.globalAlpha = a; rr(-w * .7, -h * .14, w * 1.4, h * .09, h * .02); fill('#fffaf0');
+  },
+  reject(k, h, T) { const w = h * .5, fur = ['#c99a6b', '#b98f86', '#d8c3a5']; for (const [i, x] of [-.5, .05, .55].entries()) { const y = -h * (.72 + seed(k + i) * .16), q = h * .15, col = fur[(k + i) % 3]; circ(x * w - q * .7, y - q * .7, q * .4); fill(dark(col, .85)); circ(x * w, y, q); fill(col); circ(x * w - q * .35, y, q * .13); fill(INK); circ(x * w + q * .35, y, q * .2); line(INK, h * .01); } c.beginPath(); c.moveTo(-w, -h * .68); c.lineTo(w, -h * .68); c.lineTo(w * .8, 0); c.lineTo(-w * .8, 0); c.closePath(); fill(T.metal); rr(-w * 1.06, -h * .72, w * 2.12, h * .09, h * .03); fill(T.wood[1]); c.save(); c.globalAlpha *= .6; seg(-h * .13, -h * .46, h * .13, -h * .2, T.stone, h * .05); seg(h * .13, -h * .46, -h * .13, -h * .2, T.stone, h * .05); c.restore(); },
   sack(k, h, T) { const w = h * .4, col = T.threads[k % T.threads.length]; for (let i = 0; i < 4; i++) { circ((i - 1.5) * w * .4, -h * (.82 + seed(k + i) * .08), h * .13); fill('#f6eee0'); } c.beginPath(); c.moveTo(-w * .8, 0); c.quadraticCurveTo(-w * 1.25, -h * .4, -w * .72, -h * .8); c.quadraticCurveTo(0, -h * .7, w * .72, -h * .8); c.quadraticCurveTo(w * 1.25, -h * .4, w * .8, 0); c.closePath(); fill(col); c.save(); c.globalAlpha *= .3; rr(-w * .5, -h * .5, w, h * .3, h * .03); fill('#fff'); c.restore(); },
   // Stuffing goes in at the top and comes out as toys
   hopper(k, h, T) { for (const d of [-1, 1]) seg(d * h * .36, 0, d * h * .3, -h * .7, T.metal, h * .05); for (let i = 0; i < 5; i++) { circ((i - 2) * h * .17, -h * (1.2 + seed(k + i) * .06), h * .14); fill('#f6eee0'); } c.beginPath(); c.moveTo(-h * .5, -h * 1.2); c.lineTo(h * .5, -h * 1.2); c.lineTo(h * .13, -h * .5); c.lineTo(h * .13, -h * .3); c.lineTo(-h * .13, -h * .3); c.lineTo(-h * .13, -h * .5); c.closePath(); fill(T.wood[0]); rr(-h * .54, -h * 1.24, h * 1.08, h * .1, h * .03); fill(T.wood[1]); circ(0, -h * .86, h * .1); fill('#f6eee0'); },
@@ -511,7 +528,7 @@ function props(g, T, x0, x1, t) {
   for (const b of g.traps) {
     const u = b.u, p = b.getPosition(); if (!see(u.k === 'pins' ? p.x + u.w / 2 : p.x, 5)) continue;
     if (u.k === 'pins') { c.save(); c.translate(now(b).x, p.y); for (let j = 0; j < u.n; j++) { const x = (j + .5) * u.w / u.n; poly([[x - .06, 0], [x + .06, 0], [x, .64]]); fill(STEEL); poly([[x - .06, 0], [x, 0], [x, .64]]); fill('#fff'); } rr(-.15, -.12, u.w + .3, .24, .12); fill(RED2); rr(-.12, -.06, u.w + .24, .17, .08); fill(RED); c.beginPath(); c.moveTo(0, .02); c.lineTo(u.w, .02); dash('#fff', .03, .1, .1); c.restore(); }
-    if (u.k === 'chaser') (g.L === Sim.LEVELS[1] ? elder : machine)(b, t);
+    if (u.k === 'chaser') (u.who === 'elder' ? elder : machine)(b, t);
     if (u.k === 'swing') { const n = 14; seg(u.x0, u.y0, p.x, p.y, INK, .09); seg(u.x0, u.y0, p.x, p.y, STEEL2, .04); seg(u.x0, u.y0, u.x0, u.y0 + 14, STEEL, .1); circ(u.x0, u.y0, .2); fill(INK); at(b, () => { for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * u.r, y = Math.sin(a) * u.r; seg(x * .8, y * .8, x * 1.18, y * 1.18, STEEL2, .05); circ(x * 1.18, y * 1.18, .07); fill('#fff'); } circ(0, 0, u.r); fill(RED2); circ(0, .03, u.r * .92); fill(RED); for (const s of [-1, 0, 1]) { c.beginPath(); c.ellipse(0, .03, Math.abs(s) * u.r * .5 + .01, u.r * .88, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); dash('#fff', .035, .1, .09); } }); }
     if (u.per && !b.isActive()) { const left = u.per - (g.t + u.ph) % u.per, warn = left < .45; rr(p.x - .3, p.y + 6.2, .6, 14, .1); fill(RED2); circ(p.x, p.y + 6.2, .2); fill(warn ? '#fff' : RED); c.globalAlpha = warn ? .8 : .3; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y + 6); dash(RED, warn ? .1 : .05, .18, .22); c.globalAlpha = 1; rr(p.x - .4, p.y - .05, .8, .13, .05); fill(warn ? RED : STEEL2); continue; }
     if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
@@ -612,9 +629,9 @@ function flag(g, who, mine, taken) {
 
 const foes = Villains({ get alpha() { return alpha; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, fill, line, dash, circ, rr, poly, seg, seed, now });
 window.Draw = {
-  THEMES, spray, shout, ring, streak, tick, clear() { bits = []; },
+  THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
   frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
-    c = ctx; alpha = a; S = cam.z; const T = THEMES[Sim.LEVELS.indexOf(g.L)], t = g.t;
+    c = ctx; alpha = a; S = cam.z; const T = theme(g.L), t = g.t;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam, t);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
@@ -624,7 +641,7 @@ window.Draw = {
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
   iris(ctx, k, x, y, W, H, dpr, level) {
     c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); const far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) * 1.1, r = 70 + (far - 70) * k * k, n = 44;
-    c.beginPath(); c.rect(0, 0, W, H); for (let i = 0; i <= n * 2; i++) { const a = -i / n * Math.PI, q = i % 2 ? r : r * .93; i ? c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : c.moveTo(x + q, y); } c.closePath(); c.fillStyle = dark(THEMES[level].edge, .7); c.fill('evenodd');
+    c.beginPath(); c.rect(0, 0, W, H); for (let i = 0; i <= n * 2; i++) { const a = -i / n * Math.PI, q = i % 2 ? r : r * .93; i ? c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : c.moveTo(x + q, y); } c.closePath(); c.fillStyle = dark(theme(level).edge, .7); c.fill('evenodd');
   },
   face(cv, id) { const s = c; c = cv.getContext('2d'); const n = cv.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.translate(n * .46, n * .56); c.scale(n / .82, -n / .82); head(id, 'happy'); c = s; },
 };

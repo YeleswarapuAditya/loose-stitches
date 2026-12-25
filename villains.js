@@ -10,11 +10,11 @@ const Villains = pen => {
   const target = (x, y, w, k) => { c.globalAlpha = .35 + .5 * k; rr(x - w, y - .03, w * 2, .12, .04); fill(RED); c.globalAlpha = 1; for (const s of [-1, 1]) poly([[x + s * w, y + .1], [x + s * (w + .32 * (1.4 - k)), y + .5], [x + s * (w + .1), y + .5]]), fill(RED); };
 
   // A conveyor belt laid over the floor, its slats running back the way you came
-  function belt(u, t, x0, x1) {
-    const y = u.y0, a = Math.max(u.x0, x0 - 1), b = Math.min(u.x0 + u.w, x1 + 1); if (b < a) return;
+  function belt(u, t, x0, x1, way = 1.6) {
+    const off = t * way, y = u.y0, a = Math.max(u.x0, x0 - 1), b = Math.min(u.x0 + u.w, x1 + 1); if (b < a) return;
     c.fillStyle = INK; c.fillRect(a, y - .62, b - a, .62); c.fillStyle = '#4c566f'; c.fillRect(a, y - .16, b - a, .16);
-    for (let x = Math.ceil((a + t * 1.6) / .8) * .8 - t * 1.6; x < b; x += .8) if (x > a) seg(x, y, x - .1, y - .16, INK, .07);
-    for (let k = Math.ceil(a / 1.3); k * 1.3 < b; k++) { circ(k * 1.3, y - .38, .19); fill(STEEL); c.save(); c.translate(k * 1.3, y - .38); c.rotate(t * 6); seg(-.13, 0, .13, 0, STEEL2, .05); c.restore(); }
+    for (let x = Math.ceil((a + off) / .8) * .8 - off; x < b; x += .8) if (x > a) seg(x, y, x - .1, y - .16, INK, .07);
+    for (let k = Math.ceil(a / 1.3); k * 1.3 < b; k++) { circ(k * 1.3, y - .38, .19); fill(STEEL); c.save(); c.translate(k * 1.3, y - .38); c.rotate(way * t * 4); seg(-.13, 0, .13, 0, STEEL2, .05); c.restore(); }
   }
   // The Stitcher: a needle machine with a temper. Its eyes stay on you; its needles stay on the red mark.
   function stitcher(b, u, g, t) {
@@ -83,13 +83,13 @@ const Villains = pen => {
   }
   // The Chief Toy: ninety-nine per cent finished, and very proud of the ninety-nine. One seam is left open on purpose, with the needle still in it.
   function chief(u, g, t) {
-    if (!u.met) return; const y = pen.ground(g.L, u.x), still = g.t - u.froze < 1, x = u.px + (u.x - u.px) * pen.alpha; u.stiff = (u.stiff || 0) + ((still ? 1 : 0) - (u.stiff || 0)) * .35;
+    const boss = u.k === 'head', down = u.grab && u.done ? Math.min(1, Math.max(0, g.t - u.done - .35) / .9) : 0; if (!u.met || down >= 1) return; const y = pen.ground(g.L, u.x) - 6.5 * down * down, still = u.done || g.t - u.froze < (boss ? 1.7 : 1), x = u.px + (u.x - u.px) * pen.alpha; u.stiff = (u.stiff || 0) + ((still ? 1 : 0) - (u.stiff || 0)) * .35;
     const k = u.stiff, a = x * .95 * (1 - k), run = Math.sin(a) * (1 - k), bob = Math.abs(Math.cos(a)) * .16 * (1 - k), FUR = '#f7efe2', SHADE = '#d9cbb8', NAVY = '#2c3f78', DEEP = '#1c2a55', SATIN = '#e9ecfb';
     const out = (col, w = .11) => { c.save(); c.lineJoin = 'round'; line(INK, w * 2); c.restore(); fill(col); };
     const leg = (px, s, col, boot) => { c.save(); c.translate(px, 1.25 + bob); c.rotate(s * .7); rr(-.27, -1.05, .54, 1.2, .24); out(col); rr(-.3, -1.22, .92, .46, .2); out(boot); c.restore(); };
     const arm = (px, py, th, col) => { c.save(); c.translate(px, py); c.rotate(th); rr(-.22, -1.25, .44, 1.4, .22); out(col); rr(-.24, -1.02, .48, .2, .06); fill(SATIN); circ(0, -1.3, .27); out('#fff'); c.restore(); };
-    c.save(); c.translate(x, y); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
-    if (k > .05) { // for sale: the card it would have been sold on
+    c.save(); if (down) { c.beginPath(); c.rect(x - 6, pen.ground(g.L, u.x), 12, 12); c.clip(); } c.translate(x, y); if (boss) c.scale(1.4, 1.4); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
+    if (k > .05 && !u.grab) { // for sale: the card it would have been sold on
       c.save(); c.globalAlpha = k; c.translate(0, 0); rr(-1.75, .02, 3.5, 5.35 * k, .18); fill('rgba(255,255,255,.3)'); line('rgba(255,255,255,.95)', .07); c.restore();
     }
     leg(-.28, -run, SHADE, DEEP); arm(-.5, 2.75 + bob, -.35 - run * .5 - k * 1.65, NAVY);
@@ -104,10 +104,14 @@ const Villains = pen => {
     c.beginPath(); c.ellipse(0, 0, .86, .78, 0, 0, TAU); out(FUR); circ(.62, -.24, .2); fill('#f0b9b5'); circ(-.3, -.24, .17); fill('#f0b9b5');
     for (const [ex, er] of [[-.02, .19], [.5, .17]]) { circ(ex, .12, er); fill(INK); circ(ex + .06, .19, er * .36); fill('#fff'); circ(ex - .05, .04, er * .18); fill('#fff'); seg(ex - .13, .42, ex + .13, .45, SHADE, .07); }
     c.beginPath(); c.ellipse(.36, -.12, .1, .07, 0, 0, TAU); fill('#d98a92'); c.beginPath(); c.moveTo(-.12, -.27); c.quadraticCurveTo(.3, -.72, .68, -.25); c.closePath(); fill(INK); c.beginPath(); c.moveTo(-.04, -.3); c.quadraticCurveTo(.3, -.46, .6, -.29); c.closePath(); fill('#fff');
+    if (boss) { // the tallest hat in the factory, and a needle for a sceptre
+rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e8'); rr(-.86, .5, 1.64, .22, .1); out(NAVY); circ(-.04, 1.46, .27); fill('#e9ecfb'); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { circ(-.04 + i * .09, 1.46 + j * .09, .045); fill(NAVY); }
+    }
     poly([[-.02, -.74], [-.42, -.55], [-.42, -.98]]); out('#8fa6e8', .06); poly([[.02, -.74], [.42, -.55], [.42, -.98]]); out('#8fa6e8', .06); circ(0, -.76, .12); out(SATIN, .05);
     c.restore();
+    if (boss) { c.save(); c.translate(1.12, 1.9 + bob); c.rotate(-.08 + run * .1); seg(0, -1.8, 0, 2.1, INK, .22); seg(0, -1.8, 0, 2.1, STEEL2, .11); c.beginPath(); c.ellipse(0, 2.3, .14, .34, 0, 0, TAU); line(INK, .2); c.beginPath(); c.ellipse(0, 2.3, .14, .34, 0, 0, TAU); line(STEEL2, .1); c.restore(); }
     leg(.22, run, FUR, DEEP); arm(.5, 2.75 + bob, .75 + run * .45 + k * 1.3, NAVY); c.lineCap = 'butt';
-    if (u.done || k > .6) { c.save(); c.translate(1.05, 3.05); c.rotate(Math.sin(t * 3) * .12); seg(0, .5, 0, 0, '#fff', .04); rr(-.5, -.75, 1, .75, .1); fill(INK); rr(-.43, -.68, .86, .61, .07); fill('#fff7ea'); tag(0, -.37, u.done ? 'SOLD' : 'NEW', .3, NAVY); c.restore(); }
+    if (!u.grab && (u.done || k > .6)) { c.save(); c.translate(1.05, 3.05); c.rotate(Math.sin(t * 3) * .12); seg(0, .5, 0, 0, '#fff', .04); rr(-.5, -.75, 1, .75, .1); fill(INK); rr(-.43, -.68, .86, .61, .07); fill('#fff7ea'); tag(0, -.37, u.done ? 'SOLD' : 'NEW', .3, NAVY); c.restore(); }
     c.restore();
   }
   // The lights go down behind everything while it hunts, and the guard's torch looks in from somewhere above
@@ -121,6 +125,67 @@ const Villains = pen => {
     k.addColorStop(0, hot ? 'rgba(255,120,90,.7)' : 'rgba(255,240,180,.6)'); k.addColorStop(1, hot ? 'rgba(255,80,60,.5)' : 'rgba(255,240,175,.46)'); poly([[hx - .4, hy], [hx + .4, hy], [u.spot + u.r, y], [u.spot - u.r, y]]); fill(k);
     c.beginPath(); c.ellipse(u.spot, y + .02, u.r, .2, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.85)' : 'rgba(255,246,205,.85)'); c.globalAlpha = 1;
   }
+  // One long patched arm, every joint from somebody else. It comes from above, and the hand is a mitten that used to be a sock.
+  function reach(x, top, hand, shut) {
+    const n = 5, at = i => [x + Math.sin(i * 1.9 + hand) * .28 * (1 - i / n), top + (hand - top) * i / n]; c.lineCap = 'round';
+    for (const w of [.78, .6]) for (let i = 0; i < n; i++) seg(...at(i), ...at(i + 1), w > .7 ? INK : ['#6a4d3e', '#5f8f98', '#8b6a52', '#8d7093', '#a9793f'][i], w);
+    for (let i = 1; i < n; i++) { const [a, b] = at(i); for (const d of [-.16, 0, .16]) seg(a + d, b - .13, a + d, b + .13, '#f4ecd8', .05); }
+    c.save(); c.translate(x, hand); for (const d of [-1, 0, 1]) { c.save(); c.rotate(d * (shut ? .22 : .62)); rr(-.16, -.95, .32, .95, .16); fill(INK); rr(-.1, -.88, .2, .85, .1); fill('#8b6a52'); c.restore(); } circ(0, 0, .46); fill(INK); circ(0, 0, .36); fill('#8b6a52'); c.restore(); c.lineCap = 'butt';
+  }
+  const eyes = (x, y, r, col, blink) => { for (const d of [-1, 1]) { c.beginPath(); c.ellipse(x + d * r * 1.5, y, r, r * blink, 0, 0, TAU); fill(col); if (blink > .4) { circ(x + d * r * 1.5 + r * .15, y - r * .1, r * .4); fill(INK); } } };
+  // The Older Toys: mostly eyes. The longer you stay in the dark, the more of them there are, and the closer.
+  function castoff(u, g, t) {
+    const y = u.y0, q = g.parts.torso.getPosition();
+    for (const l of u.lamps) {
+      const sick = l.burn > .8 && !l.out ? .55 + .45 * Math.sign(Math.sin(t * 38)) : 1, on = l.out ? 0 : sick; seg(l.x, y + 5.5, l.x, y + 20, INK, .1);
+      if (on) { const k = c.createLinearGradient(0, y + 5.2, 0, y); k.addColorStop(0, `rgba(190,255,225,${.6 * on})`); k.addColorStop(1, `rgba(150,240,200,${.2 * on})`); poly([[l.x - .4, y + 5.1], [l.x + .4, y + 5.1], [l.x + 2.2, y], [l.x - 2.2, y]]); fill(k); c.beginPath(); c.ellipse(l.x, y + .03, 2.2, .13, 0, 0, TAU); fill(`rgba(190,255,225,${.65 * on})`); }
+      poly([[l.x - .3, y + 5.6], [l.x + .3, y + 5.6], [l.x + .75, y + 5.1], [l.x - .75, y + 5.1]]); fill(INK); poly([[l.x - .22, y + 5.52], [l.x + .22, y + 5.52], [l.x + .6, y + 5.18], [l.x - .6, y + 5.18]]); fill(GREEN2); circ(l.x, y + 5.02, .17); fill(on ? '#eafff5' : '#33443f');
+    }
+    const near = Math.min(1, u.dread / 1.35), n = q.x > u.x0 - 4 && q.x < u.x0 + u.w ? 1 + Math.round(near * 7) : 0;
+    for (let i = 0; i < n; i++) { const a = pen.seed(i + 3) * 7 - 3 + Math.sin(t * .8 + i) * .3, h = 4.7 - near * 1 + pen.seed(i + 20) * 2, wink = Math.sin(t * 1.7 + i * 2.3) > .96 ? .1 : 1; c.globalAlpha = .45 + .55 * near; eyes(q.x + a, y + h, .13 + .05 * pen.seed(i + 7), near > .5 ? '#ff6a57' : '#ffe08a', wink); } c.globalAlpha = 1;
+    const s = g.t - u.at; if (s >= 0 && s < 1.2) { const d = s < .45 ? .25 * s / .45 : s < .52 ? .25 + .75 * (s - .45) / .07 : s < .7 ? 1 : 1 - (s - .7) / .5; if (s < .62) target(u.x, y, 1.4, Math.min(1, s / .45)); reach(u.x, y + 13, y + 6.6 - 5.6 * d, s > .5); }
+  }
+  // Down goes the Chief, politely objecting
+  function ambush(u, g) {
+    const s = g.t - u.done, y = pen.ground(g.L, u.x); if (!u.done || s > 2.2) return; const k = s < .3 ? s / .3 : s < 1.3 ? 1 : Math.max(0, 1 - (s - 1.3) / .8), sink = 5.5 * Math.min(1, Math.max(0, s - .35) / .9) ** 2;
+    c.save(); c.beginPath(); c.ellipse(u.x, y + .02, 1.9 * k, .22, 0, 0, TAU); fill(INK); c.beginPath(); c.rect(u.x - 5, y, 10, 12); c.clip(); for (const d of [-1, 1]) { c.save(); c.translate(u.x + d * 1.05, y); c.scale(1, -1); reach(0, 3, -(3.3 * k - sink) + (d > 0 ? .8 : 0), true); c.restore(); } c.restore();
+    for (const d of [-2.6, 2.7, 3.6]) eyes(u.x + d, y + 1.2 + Math.abs(d) * .3, .16, '#8df0c4', 1);
+  }
+  // Two old friends hold the threads now
+  function pal(q, t) { c.save(); c.translate(q.x, q.y + .9); const b = Math.sin(t * 1.3 + q.x) * .05; c.rotate(b); for (const d of [-1, 1]) { circ(d * .62, .62, .32); fill(INK); circ(d * .62, .62, .23); fill('#6a4d3e'); } circ(0, 0, .92); fill(INK); circ(0, 0, .81); fill('#8b6a52'); c.save(); circ(0, 0, .81); c.clip(); poly([[-1, .1], [-.1, .3], [0, 1], [-1, 1]]); fill('#5f8f98'); c.restore(); c.beginPath(); c.ellipse(0, -.3, .42, .3, 0, 0, TAU); fill('#cdb08c'); circ(0, -.16, .1); fill(INK); eyes(0, .18, .17, '#8df0c4', 1); c.beginPath(); c.arc(0, -.3, .2, Math.PI + .3, -.3); line(INK, .05); for (const d of [-.55, .55]) { rr(d - .2, -1.05, .4, .42, .16); fill(INK); rr(d - .13, -.98, .26, .28, .1); fill('#8b6a52'); } c.restore(); }
+
+  // Rows of teeth on two rollers. The same ones wait at the bottom of the gaps.
+  function roller(x, y, r, a) { circ(x, y, r); fill(INK); for (let i = 0; i < 8; i++) { const q = a + i * TAU / 8; poly([[x + Math.cos(q - .2) * r * .8, y + Math.sin(q - .2) * r * .8], [x + Math.cos(q) * r * 1.32, y + Math.sin(q) * r * 1.32], [x + Math.cos(q + .2) * r * .8, y + Math.sin(q + .2) * r * .8]]); fill(SHINE); } circ(x, y, r * .84); fill(RED2); circ(x, y, r * .6); fill(RED); circ(x, y, r * .2); fill(INK); }
+  function jaws(q, t) { const n = Math.max(2, Math.round(q.w / 1.9)), d = q.w / n; c.fillStyle = INK; c.fillRect(q.x, q.y - 40, q.w, 38.1); for (let i = 0; i < n; i++) roller(q.x + (i + .5) * d, q.y - 2.1, d * .4, (i % 2 ? 1 : -1) * t * 5 + i); }
+  function shredder(u, g, t, x0, x1) {
+    const y = u.y0, x = u.x0 + 3, k = u.shut ? Math.min(1, (g.t - u.shut) / .18) : 0, run = u.off ? 0 : t * (u.fast ? 13 : 5); belt(u, u.off ? 0 : t, x0, x1);
+    if (k) {
+      c.save(); c.translate(x, y + 9 * (1 - k)); if (u.off) c.rotate(.05); rr(-7, -.1, 7.6, 14, .2); fill(INK); rr(-6.8, .1, 7.2, 13.7, .15); fill('#4a5266'); for (let i = 0; i < 9; i++) poly([[-6.8, i * 1.4], [-6.8, i * 1.4 + .7], [.4, i * 1.4 + 1.6], [.4, i * 1.4 + .9]]), fill('#39405a');
+      for (let i = 0; i < 4; i++) roller(.55, .75 + i * 1.35, .62, (i % 2 ? 1 : -1) * run + i); c.save(); c.translate(-1.6, 6.6); for (const d of [-.75, .75]) eye(d, 0, .52, 1, u.off ? .9 : u.fast ? 0 : .35, RED); c.restore(); circ(-.4, 8, .34); fill(INK); circ(-.4, 8, .25); fill(u.warn && Math.sin(t * 24) > 0 ? '#ff8a7a' : u.off ? '#4a566c' : RED); c.restore();
+    }
+    const p = u.wall.getPosition(), o = u.off ? Math.min(1, (g.t - u.off) * 1.4) : 0; if (o < 1) gate(p.x, p.y + o * 9, false, '');
+  }
+  function gate(x, y, go, sign) { c.save(); c.translate(x, y); rr(-.42, 0, .84, 14, .1); fill(INK); for (let i = 0; i < 14; i++) { rr(-.32, .1 + i, .64, .84, .06); fill(i % 2 ? '#e9ecfb' : '#cfd6f0'); } rr(-.8, 1.2, 1.6, 1.3, .2); fill(INK); rr(-.68, 1.32, 1.36, 1.06, .14); fill(go ? GREEN : RED); c.beginPath(); c.arc(0, 1.98, .24, 0, Math.PI); line('#fff', .11); rr(-.34, 1.5, .68, .5, .08); fill('#fff'); c.restore(); }
+  // Somebody nobody wanted, very glad to see you. hop: 0 sits still.
+  function misfit(x, y, i, t, hop = 1, k = 1) {
+    const col = ['#c99a6b', '#7fa8b8', '#c08aa0', '#9aa873', '#a58cc4'][i % 5], j = Math.abs(Math.sin(t * 7 + i * 1.7)) * .55 * hop; c.save(); c.translate(x, y + j); c.scale(k, k); c.lineCap = 'round';
+    for (const d of [-1, 1]) { seg(d * .22, .3, d * .26, .08, INK, .3); seg(d * .22, .3, d * .26, .08, col, .18); if (!(i % 3 === 0 && d > 0)) { const a = hop ? .55 + .2 * Math.sin(t * 9 + i) : -.25; seg(d * .3, .72, d * .66, .72 + a, INK, .28); seg(d * .3, .72, d * .66, .72 + a, col, .16); } }
+    rr(-.38, .2, .76, .74, .28); fill(INK); rr(-.31, .27, .62, .6, .22); fill(i % 2 ? '#f1e8d6' : col); for (const d of i % 4 === 1 ? [-1] : [-1, 1]) { circ(d * .3, 1.55, .2); fill(INK); circ(d * .3, 1.55, .13); fill(col); } circ(0, 1.24, .43); fill(INK); circ(0, 1.24, .36); fill(col);
+    circ(-.13, 1.3, .07); fill(INK); circ(.16, 1.3, .08); if (i % 2) fill(INK); else line('#6d83ad', .035); c.beginPath(); c.arc(0, 1.17, .13, Math.PI + .2, -.2); line(INK, .05); c.restore(); c.lineCap = 'butt';
+  }
+  function bin(q, g, t, i) {
+    c.save(); c.translate(q.x, q.y); if (!q.free) misfit(-.4, .75, i, t, .15); if (!q.free) misfit(.45, .7, i + 2, t, .15);
+    c.beginPath(); c.moveTo(-1.15, 1.25); c.lineTo(1.15, 1.25); c.lineTo(.9, 0); c.lineTo(-.9, 0); c.closePath(); line(INK, .2); fill(q.free ? GREEN2 : '#3a4050'); if (!q.free) { for (let x = -.9; x < 1; x += .45) seg(x, 1.25, x, 2.5, STEEL2, .07); rr(-1.2, 2.45, 2.4, .2, .08); fill(INK); rr(-1.2, 1.15, 2.4, .22, .08); fill(GREEN); c.globalAlpha = .9; if (q.cut > 0) { rr(-1, 2.95, 2, .26, .1); fill(INK); rr(-.95, 3, 1.9 * Math.min(1, q.cut / .5), .16, .07); fill(GREEN); } c.globalAlpha = 1; const b = Math.abs(Math.sin(t * 4)) * .2; poly([[-.28, 3.75 + b], [.28, 3.75 + b], [0, 3.35 + b]]); fill(GREEN); }
+    c.restore(); if (q.free) { misfit(q.x - 1.5, q.y, i, t); misfit(q.x + 1.6, q.y, i + 2, t); }
+  }
+  function hall(u, g, t, x0, x1) {
+    for (const [n, q] of u.gates.entries()) { if (q.x < x0 - 12 || q.x > x1 + 4) continue; const o = q.open ? Math.min(1, (g.t - q.open) * 2) : 0, now = u.gates.findIndex(q => !q.open) === n, y = u.y0;
+      for (let i = 0; i < 4; i++) { const x = q.x - 9.5 + i * 2.1; if (q.open) misfit(x, y + 2.9, i + n, t + i, 1, 1.05); else { rr(x - .7, y + 2.85, 1.4, 2.2, .1); fill(INK); rr(x - .62, y + 2.93, 1.24, 2.04, .07); fill('#c9d3f2'); c.save(); misfit(x, y + 2.98, i + n, 0, 0, 1.05); c.restore(); c.globalAlpha = .35; poly([[x - .6, y + 4], [x - .1, y + 4.9], [x + .2, y + 4.9], [x - .6, y + 3.4]]); fill('#fff'); c.globalAlpha = 1; } }
+      rr(q.x - 10.4, y + 2.62, 8.6, .24, .06); fill(INK); rr(q.x - 10.35, y + 2.67, 8.5, .13, .05); fill('#b9a894'); if (o < 1) gate(q.x, y + o * 10, now && !u.done && g.t - u.froze < 1.7); }
+  }
+  // The crowd by the last way out
+  function crowd(g, t) { const x = g.L.finish, y = pen.ground(g.L, x); for (let i = 0; i < 12; i++) misfit(x - 4 + i * 1.15, y, i, t + i * .3, 1, .95 + .25 * pen.seed(i)); }
+
   // Packing crates stand in front of the rider, who ducks down behind them
   function crate(q, hid) {
     c.save(); c.translate(q.x, q.y); c.globalAlpha = hid ? .72 : 1; rr(-1.25, -.05, 2.5, 1.5, .08); fill(INK); for (let i = 0; i < 3; i++) { rr(-1.16, .03 + i * .46, 2.32, .4, .04); fill(i % 2 ? '#a8713f' : '#bb8450'); } rr(-1.16, .03, .3, 1.32, .04); fill('#8a5a30'); rr(.86, .03, .3, 1.32, .04); fill('#8a5a30');
@@ -165,9 +230,9 @@ const Villains = pen => {
 
   const each = (g, x0, x1, f) => { for (const u of g.villains) if (u.x0 < x1 + 6 && u.x0 + u.w > x0 - 6) f(u); }, body = (g, u) => g.traps.find(b => b.u === u);
   return {
-    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief') dusk(u, g, x0, x1); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'chief') chief(u, g, t); if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
+    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.cheer) crowd(g, t); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chief(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
     front(ctx, g, t, x0, x1) { c = ctx; each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
-    torch(ctx, g) { c = ctx; for (const u of g.villains) if (u.k === 'chief') torch(u, g); },
-    light(ctx, g, t, x0, x1) { c = ctx; each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } }); },
+    torch(ctx, g) { c = ctx; for (const u of g.villains) if ((u.k === 'chief' || u.k === 'head') && !u.grab) torch(u, g); },
+    light(ctx, g, t, x0, x1) { c = ctx; for (const q of g.ropes) if (q.pal && q.x > x0 - 3 && q.x < x1 + 3) pal(q, t); each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } if (u.k === 'castoff') castoff(u, g, t); if (u.grab) { chief(u, g, t); ambush(u, g); } }); },
   };
 };

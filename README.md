@@ -21,7 +21,7 @@ On a phone, use the on-screen arrows and the Dodge button. On a computer, the co
 
 ## Levels, coins and riders
 
-Beating a level opens the next one, ten in all. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
+Beating a level opens the next one, thirteen in all. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 
@@ -31,6 +31,12 @@ The toys are escaping the factory half sewn, because a finished toy can't move a
 - **The Inspector** (level 6) stamps anything that moves fast while the eye is open. Slow right down.
 - **The Night Guard** (level 8) sweeps a torch along the floor. Duck behind a crate.
 - **The Vacuum Sealer** (level 10) blocks the way out until you pull its three plugs. It gets faster with each one.
+
+Level 10 is the way out. Levels 11 to 13 go back in for everybody else:
+
+- **The Older Toys** (level 11) reach down for anyone who stays in the dark. Lamps keep them off until the bulb goes. They like the Chief Toys even less than you.
+- **The shredder** (level 12) pulls the belt back into its teeth, harder on every siren. Slow down beside the three bins to free the toys inside, and the way out opens.
+- **The Head Chief** (level 13) herds you towards locked gates. A gate only gives while the guard's torch holds the Head Chief still.
 
 A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
 
