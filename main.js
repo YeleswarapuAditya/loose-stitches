@@ -71,7 +71,7 @@ function music() {
 
 /* ---------- What happens when things happen ---------- */
 const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
-const quiet = {};
+const quiet = {}, dread = { n: 0 };
 const react = {
   button(e) {
     if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
@@ -103,7 +103,8 @@ const react = {
   jam(e) { tone(260, 30, 1.2, 'sawtooth', .24); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x, e.y + i, 8, { v: 4, r: .2, life: 1.3 }); shake = .7; }, ambushed(e) { tone(420, 60, .7, 'sawtooth', .2); Draw.shout(e.x + 2, e.y + 4.6, 'Unhand me!'); shake = Math.max(shake, .4); },
   rise(e) { [392, 523, 659, 784].forEach((f, i) => tone(f, f, .25, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.4, 'Everybody up!'); for (let i = -2; i < 3; i++) Draw.spray('fluff', e.x + i, e.y + 3, 8, { v: 5, vy: 3, r: .12, life: 3 }); shake = .6; },
   puff() { hiss(.5, 500, .5, .4); tone(110, 190, .3, 'sine', .22); },
-  sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Oh dear.'); },
+  // The Chief Toys preach perfection, but what they dread is being noticed, because then somebody would check them. No more than one line every few seconds.
+  sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); if (mode === 'title' || g.t - (dread.t ?? -9) < 3 && g.t >= dread.t) return; dread.t = g.t; const say = e.who === 'head' ? ['Nobody saw that!', 'Be still! They\'ll check us!', 'I am perfect. Perfect!'] : ['Not while they\'re looking!', 'I\'m only stock!', 'Don\'t check my seam!']; Draw.shout(e.x + 4, e.y + (e.who === 'head' ? 3.5 : 4.4), say[dread.n++ % 3]); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Not an inspection!'); },
   stir() { tone(90, 160, .28, 'sawtooth', .1); },
   // The guards don't know toys are alive. To them you are stock in the wrong place, so nothing they say may hint at more.
   spotted(e) { if (e.who === 'watch' && mode !== 'title') Draw.shout(e.x + 1, e.y + 3.8, ['Who left this here?', 'That goes back!', 'More loose stock!'][e.n % 3]); tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
@@ -149,14 +150,35 @@ const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
-const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band', 'replay'];
+const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band', 'replay', 'skip'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
 // How far this try got. Saved even when the player skips the losing strip.
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
 const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 250; // a fresh press after dying goes straight to the next try
+// The opening scene, before the very first run of the first level. Any key or tap skips it, and it can be watched again from How to play.
+function intro() { leaveRace(); mode = 'intro'; save.level = 0; earned = 0; cue = reel = null; g = new Game(0, save.rider); new Draw.Film(g); settle(); skyline(); release(); document.activeElement?.blur(); show('skip'); film(0); filmed = performance.now(); }
+let filmed = 0; const mix = (a, b, k) => a + (b - a) * k;
+const ACTS = {
+  stitch: e => { react.stitch(e); shake = .12; }, done: e => { Draw.shout(e.x + 2.2, e.y, 'Finished!'); Draw.ring(e.x, e.y - 1.6, '#ffffff'); tone(1560, 1560, .5, 'triangle', .16); }, belt: () => { tone(90, 130, 1.1, 'sawtooth', .1); hiss(1, 500, .2); },
+  hold: e => { Draw.shout(e.x, e.y, 'Hold still!'); tone(190, 133, .5, 'sawtooth', .16); }, nod: () => tone(300, 150, .7, 'sine', .16), leap: () => { tone(300, 760, .2, 'triangle', .28); hiss(.16, 1300, .2); },
+  miss: e => { react.stitch(e); shake = .3; }, snap: e => react.fray(e), land: e => { tone(120, 48, .14, 'sine', .3); for (const s of [-1, 1]) Draw.spray('dust', e.x + s * .3, .05, 4, { v: 1, vx: s * 2, vy: .5, r: .09, life: .5, cols: [Draw.theme(g.L).stitch] }); },
+  angry: e => { Draw.shout(e.x, e.y, 'Come back here!'); tone(210, 110, .6, 'sawtooth', .18); }, hop: () => tone(260, 620, .22, 'triangle', .26), go: () => {},
+};
+function film(dt) {
+  if (!$('turn').hidden) return; for (const e of g.scene.step(dt)) ACTS[e.type](e);
+  if (g.scene.over) return premiere(true);
+  Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6); snap(true); const v = g.scene.view, side = v.k < 1 ? 1 - v.k : 0; cam.x = v.x + cam.x * v.k; cam.y = mix(v.y, cam.y, v.k); cam.z *= v.z; cam.ox = mix(W * .5, cam.ox, 1 - side); cam.oy = mix(H * .56, cam.oy, 1 - side);
+}
+
+// The scene is over: the run starts where it stopped, bench and all. Skipping cuts to the usual opening instead.
+function premiere(on) {
+  const scene = g.scene, was = { ...cam }; save.intro = 1; play(); if (!on) return;
+  g.scene = scene; scene.g = g; Object.assign(cam, was); open = 1; spring = 3; tone(120, 48, .14, 'sine', .3); Draw.shout(.4, 3.1, 'Go!');
+}
 function play() {
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
+  if (!save.intro && !save.level && !calm) return intro();
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
 function menu() { over = false; look = -1; asked = null; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
@@ -317,7 +339,7 @@ $('levels').onclick = e => {
 $('play').onclick = () => { if ($('play').disabled) return; wake(); if (look >= 0) return buy(); landscape(); Race.room ? Race.start() : play(); };
 $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
 $('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
-$('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
+$('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('watch').onclick = () => { wake(); landscape(); intro(); }; $('skip').onclick = () => cut(); $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
 $('pause').onclick = () => mode === 'pause' ? resume() : pause();
 $('bail').onclick = () => { resume(); bail(); $('bail').blur(); }; $('bhelp').onclick = help;
 $('stuck').onclick = () => { g.attached ? bail() : play(); $('stuck').blur(); };
@@ -342,6 +364,7 @@ addEventListener('keydown', e => {
   const plain = e.target.tagName !== 'BUTTON' && !e.repeat, yes = plain && (e.code === 'Enter' || e.code === 'Space');
   if (mode === 'title') { if (!$('join').hidden) { if (e.code === 'Escape') $('jback').click(); } else if (!$('how').hidden) { if (e.code === 'Escape') $('howok').click(); } else if (yes) { e.preventDefault(); $('start').click(); } return; }
   if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
+  if (mode === 'intro') { if (!e.repeat && e.code !== 'Tab') { e.preventDefault(); cut(); } return; }
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
   if (e.code === 'KeyH' && !e.repeat) return help();
@@ -359,7 +382,9 @@ function under(e) {
   for (const b of $('pad').querySelectorAll('button')) { const r = b.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (d < best) { best = d; k = b.dataset.k; } }
   return k;
 }
+const cut = () => { if (mode === 'intro' && performance.now() - filmed > 350) premiere(false); };
 addEventListener('pointerdown', e => {
+  if (mode === 'intro') { wake(); if (e.pointerType === 'touch') touch = true; return $('turn').hidden ? cut() : undefined; }
   wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); size(); }
   if (lost() && e.target === cv && performance.now() - bandAt > 250) { e.preventDefault(); return play(); }
   const k = e.target === cv || e.target.closest?.('#pad') ? under(e) : ''; if (skip() && (k === 'jump' || !k && e.target === cv)) { e.preventDefault(); return play(); }
@@ -386,7 +411,7 @@ const SIGNS = {
   rope: () => ['Jump at a loose thread to grab it.', 'Jump again to let go'],
   blower: () => ['Blowers make you float.', 'Duck to come down.'],
   pulse: () => ['These blowers stop and start.', 'Listen for the puff, then go'],
-  chief: () => ['The Chief Toy freezes in the light.', 'You get binned in it. Dodge or hide'],
+  chief: () => ['The Chief Toy freezes in the light.', 'You get sent back. Dodge or hide'],
   stitcher: () => ['The Stitcher aims ahead of you.', 'Change speed, or dodge.'],
   inspector: () => ['The Inspector rejects', 'anything that moves fast.'],
   guard: () => [touch ? 'Hold \u2193 behind a crate' : 'Duck behind a crate', 'until the light has passed'],
@@ -438,6 +463,7 @@ function feel(fall) {
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
 function move(dt) {
   const real = dt; open = Math.min(1, open + dt / .42);
+  if (mode === 'intro') return film(dt); g.scene?.step(dt);
   if (cue || reel) rerun();
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
   if (slowT < slowFor) { const k = slowT / slowFor, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; slowT += dt; dt *= 1 - slowBy * ease(k / .12) * ease((1 - k) / .55); }

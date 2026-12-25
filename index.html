@@ -74,7 +74,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #pdodge::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--blue) calc(var(--fill,1)*1turn),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px))}#pad #pdodge.ready:not(.on){background:rgba(47,111,228,.8)}#pdodge:not(.ready) svg,#pdodge:not(.ready) span{opacity:.6}
 .touch #stat{top:8px}.touch #stat span{height:30px;font-size:14px}.touch #way{top:21px}.touch #pause{top:1px}.touch #stuck{top:54px}
 
-#turn{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center;background:#cfe6f7}
+#turn{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center;background:#cfe6f7}
 #turn svg{width:120px;height:120px;stroke-width:1.2;color:var(--blue);margin-bottom:14px}#turn h2{margin:0 0 8px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}#turn p{margin:0 0 24px;color:var(--soft)}#turn .alt{background:#fff}
 /* Lose, win and pause: a cut strip of cloth across the bottom, so the scene stays in view */
 #band{position:fixed;inset:auto 0 0 0;--z:11px;padding:calc(var(--z) + 22px) max(5cqw,20px,var(--sr)) max(24px,var(--sb)) max(5cqw,20px,var(--sl));color:#fff;background:#1b2333;-webkit-mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) 50% 0/calc(2*var(--z)) 100%;mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) 50% 0/calc(2*var(--z)) 100%}
@@ -98,7 +98,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #title .do{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}#title .go{min-width:190px;font-size:20px;min-height:60px}#title .alt{background:#fff;min-height:60px}
 #how .sheet{width:min(560px,100%);padding:26px}#how h2{margin:0 0 16px;font-size:26px;font-weight:800;letter-spacing:-.02em}
 #how dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 18px;margin:0 0 22px;align-items:center}#how dt{display:flex;gap:4px;font-weight:600}#how dd{margin:0}
-#how dt i{width:18px;height:18px;border-radius:50%}#how .go{width:100%}
+#how dt i{width:18px;height:18px;border-radius:50%}#how .two{display:flex;gap:10px;flex-wrap:wrap}#how .go{flex:1 1 180px}#how .alt{flex:0 1 auto}
+#skip{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 14px);min-height:44px;padding:0 18px;border-radius:12px;color:#fff;background:rgba(27,35,51,.5)}#skip:hover{background:rgba(27,35,51,.7)}
 .touch .kb,body:not(.touch) .tc{display:none}
 #menu .top{display:flex;align-items:center;gap:8px;margin:-6px 0 12px -10px}#menu .top button{height:44px;padding:0 12px 0 6px;border-radius:10px;display:flex;align-items:center;gap:4px;font-size:15px}#menu .top button:hover{background:#eef1f6}
 @container (max-width:1000px){#menu .sheet{padding:18px}}
@@ -151,7 +152,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
     <dt><i style="background:#e5342f"></i><i style="background:#ffc21a"></i><i style="background:#16a870"></i></dt><dd>Red hurts, green helps, and yellow coins unlock new riders. You keep them even when you crash.</dd>
     <dt><kbd class="kb">H</kbd><kbd class="kb">P</kbd><span class="tc">Pause</span></dt><dd><span class="kb">Show the controls again, or pause to restart</span><span class="tc">Restart, or show the button names again</span></dd>
   </dl>
-  <button class="go" id="howok">Got it</button>
+  <div class="two"><button class="go" id="howok">Got it</button><button class="alt" id="watch">Watch the opening</button></div>
 </div></section>
 
 <section id="join" class="pop" role="dialog" aria-labelledby="jtitle" hidden><div class="sheet">
@@ -199,6 +200,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   </div>
 </div>
 
+<button id="skip" hidden>Skip</button>
+
 <div id="replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.5-5.4M5 3v5h5"/></svg>Replay<span id="rclock" aria-hidden="true"></span></div>
 
 <section id="band" role="dialog" aria-labelledby="btitle" hidden><div class="in">
@@ -208,13 +211,14 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bail">Bail out<kbd>Z</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=32"></script>
-<script src="sim.js?v=32"></script>
-<script src="dye.js?v=32"></script>
-<script src="villains.js?v=32"></script>
-<script src="draw.js?v=32"></script>
-<script src="race.js?v=32"></script>
-<script src="replay.js?v=32"></script>
-<script src="main.js?v=32"></script>
+<script src="planck.min.js?v=33"></script>
+<script src="sim.js?v=33"></script>
+<script src="dye.js?v=33"></script>
+<script src="villains.js?v=33"></script>
+<script src="intro.js?v=33"></script>
+<script src="draw.js?v=33"></script>
+<script src="race.js?v=33"></script>
+<script src="replay.js?v=33"></script>
+<script src="main.js?v=33"></script>
 </body>
 </html>

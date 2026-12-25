@@ -204,11 +204,20 @@ rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e
   }
   function gate(x, y, go, sign) { c.save(); c.translate(x, y); rr(-.42, 0, .84, 14, .1); fill(INK); for (let i = 0; i < 14; i++) { rr(-.32, .1 + i, .64, .84, .06); fill(i % 2 ? '#e9ecfb' : '#cfd6f0'); } rr(-.8, 1.2, 1.6, 1.3, .2); fill(INK); rr(-.68, 1.32, 1.36, 1.06, .14); fill(go ? GREEN : RED); c.beginPath(); c.arc(0, 1.98, .24, 0, Math.PI); line('#fff', .11); rr(-.34, 1.5, .68, .5, .08); fill('#fff'); c.restore(); }
   // Somebody nobody wanted, very glad to see you. hop: 0 sits still.
-  function misfit(x, y, i, t, hop = 1, k = 1) {
+  function misfit(x, y, i, t, hop = 1, k = 1, neat = false) { // neat: a finished toy, with nothing missing
     const col = ['#c99a6b', '#7fa8b8', '#c08aa0', '#9aa873', '#a58cc4'][i % 5], j = Math.abs(Math.sin(t * 7 + i * 1.7)) * .55 * hop; c.save(); c.translate(x, y + j); c.scale(k, k); c.lineCap = 'round';
-    for (const d of [-1, 1]) { seg(d * .22, .3, d * .26, .08, INK, .3); seg(d * .22, .3, d * .26, .08, col, .18); if (!(i % 3 === 0 && d > 0)) { const a = hop ? .55 + .2 * Math.sin(t * 9 + i) : -.25; seg(d * .3, .72, d * .66, .72 + a, INK, .28); seg(d * .3, .72, d * .66, .72 + a, col, .16); } }
-    rr(-.38, .2, .76, .74, .28); fill(INK); rr(-.31, .27, .62, .6, .22); fill(i % 2 ? '#f1e8d6' : col); for (const d of i % 4 === 1 ? [-1] : [-1, 1]) { circ(d * .3, 1.55, .2); fill(INK); circ(d * .3, 1.55, .13); fill(col); } circ(0, 1.24, .43); fill(INK); circ(0, 1.24, .36); fill(col);
-    circ(-.13, 1.3, .07); fill(INK); circ(.16, 1.3, .08); if (i % 2) fill(INK); else line('#6d83ad', .035); c.beginPath(); c.arc(0, 1.17, .13, Math.PI + .2, -.2); line(INK, .05); c.restore(); c.lineCap = 'butt';
+    for (const d of [-1, 1]) { seg(d * .22, .3, d * .26, .08, INK, .3); seg(d * .22, .3, d * .26, .08, col, .18); if (neat || !(i % 3 === 0 && d > 0)) { const a = hop ? .55 + .2 * Math.sin(t * 9 + i) : -.25; seg(d * .3, .72, d * .66, .72 + a, INK, .28); seg(d * .3, .72, d * .66, .72 + a, col, .16); } }
+    rr(-.38, .2, .76, .74, .28); fill(INK); rr(-.31, .27, .62, .6, .22); fill(i % 2 ? '#f1e8d6' : col); for (const d of i % 4 === 1 && !neat ? [-1] : [-1, 1]) { circ(d * .3, 1.55, .2); fill(INK); circ(d * .3, 1.55, .13); fill(col); } circ(0, 1.24, .43); fill(INK); circ(0, 1.24, .36); fill(col);
+    circ(-.13, 1.3, .07); fill(INK); circ(.16, 1.3, .08); if (i % 2 || neat) fill(INK); else line('#6d83ad', .035); c.beginPath(); c.arc(0, 1.17, .13, Math.PI + .2, -.2); line(INK, .05); c.restore(); c.lineCap = 'butt';
+  }
+  // A finished toy in its box. s: seconds since someone came to let it out. One snip, a seam comes loose, and it can move again.
+  const SNIP = .4;
+  function boxed(x, y, i, t, s = -1) {
+    const out = s > SNIP, k = out ? Math.min(1, (s - SNIP) * 4) : 0; rr(x - .7, y - .05, 1.4, 2.2, .1); fill(INK); rr(x - .62, y + .03, 1.24, 2.04, .07); fill('#c9d3f2');
+    misfit(x, y + .08 * (1 - k), i, out ? t : 0, k, 1.05, true);
+    if (out) { const j = Math.abs(Math.sin(t * 7 + i * 1.7)) * .58 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - .36, y + .55 + j); c.bezierCurveTo(x - .75, y + .5 + j, x - .5, y + .1 + j, x - .85, y + .05 + j * .5 + Math.sin(t * 9 + i) * .08); line(INK, .13); line('#fff', .07); c.lineCap = 'butt'; } // the seam that lets it move
+    if (k < 1) { c.globalAlpha = .35 * (1 - k); poly([[x - .6, y + 1.1], [x - .1, y + 2], [x + .2, y + 2], [x - .6, y + .5]]); fill('#fff'); c.globalAlpha = 1; }
+    if (s > 0 && s < SNIP + .25) { const a = .55 * Math.abs(Math.cos(Math.min(1, s / SNIP) * Math.PI / 2)); c.save(); c.translate(x - .5, y + .62); c.scale(1.3, 1.3); c.lineCap = 'round'; for (const d of [-1, 1]) { c.save(); c.rotate(d * a); seg(-.42, 0, .34, 0, INK, .2); seg(-.42, 0, .34, 0, STEEL2, .1); circ(-.58, -d * .1, .15); line(INK, .16); circ(-.58, -d * .1, .15); line(GREEN, .09); c.restore(); } c.restore(); c.lineCap = 'butt'; }
   }
   function bin(q, g, t, i) {
     c.save(); c.translate(q.x, q.y); if (!q.free) misfit(-.4, .75, i, t, .15); if (!q.free) misfit(.45, .7, i + 2, t, .15);
@@ -217,11 +226,11 @@ rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e
   }
   function hall(u, g, t, x0, x1) {
     for (const [n, q] of u.gates.entries()) { if (q.x < x0 - 12 || q.x > x1 + 4) continue; const o = q.open ? Math.min(1, (g.t - q.open) * 2) : 0, now = u.gates.findIndex(q => !q.open) === n, y = u.y0;
-      for (let i = 0; i < 4; i++) { const x = q.x - 9.5 + i * 2.1; if (q.open) misfit(x, y + 2.9, i + n, t + i, 1, 1.05); else { rr(x - .7, y + 2.85, 1.4, 2.2, .1); fill(INK); rr(x - .62, y + 2.93, 1.24, 2.04, .07); fill('#c9d3f2'); c.save(); misfit(x, y + 2.98, i + n, 0, 0, 1.05); c.restore(); c.globalAlpha = .35; poly([[x - .6, y + 4], [x - .1, y + 4.9], [x + .2, y + 4.9], [x - .6, y + 3.4]]); fill('#fff'); c.globalAlpha = 1; } }
+      for (let i = 0; i < 4; i++) { const x = q.x - 9.5 + i * 2.1; boxed(x, y + 2.9, i + n, t + i, q.open ? g.t - q.open - (3 - i) * .09 : -1); }
       rr(q.x - 10.4, y + 2.62, 8.6, .24, .06); fill(INK); rr(q.x - 10.35, y + 2.67, 8.5, .13, .05); fill('#b9a894'); if (o < 1) gate(q.x, y + o * 10, now && !u.done && g.t - u.froze < 1.7); }
   }
   // The crowd by the last way out
-  function crowd(g, t) { const x = g.L.finish, y = pen.ground(g.L, x); for (let i = 0; i < 12; i++) misfit(x - 4 + i * 1.15, y, i, t + i * .3, 1, .95 + .25 * pen.seed(i)); }
+  function crowd(g, t) { const x = g.L.finish, y = pen.ground(g.L, x); for (let i = 0; i < 12; i++) misfit(x - 4 + i * 1.15, y, i, t + i * .3, 1, .95 + .25 * pen.seed(i), i % 3 === 2); }
 
   // Packing crates stand in front of the rider, who ducks down behind them
   function crate(q, hid) {
@@ -267,8 +276,10 @@ rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e
 
   const each = (g, x0, x1, f) => { for (const u of g.villains) if (u.x0 < x1 + 6 && u.x0 + u.w > x0 - 6) f(u); }, body = (g, u) => g.traps.find(b => b.u === u);
   return {
+    // For the opening scene in intro.js
+    cast(ctx) { c = ctx; return { belt, stitcher, watchman, cone, boxed, misfit }; },
     claw(ctx, o, t) { c = ctx; claw(o, t); },
-    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.cheer) crowd(g, t); watched(g, x0, x1, u => watchman(u, g, t)); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chief(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
+    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.key === 'uprising') crowd(g, t); watched(g, x0, x1, u => watchman(u, g, t)); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chief(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
     front(ctx, g, t, x0, x1) { c = ctx; if (!g.L.dark) watched(g, x0, x1, cone); each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
     torch(ctx, g) { c = ctx; for (const u of g.villains) if ((u.k === 'chief' || u.k === 'head') && !u.grab) torch(u, g); },
     light(ctx, g, t, x0, x1) { c = ctx; watched(g, x0, x1, u => { c.globalAlpha = .5; watchman(u, g, t); c.globalAlpha = 1; cone(u); }); for (const q of g.ropes) if (q.pal && q.x > x0 - 3 && q.x < x1 + 3) pal(q, t); each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } if (u.k === 'castoff') castoff(u, g, t); if (u.grab) { chief(u, g, t); ambush(u, g); } }); },
