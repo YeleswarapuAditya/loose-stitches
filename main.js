@@ -127,9 +127,17 @@ const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: '
 const MOVES = ['go', 'jump', 'duck', 'dodge'], OFTEN = 3;
 if (!save.used) { const seen = Object.values(save.tries).reduce((a, n) => a + n, 0) >= 10; save.used = Object.fromEntries(MOVES.map(k => [k, seen ? OFTEN : 0])); }
 const knows = k => (save.used[k] || 0) >= OFTEN, novice = () => save.help || !MOVES.every(knows);
+// Signs about traps and villains go once the player has ridden up to them on three tries. Counting tries of the level instead would hide a villain's sign before most players ever got that far.
+const signKey = k => `${LEVELS[save.level].key}:${k}`;
+if (!save.signs) { save.signs = {}; LEVELS.forEach((l, i) => { if (beaten(i)) for (const s of l.items) if (s.type === 'sign') save.signs[`${l.key}:${s.key}`] = OFTEN; }); }
+let met = new Set(); // signs reached on this try
+function notice() {
+  if (g.state !== 'play') return; const x = g.parts.torso.getPosition().x;
+  for (const s of g.L.items) if (s.type === 'sign' && x > s.x && !MOVES.includes(s.key) && !met.has(s.key)) { met.add(s.key); const k = signKey(s.key); if ((save.signs[k] || 0) < OFTEN) { save.signs[k] = (save.signs[k] || 0) + 1; keep(); } }
+}
 let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you ride past.
 function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
-function teach() { lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || (MOVES.includes(k) ? !knows(k) : (Race.room ? life : tries()) <= OFTEN); document.body.classList.toggle('plain', !save.help); }
+function teach() { met = new Set(); lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
 function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
@@ -188,6 +196,13 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
+// A finished run, and writing it down as beating the level. shut: the next level was still locked, so this run opened it.
+const finished = () => ({ all: g.got === g.L.nButtons, whole: g.limbs() === 4, t: g.time });
+function chalk(i, { all, whole, t }) {
+  const id = LEVELS[i].id, old = best(i) || {}, record = !old.t || t < old.t, shut = LEVELS[i + 1] && !openTo(i + 1);
+  save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
+  return { all, whole, t, old, record, shut };
+}
 const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
@@ -202,16 +217,15 @@ function finish() {
     const { at, far } = bank();
     return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (g.why === 'caught' ? BACK : JEERS)[(tries() - 1) % (g.why === 'caught' ? BACK : JEERS).length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
-  const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, i = save.level, shut = LEVELS[i + 1] && !openTo(i + 1);
-  save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
-  if (Race.room) return;
+  if (Race.room) return; // a race win is saved when the race ends
+  const i = save.level, { all, whole, t, old, record, shut } = chalk(i, finished());
   const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
   band('win', g.L.cheer || g.attached ? g.L.cheer || 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
     { marks: [[true, 'Finished'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
 }
 
 /* ---------- Races ---------- */
-let life = 1, bestAt = 0, over = false, told = false, lastBeep = 0;
+let life = 1, bestAt = 0, over = false, told = null, lastBeep = 0; // told: how the player's own finish went, once they cross the line
 const mine = () => Race.room && Race.PLAYERS[Race.room.me], called = id => id === Race.room.me ? 'You' : Race.PLAYERS[id].name;
 const jsay = s => { $('jsay').textContent = s; }, joining = on => { for (const b of ['jhost', 'jcode']) $(b).disabled = on; $('jform').querySelector('button').disabled = on; };
 function again() { mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
@@ -222,14 +236,15 @@ Race.on.room = () => {
   if (Race.room.level !== save.level) { save.level = Race.room.level; if (mode === 'menu') load(); }
   if (mode === 'title') menu(); else if (mode === 'menu') drawMenu();
 };
-Race.on.start = () => { look = -1; save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = false; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
+Race.on.start = () => { look = -1; save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = null; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
 Race.on.end = ({ winner, why, best }) => {
   release(); $('count').hidden = true; mode = 'pause'; over = true;
   const won = winner === Race.room.me, rows = best.sort((a, b) => (b.id === winner) - (a.id === winner) || b.at - a.at).map(b => `${called(b.id)} ${b.at}%`).join(', ');
+  const opened = won && why === 'line' && told && chalk(Race.room.level, told).shut ? ` Level ${Race.room.level + 2} is open.` : ''; // winning a race beats the level
   const say = { line: 'First over the line.', time: winner < 0 ? 'Time is up and nobody is ahead.' : 'Time is up, so the furthest rider wins.', left: 'Everyone else left.' }[why] || '';
   const head = winner < 0 ? (why === 'left' ? 'Race over' : 'Dead heat') : won ? 'You win' : `${Race.PLAYERS[winner].name} wins`, boss = Race.room.host;
   if (won) [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); else tone(400, 160, .5, 'triangle', .2);
-  band(won ? 'win' : '', head, `${say} ${rows}.${boss ? '' : ' Blue can start the next one.'}`, boss && Race.room.players.length > 1 ? 'Race again' : 'Back to the lobby', touch ? '' : 'Enter', () => boss && Race.room.players.length > 1 ? Race.start() : menu(), { quit: boss && Race.room.players.length > 1 ? 'Lobby' : '' });
+  band(won ? 'win' : '', head, `${say} ${rows}.${opened}${boss ? '' : ' Blue can start the next one.'}`, boss && Race.room.players.length > 1 ? 'Race again' : 'Back to the lobby', touch ? '' : 'Enter', () => boss && Race.room.players.length > 1 ? Race.start() : menu(), { quit: boss && Race.room.players.length > 1 ? 'Lobby' : '' });
   bandAt = performance.now() + 700; // so a held jump doesn't skip the result
 };
 Race.on.gone = say => openJoin(say);
@@ -256,7 +271,7 @@ function raceTick() {
   if (n > 0 && n < 4 && n !== lastBeep) { lastBeep = n; tone(440, 440, .15, 'square', .12); } if (n <= 0 && lastBeep !== -1) { lastBeep = -1; tone(880, 880, .35, 'square', .14); }
   $('count').hidden = left < -.8; $('count').textContent = n > 3 ? '' : n > 0 ? n : 'Go!';
   if (g.state !== 'dead') bestAt = Math.max(bestAt, g.state === 'won' ? 100 : Math.min(99, Math.max(0, Math.floor(g.parts.torso.getPosition().x / g.L.finish * 100))));
-  if (g.state === 'won' && !told) { told = true; Race.won((performance.now() - r.go) / 1000); }
+  if (g.state === 'won' && !told) { told = finished(); Race.won((performance.now() - r.go) / 1000); }
   Race.pose(g, life, bestAt);
 }
 
@@ -433,7 +448,7 @@ function move(dt) {
     acc -= DT;
     if (mode === 'title') { const now = PUSH[RUNS[run][1][beat++ / 12 | 0]] || ['back']; for (const k of ['go', 'back', 'left', 'right', 'jump', 'duck', 'dodge']) g.input[k] = now.includes(k) ? 1 : 0; }
     if (mode === 'replay') { reel.feed(); if (reel.near) slowdown(.55, 1.1); } else if (mode === 'play') tape.note(g);
-    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') tape.check(g);
+    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); }
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
     if (g.jet && g.R.jet !== 'float') { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }

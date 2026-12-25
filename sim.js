@@ -25,7 +25,7 @@ const RIDERS = [
     wheels: [[-.46, 0, .25], [.46, 0, .25]], mass: 3, com: [0, .16], speed: 12, torque: 10, spin: 4.8,
     shapes: [[[-.68, .92], [-.44, .14], [.44, .14], [.68, .92]]],
     hip: [-.22, .54], lean: 0, duck: 1.55, hands: [[.3, .94], [.24, .94]], feet: [[.32, .3], [.24, .28]] },
-  { id: 'fluff', name: 'Sir Fluff', ride: 'Toy horse', special: 'Armour', tip: 'His armour takes the first hit for him, once per try.', cost: 300, hop: 7, armour: true,
+  { id: 'fluff', name: 'Sir Fluff', ride: 'Toy horse', special: 'Armour', tip: 'His armour takes one hit per try. Dye, shredder teeth and falls still get him.', cost: 300, hop: 7, armour: true,
     wheels: [[-.56, 0, .25], [.56, 0, .25]], mass: 3.4, com: [0, .2], speed: 12, torque: 10.5, spin: 4.8,
     shapes: [[[-.52, .38], [.46, .38], [.46, .72], [-.52, .72]]],
     hip: [-.14, .84], lean: .08, duck: 1.45, hands: [[.36, .98], [.32, .96]], feet: [[.16, .24], [.06, .24]] },
@@ -295,7 +295,7 @@ class Game {
   add_chaser(i) {
     let x = i.x; const stop = (this.L.items.find(k => k.type === 'sealer')?.x ?? 1e9) - 9; // even the chaser stays out of the Vacuum Sealer's room
     const gy = q => groundAt(this.L.top, Math.max(q, .1)) + 2.2; let y = gy(x);
-    const b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who }, t => { if (this.started && this.state === 'play') x = Math.min(stop, Math.max(x + i.v * DT, this.parts.torso.getPosition().x - 32)); y += (gy(x) - y) * .06; return [x, y, -x / 1.2]; });
+    let b; b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who }, t => { const u = b?.u, px = this.parts?.torso.getPosition().x; if (this.started && this.state === 'play') x = t - (u?.back ?? -9) < .7 ? x + Math.max(-30 * DT, Math.min(30 * DT, px - 9 - x)) : Math.min(stop, Math.max(x + i.v * DT, px - 32)); y += (gy(x) - y) * .06; return [x, y, -x / 1.2]; });
     b.createFixture({ shape: new pl.Circle(V(0, 0), 2.6), isSensor: true });
   }
   // Ambush traps: they wait until the rider is close, strike, then reset. Bait them, back off, go.
@@ -815,7 +815,7 @@ class Game {
     const p = T.getPosition();
     if (this.chaser) { // it leaps for anyone who tries to go over it, so there is no way behind
       const c = this.chaser.getPosition(), u = this.chaser.u, up = p.y - c.y; u.hop = (u.hop || 0) + ((this.state === 'play' && p.x - c.x < 3.6 && up > 2 ? Math.min(6, up - 1) : 0) - (u.hop || 0)) * .25;
-      if (this.state === 'play' && (p.x < c.x || Math.hypot(p.x - c.x, up) < 2.7)) { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; }
+      if (this.state === 'play' && this.t - (u.back ?? -9) > .7 && (p.x < c.x || Math.hypot(p.x - c.x, up) < 2.7)) if (this.attached && this.shield()) u.back = this.t; /* thrown off by the armour */ else { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; }
     }
     if (this.state === 'play') {
       if (p.x > this.L.finish) { this.state = 'won'; this.endT = this.t; this.emit('won', p.x, p.y); }
