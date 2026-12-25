@@ -9,7 +9,7 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | Key | Action |
 | --- | --- |
 | Right / Left | Ride / brake |
-| Up | Jump |
+| Up | Jump, or let go of a loose thread |
 | Down | Duck, or drop fast in mid-air |
 | Shift | Dodge |
 | Z | Bail out |
@@ -18,7 +18,7 @@ On a phone, use the on-screen buttons.
 
 ## Levels, coins and riders
 
-Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away.
+Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
 
@@ -43,6 +43,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
 - `sim.js`: physics and levels
 - `draw.js`: art
+- `dye.js`: art for dye pools, pipes and threads
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
 

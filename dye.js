@@ -40,7 +40,7 @@ const Dye = B => {
     if (r.gone) { const s = Math.min(1, (t - r.gone) / .3), l = r.len * (.35 - .1 * smooth(s)); strand([[r.x, r.y], [r.x + .2 * Math.sin(t * 5) * (1 - s), r.y - l * .5], [r.x + .15, r.y - l]], true); }
     else {
       const l = r.len * k, end = held ? grip(g) : at(l), tail = held ? Math.max(.5, r.len - Math.hypot(end[0] - r.x, end[1] - r.y)) : 0, drag = Math.max(-.5, Math.min(.5, r.w * .22));
-      if (held) strand([[r.x, r.y], end, [end[0] - drag * tail * .5, end[1] - tail * .55], [end[0] - drag * tail * 1.4, end[1] - tail]], r.fray); else strand([[r.x, r.y], [at(l * .5)[0] - drag * .5, at(l * .5)[1]], end], r.fray);
+      if (held) { strand([end, [end[0] - drag * tail * .5, end[1] - tail * .55], [end[0] - drag * tail * 1.4, end[1] - tail]], r.fray); strand([[r.x, r.y], end], r.fray); } else strand([[r.x, r.y], [at(l * .5)[0] - drag * .5, at(l * .5)[1]], end], r.fray);
       if (r.fray) { const m = at(l * .62), n = held ? 5 + 6 * Math.min(1, (g.t - g.hang.t) / r.fray) : 5; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const q = i * 2.4 + 1, w = .16 + .16 * seed(i); seg(m[0], m[1] + (i % 3 - 1) * .1, m[0] + Math.cos(q) * w, m[1] + Math.sin(q) * w, i % 2 ? '#ffd5cd' : RED, .04); } c.lineCap = 'butt'; } // worn through: it won't hold for long
       if (!held) { c.save(); c.translate(...end); c.rotate(a); c.beginPath(); c.ellipse(0, -.24, .24, .27, 0, 0, TAU); line(INK, .19); c.beginPath(); c.ellipse(0, -.24, .24, .27, 0, 0, TAU); line(r.fray ? RED : GREEN, .11); rr(-.14, -.08, .28, .22, .06); fill(INK); rr(-.1, -.04, .2, .14, .04); fill(r.fray ? RED2 : GREEN2); c.restore(); }
     }
