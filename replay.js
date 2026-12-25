@@ -21,7 +21,7 @@ const Replay = (() => {
     wind(ms) { const stop = performance.now() + ms; while (this.i < this.from && performance.now() < stop) { this.feed(); this.g.step(); this.g.events.length = 0; } return this.i >= this.from; }
     feed() { const n = this.tape.keys[this.i] || 0; if (this.tape.bails.includes(this.i)) this.g.eject(); KEYS.forEach((k, j) => { this.g.input[k] = n >> j & 1; }); this.i++; }
     get near() { return this.i === this.tape.end - (SEC * .4 | 0); } // just before the end, which is worth seeing slowly
-    get over() { return this.i > this.tape.end + SEC * 2.2; }
+    get over() { return this.i > this.tape.end + SEC * (this.g.nabbed >= 0 ? Sim.GONE : 2.2); }
   }
   return { Tape, Reel };
 })();

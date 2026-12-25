@@ -103,11 +103,11 @@ const Villains = pen => {
   }
   // The factory's claw. It takes runaway toys back in one piece. Unfinished toys don't get a box, only a label.
   function claw(o, t) {
-    const s = o.nabbed; if (!(s >= 0) || s > 2.4) return; const b = o.parts.torso, p = now(b), drop = Math.min(1, s / .24), shut = Math.max(0, Math.min(1, (s - .17) / .08)), y = p.y + 1.35 + 10 * (1 - drop) ** 2, sw = Math.sin(t * 14) * .12 * shut;
+    const s = o.nabbed; if (!(s >= 0) || s > Sim.GONE) return; const b = o.parts.torso, p = now(b), drop = Math.min(1, s / Sim.GRAB), shut = Math.max(0, Math.min(1, (s - Sim.GRAB + .07) / .08)), y = p.y + 1.35 + 10 * (1 - drop) ** 2, sw = Math.sin((s - Sim.GRAB) * 7) * .22 * shut * Math.exp(-Math.max(0, s - Sim.GRAB) * 3);
     c.save(); c.translate(p.x, y); c.lineJoin = c.lineCap = 'round'; seg(0, .4, 0, 22, INK, .2); seg(0, .4, 0, 22, STEEL2, .09);
     for (const d of [-1, 1]) { c.save(); c.scale(d, 1); c.rotate(.42 * (1 - shut)); for (const [w, col] of [[.3, INK], [.17, STEEL2]]) { c.beginPath(); c.moveTo(.2, .1); c.lineTo(.66, -.42); c.lineTo(.6, -1.12); c.lineTo(.26, -1.42); line(col, w); } circ(.66, -.42, .1); fill(INK); c.restore(); }
     rr(-.5, -.05, 1, .56, .14); fill(INK); rr(-.42, .02, .84, .42, .09); fill('#ffc21a'); c.save(); c.beginPath(); c.rect(-.42, .02, .84, .42); c.clip(); for (let i = -2; i < 4; i++) seg(i * .26 - .2, -.02, i * .26 + .1, .48, INK, .1); c.restore();
-    c.translate(.5, .3); c.rotate(.12 + sw); seg(0, 0, .3, -.12, '#fff', .04); rr(.26, -.52, 1.66, .74, .08); fill(INK); rr(.32, -.46, 1.54, .62, .05); fill('#fff7ea'); circ(.42, -.15, .05); fill(INK); tag(1.14, -.03, 'RETURN TO', .22, INK); tag(1.14, -.29, 'FACTORY', .29, RED);
+    c.translate(.5, .3); c.rotate(.04 + sw); seg(0, 0, .42, .1, '#fff', .05); rr(.3, -.62, 3.1, 1.36, .12); fill(INK); rr(.37, -.55, 2.96, 1.22, .08); fill('#fff7ea'); circ(.54, .1, .07); fill(INK); tag(1.94, .34, 'RETURN TO', .42, INK); tag(1.94, -.18, 'FACTORY', .56, RED); // big and nearly level, so it can be read on a phone
     c.restore();
   }
   const watched = (g, x0, x1, f) => { for (const u of g.watches) if (u.x > x0 - 5 && u.x < x1 + 5) f(u); };
