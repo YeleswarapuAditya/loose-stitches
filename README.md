@@ -9,9 +9,9 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | Key | Action |
 | --- | --- |
 | Right / Left, or D / A | Forward / back (slows you down, then reverses) |
-| Up or W | Jump, or let go of a loose thread |
+| Space, Up or W | Jump, or let go of a loose thread |
 | Down or S | Duck, or drop fast in mid-air |
-| Space | Dodge (Shift, E and X work too) |
+| C or Q | Dodge (Shift, E and X work too) |
 | Z | Bail out |
 | P or Esc | Pause: restart, levels, sound, bail out |
 | R | Restart |

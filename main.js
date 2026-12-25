@@ -300,7 +300,7 @@ function labels() {
 }
 
 /* ---------- Controls ---------- */
-const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'dodge', KeyE: 'dodge', ArrowDown: 'duck', KeyS: 'duck', KeyC: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
+const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyC: 'dodge', KeyQ: 'dodge', KeyE: 'dodge', ArrowDown: 'duck', KeyS: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
 const waiting = () => Race.room?.running && performance.now() < Race.room.go;
 const held = {}, down = new Set(), fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
 const pressed = k => { taps.add(k); learn(k); if (k === 'jump' || k === 'duck') latest = k; };
@@ -344,9 +344,9 @@ const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.v
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
 
 const SIGNS = {
-  jump: () => [touch ? 'Tap \u2191 to jump' : 'Up or W to jump', 'Hold to go higher'],
+  jump: () => [touch ? 'Tap \u2191 to jump' : 'Space to jump', 'Hold to go higher'],
   duck: () => [touch ? 'Hold \u2193 to duck' : 'Hold Down or S to duck', 'under hot presses'],
-  dodge: () => [touch ? 'Tap Dodge to slip' : 'Space to slip', 'through the pins'],
+  dodge: () => [touch ? 'Tap Dodge to slip' : 'C or Q to slip', 'through the pins'],
   spring: () => ['Bounce for the high road,', 'or jump over the spring'],
   wind: () => ['The wind here pushes.', 'Green gusts lift you.'],
   slick: () => ['Satin is slippery.', 'Brake early.'],
