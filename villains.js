@@ -90,12 +90,23 @@ const Villains = pen => {
     c.restore(); if (u.hatch) { rr(u.x - .8, u.y - .05, 1.6, .95, .06); fill(INK); for (let i = 0; i < 3; i++) { rr(u.x - .7, u.y + .06 + i * .27, 1.4, .17, .04); fill(i % 2 ? '#5d7f82' : '#6d9194'); } }
     if (soon) { circ(u.x, u.y + 3.5, .46); fill('#fff'); tag(u.x, u.y + 3.46, '!', .8, RED); } else if (nod > .9) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); for (const [o, col] of [[.04, INK], [0, '#fff']]) tag(u.x + .5 + k * .9 + o, u.y + 2.8 + k * 1.1 - o, 'z', .4 + k * .4, col); c.globalAlpha = 1; }
   }
-  // Exactly the shape that counts as being seen
+  // Exactly the shape that counts as being seen: a cone from the torch, and the light around his boots. See inBeam() in sim.js.
   function cone(u) {
-    const a = Math.abs(u.f), d = Math.sign(u.f), r = u.reach * a, y = u.y, h = u.low ? 1.2 : 1.8 + 1.6 * a, s = u.low ? 1.2 : 1.8; if (a < .12) return;
-    const hot = u.seen > 0, k = c.createLinearGradient(u.x, y, u.x + d * r, y); k.addColorStop(0, hot ? 'rgba(255,120,90,.85)' : 'rgba(255,226,110,.85)'); k.addColorStop(1, hot ? 'rgba(255,80,60,.5)' : 'rgba(255,232,140,.5)');
-    const at = [[u.x + d * .2, y], [u.x + d * .2, y + s], [u.x + d * r, y + h], [u.x + d * r, y]]; poly(at); fill(k); seg(...at[1], ...at[2], hot ? RED : 'rgba(255,248,214,.8)', .05);
-    c.beginPath(); c.ellipse(u.x + d * (r + .2) / 2, y + .03, r / 2, .1, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)');
+    const a = Math.abs(u.f), q = u.cone, P = Sim.POOL; if (a <= .12) return; const hot = u.seen > 0, col = k => hot ? `rgba(255,86,62,${k})` : `rgba(255,230,120,${k})`;
+    c.save(); c.beginPath(); c.rect(u.x - 6, u.y, 12, 8); c.clip(); c.translate(u.x, u.y); c.scale(Math.sign(u.f) * a, 1);
+    c.beginPath(); c.ellipse(P.x, 0, P.w, P.h, 0, 0, TAU); fill(col(.34));
+    const k = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.len); k.addColorStop(0, hot ? 'rgba(255,170,150,.8)' : 'rgba(255,250,215,.95)'); k.addColorStop(.25, col(hot ? .5 : .74)); k.addColorStop(1, col(hot ? .3 : .42));
+    c.beginPath(); c.moveTo(q.x, q.y); c.arc(q.x, q.y, q.len, q.down, q.up); c.closePath(); fill(k); circ(q.x, q.y, .13); fill('#fffbe6');
+    const far = q.x + Math.sqrt(q.len ** 2 - q.y ** 2), near = q.x - q.y / Math.tan(q.down); c.beginPath(); c.ellipse((far + near) / 2, .02, (far - near) / 2, .09, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)'); c.restore();
+  }
+  // The factory's claw. It takes runaway toys back in one piece. Unfinished toys don't get a box, only a label.
+  function claw(o, t) {
+    const s = o.nabbed; if (!(s >= 0) || s > 2.4) return; const b = o.parts.torso, p = now(b), drop = Math.min(1, s / .24), shut = Math.max(0, Math.min(1, (s - .17) / .08)), y = p.y + 1.35 + 10 * (1 - drop) ** 2, sw = Math.sin(t * 14) * .12 * shut;
+    c.save(); c.translate(p.x, y); c.lineJoin = c.lineCap = 'round'; seg(0, .4, 0, 22, INK, .2); seg(0, .4, 0, 22, STEEL2, .09);
+    for (const d of [-1, 1]) { c.save(); c.scale(d, 1); c.rotate(.42 * (1 - shut)); for (const [w, col] of [[.3, INK], [.17, STEEL2]]) { c.beginPath(); c.moveTo(.2, .1); c.lineTo(.66, -.42); c.lineTo(.6, -1.12); c.lineTo(.26, -1.42); line(col, w); } circ(.66, -.42, .1); fill(INK); c.restore(); }
+    rr(-.5, -.05, 1, .56, .14); fill(INK); rr(-.42, .02, .84, .42, .09); fill('#ffc21a'); c.save(); c.beginPath(); c.rect(-.42, .02, .84, .42); c.clip(); for (let i = -2; i < 4; i++) seg(i * .26 - .2, -.02, i * .26 + .1, .48, INK, .1); c.restore();
+    c.translate(.5, .3); c.rotate(.12 + sw); seg(0, 0, .3, -.12, '#fff', .04); rr(.26, -.52, 1.66, .74, .08); fill(INK); rr(.32, -.46, 1.54, .62, .05); fill('#fff7ea'); circ(.42, -.15, .05); fill(INK); tag(1.14, -.03, 'RETURN TO', .22, INK); tag(1.14, -.29, 'FACTORY', .29, RED);
+    c.restore();
   }
   const watched = (g, x0, x1, f) => { for (const u of g.watches) if (u.x > x0 - 5 && u.x < x1 + 5) f(u); };
   // The torch beam. Drawn after the dark, so it is the one bright thing in the room.
@@ -254,6 +265,7 @@ rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e
 
   const each = (g, x0, x1, f) => { for (const u of g.villains) if (u.x0 < x1 + 6 && u.x0 + u.w > x0 - 6) f(u); }, body = (g, u) => g.traps.find(b => b.u === u);
   return {
+    claw(ctx, o, t) { c = ctx; claw(o, t); },
     behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.cheer) crowd(g, t); watched(g, x0, x1, u => watchman(u, g, t)); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chief(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
     front(ctx, g, t, x0, x1) { c = ctx; if (!g.L.dark) watched(g, x0, x1, cone); each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
     torch(ctx, g) { c = ctx; for (const u of g.villains) if ((u.k === 'chief' || u.k === 'head') && !u.grab) torch(u, g); },

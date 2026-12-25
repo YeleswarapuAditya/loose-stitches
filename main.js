@@ -113,7 +113,8 @@ const react = {
   surge() { tone(70, 190, .3, 'sawtooth', .2); hiss(.45, 700, .5); }, plip(e) { if (Math.abs(e.x - g.ch.getPosition().x) < 12) tone(520, 210, .07, 'sine', .1); Draw.spray('scrap', e.x, e.y + .05, 4, { v: 1.6, vy: 1.4, r: .05, life: .4, cols: ['#e5342f', '#ff8a7a'] }); },
   dyed(e) { hiss(.7, 1800, .7, .6); tone(210, 60, .35, 'sine', .4); Draw.shout(e.x, e.y + 1.6, 'Sploosh!'); Draw.spray('scrap', e.x, e.y + .1, 26, { v: 4, vy: 6, r: .1, life: 1.2, cols: ['#e5342f', '#ff8a7a', '#a81e1e'] }); Draw.spray('steam', e.x, e.y + .3, 10, { v: 1.5, vy: 1.5, r: .16, life: .9 }); },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
-  dead() { diedAt = performance.now(); slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
+  dead(e) { diedAt = performance.now(); if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
+  clamp() { tone(210, 90, .12, 'square', .3); hiss(.1, 3200, .5); tone(120, 330, .8, 'sawtooth', .07); shake = Math.max(shake, .25); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
 
@@ -133,6 +134,7 @@ function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
+const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One runaway, returned.', 'Your spot on the shelf was still warm.'];
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
@@ -186,7 +188,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Caught in the light', watch: 'Caught by security', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
@@ -198,7 +200,7 @@ function finish() {
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
-    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), JEERS[(tries() - 1) % JEERS.length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
+    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (g.why === 'caught' ? BACK : JEERS)[(tries() - 1) % (g.why === 'caught' ? BACK : JEERS).length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   const all = g.got === g.L.nButtons, whole = g.limbs() === 4, old = best(save.level) || {}, t = g.time, record = !old.t || t < old.t, i = save.level, shut = LEVELS[i + 1] && !openTo(i + 1);
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
@@ -398,10 +400,10 @@ $('wont').onclick = async () => { await landscape(); if (innerHeight > innerWidt
 $('jcode').onfocus = () => { typing = true; size(); snap(true); };
 addEventListener('resize', () => { size(); snap(true); });
 function snap(now, dt = 0) {
-  const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, q0 = b.getPosition(), a = Math.min(1, acc / DT), p = { x: b.px + (q0.x - b.px) * a, y: b.py + (q0.y - b.py) * a }, v = b.getLinearVelocity(), tall = H > W;
+  let v; const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, q0 = b.getPosition(), a = Math.min(1, acc / DT), p = { x: b.px + (q0.x - b.px) * a, y: b.py + (q0.y - b.py) * a }, tall = H > W, caught = g.nabbed >= 0; v = b.getLinearVelocity(); if (caught) { Object.assign(p, g.spot); v = { x: 0, y: 0, length: () => 0 }; } // the claw leaves, the camera stays
   let x, y, z, ox, oy;
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
-  else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
+  else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !caught && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
   const hunter = g.villains.find(u => (u.k === 'chief' || u.k === 'head') && u.met && !u.done); if (hunter && mode !== 'menu' && g.state === 'play') x -= 2.4; // room to see who is behind you
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
