@@ -72,7 +72,7 @@ const react = {
   button(e) {
     if (mode !== 'title') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
-  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); slowdown(.4, .32); Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); shake = .5; },
+  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); if (g.state !== 'dead' || g.t - (quiet.yell ?? -9) > .4 || g.t < quiet.yell) { quiet.yell = g.t; Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); } shake = Math.max(shake, .5); },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
   thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
@@ -90,7 +90,7 @@ const react = {
   lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.THEMES[LEVELS.indexOf(g.L)].edge] }); shake = Math.max(shake, .25); },
   flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.6, 'Nope!'); },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
-  dead() { diedAt = performance.now(); slowdown(.68, 1.25); cardAt = .95; tone(400, 80, .7, 'sawtooth', .12); },
+  dead() { diedAt = performance.now(); slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
 
@@ -109,7 +109,7 @@ const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
 // How far this try got. Saved even when the player skips the losing strip.
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
-const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 400; // a fresh press after dying goes straight to the next try
+const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 250; // a fresh press after dying goes straight to the next try
 function play() {
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
@@ -282,7 +282,7 @@ function under(e) {
 }
 addEventListener('pointerdown', e => {
   wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); size(); }
-  if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 400) { e.preventDefault(); return play(); }
+  if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 250) { e.preventDefault(); return play(); }
   const k = e.target === cv || e.target.closest?.('#pad') ? under(e) : ''; if (skip() && (k === 'jump' || !k && e.target === cv)) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
   if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); pressed(k); paint();
@@ -328,7 +328,7 @@ function snap(now, dt = 0) {
   let x, y, z, ox, oy;
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
   else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
-  if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 3.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
+  if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
 }
 // Small touches that follow the ride each step: landings, dust from the back wheel, skids, and stuffing that trails off torn parts.
@@ -344,7 +344,7 @@ function feel(fall) {
 }
 function advance(dt) { hush = mode === 'title'; move(dt); hush = false; }
 function move(dt) {
-  open = Math.min(1, open + dt / .42);
+  const real = dt; open = Math.min(1, open + dt / .42);
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
   if (slowT < slowFor) { const k = slowT / slowFor, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; slowT += dt; dt *= 1 - slowBy * ease(k / .12) * ease((1 - k) / .55); }
   for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k) || taps.has(k)) ? 1 : 0;
@@ -364,7 +364,7 @@ function move(dt) {
   // The body rocks back when it speeds up and dips when it brakes, on soft springs
   if (dt > 0) { const vx = g.ch.getLinearVelocity().x, push = g.attached && g.grounded ? Math.max(-14, Math.min(14, (vx - lastV) / dt)) : 0; lastV = vx; tipV += ((push * .0055 - tip) * 130 - tipV * 15) * dt; tip += tipV * dt; g.tilt = calm ? 0 : tip; }
   Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6);
-  if (cardAt > 0 && mode === 'play') { cardAt -= dt; if (cardAt <= 0) finish(); }
+  if (cardAt > 0 && mode === 'play') { cardAt -= real; if (cardAt <= 0) finish(); }
   if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 40)) demo();
   still = mode === 'play' && g.state === 'play' && g.started && g.input.go && Math.abs(g.parts.torso.getLinearVelocity().x) < .5 ? still + dt : 0;
   snap(false, dt);
