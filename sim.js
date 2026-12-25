@@ -55,6 +55,10 @@ class Track {
   buttons(dx, h, n = 1, step = 1.6, arc = 0) { for (let i = 0; i < n; i++) this.put('button', dx + i * step, h + (n > 1 ? arc * Math.sin(i / (n - 1) * Math.PI) : 0)); return this; }
   // Ground that looks solid until the rider is 'at' metres away
   lid(w, at = 3.5) { return this.put('lid', 0, 0, { w, at }).gap(w, 0); }
+  // A gap full of hot dye. h is how far below the edge it sits. It can rise and fall (amp, sp), or leap when someone comes close (leap, reach).
+  pool(w, dy = 0, o = {}) { return this.put('dye', 0, o.h ?? -.9, { ...o, w }).gap(w, dy); }
+  // False ground with dye waiting underneath
+  vat(w, at) { return this.put('dye', 0, -1.6, { w, hid: true }).lid(w, at); }
   // The flag runs from the first spot to the real finish, with one last trick between the two
   end(trick) {
     this.flat(7).put('flag', 0, 0); if (trick === 'lid') this.flat(8).lid(4).flat(7); if (trick === 'slam') this.flat(9).put('slam', 0, 0, { w: 2 }).flat(8); if (trick === 'creep') this.flat(8).put('creep', 0, 0, { w: 1.6, dx: 4 }).flat(11);
@@ -88,10 +92,10 @@ const LEVELS = [
     t.put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 14 }).put('pins', 14, 4, { w: 1.6 }).buttons(11, 5).buttons(18, 5).flat(8).put('pins', 0, 0, { w: 2.2 }).flat(7).put('press', 0, 0, { w: 1.4, top: 1.5 }).flat(12).put('curtain', 0, 0).flat(9);
     t.curve(14, -5).flat(7).put('pins', 0, 0, { w: 2.2 }).flat(8.5).put('press', 0, 0, { w: 1.6 }).flat(11).put('drop', 0, 0).flat(8).put('jack', 0, 0, { w: 1.2 }).buttons(-3, 1).end('creep');
   } },
-  { id: 'rotary-4', name: 'Rotary Club', blurb: 'Members need a thimble', make(t) {
-    t.flat(22).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, .5, { r: .9, ay: 0 }).buttons(0, 2.6).flat(9).lid(4.5).flat(9).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.2, ph: 2 }).flat(9);
+  { id: 'rotary-5', name: 'Rotary Club', blurb: 'Members need a thimble', make(t) {
+    t.flat(22).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, .5, { r: .9, ay: 0 }).buttons(0, 2.6).flat(9).vat(4.5).flat(9).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.2, ph: 2 }).flat(9);
     t.put('sign', -4, 0, { key: 'key' }).put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 17 }).put('cutter', 16, 6.7, { r: .9, ay: 2.2, sp: 2.2 }).put('key', 22, 5).buttons(11, 5).flat(9).put('cutter', 0, .5, { r: .8, ay: 0 }).flat(5).put('press', 0, 0, { w: 1.4, top: 1.5 }).buttons(0, .8).flat(14);
-    t.put('gate', 0, 0).flat(8).put('slam', 0, 0, { w: 2 }).flat(13).put('curtain', 0, 0).flat(9).put('lift', 4, 0, { w: 3.2, ax: 1.6, sp: 1.7 }).put('cutter', 4, 5, { r: .8, ay: 0 }).put('lift', 11, .4, { w: 3, ay: 1.2, sp: 1.9 }).buttons(11, 3).gap(15, .5).flat(10);
+    t.put('gate', 0, 0).flat(8).put('slam', 0, 0, { w: 2 }).flat(13).put('curtain', 0, 0).flat(13).put('sign', -6, 0, { key: 'rope' }).put('rope', 6, 8.2, { len: 5.2 }).put('rope', 19, 8.6, { len: 5.2, ph: 2 }).buttons(12.5, 5).pool(33, 0, { h: -1.2, amp: .5, sp: 1.6 }).flat(13).put('drip', 0, 0, { per: 1.3 }).flat(3.4).put('drip', 0, 0, { per: 1.3, ph: .65 }).buttons(0, .8).flat(9);
     t.put('cutter', 0, .5, { r: .9, ay: 0 }).flat(5.5).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, .5, { r: .9, ay: 0 }).flat(9).put('creep', 0, 0, { w: 1.6, dx: 4 }).flat(13).curve(14, -5).put('spool', -10, 4, { r: 1.1, at: 6, vx: 7 }).flat(7).put('curtain', 0, 0).buttons(4, 1).flat(9);
     t.put('bridge', 0, 0, { w: 10, crumble: true }).put('cutter', 5, 3.7, { r: 1, ay: 2.4, sp: 2.3 }).gap(10, 0).flat(9).put('cutter', 0, .5, { r: 1, ay: 0 }).buttons(0, 2.8).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('cutter', 0, 3.3, { r: 1.1, ay: 2.9, sp: 2.6 }).end('lid');
   } },
@@ -102,11 +106,11 @@ const LEVELS = [
     t.put('curtain', 0, 0).flat(8).put('bridge', 0, 0, { w: 11, crumble: true }).put('press', 3.5, 0, { w: 1.2 }).buttons(7, 1).gap(11, 0).flat(8).lid(4, 2.6).flat(17).put('gun', 5, 0, { per: 1.25, pat: 'hhl' }).put('pins', 0, 0, { w: 1.8 }).flat(12);
     t.curve(14, -5).flat(7).put('needle', 0, 0, { per: 1.9 }).flat(6).put('curtain', 0, 0).flat(8).put('pins', 0, 0, { w: 2 }).flat(6.5).put('press', 0, 0, { w: 1.6 }).buttons(0, .8).flat(6).put('drop', 0, 0).end('slam');
   } },
-  { id: 'unravel-4', name: 'The Long Unravel', blurb: 'You will not finish this', make(t) {
-    t.put('chaser', -14, 0, { v: 6.2 }).flat(18).put('jack', 0, 0, { w: 1.2 }).flat(5).put('press', 0, 0, { w: 1.4 }).flat(7).curve(20, -8).flat(7).put('curtain', 0, 0).flat(8).put('pins', 0, 0, { w: 2.4 }).buttons(1.2, 2.4).flat(9).put('press', 0, 0, { w: 1.6 }).flat(5).lid(4).flat(9);
-    t.put('lift', 4, 0, { w: 3.6, ay: .9, sp: 1.9 }).put('lift', 10, .5, { w: 3.6, ay: .9, sp: 1.9, ph: 1.2 }).buttons(10, 3.4).gap(14, 1).flat(16).put('gun', 5, 0, { per: 1.1, pat: 'lhlhh' }).put('cutter', 0, .5, { r: .8, ay: 0 }).flat(12);
+  { id: 'unravel-5', name: 'The Long Unravel', blurb: 'You will not finish this', make(t) {
+    t.put('chaser', -14, 0, { v: 6.2 }).flat(18).put('jack', 0, 0, { w: 1.2 }).flat(5).put('press', 0, 0, { w: 1.4 }).flat(7).curve(20, -8).flat(7).put('curtain', 0, 0).flat(8).put('pins', 0, 0, { w: 2.4 }).buttons(1.2, 2.4).flat(9).put('press', 0, 0, { w: 1.6 }).flat(5).vat(4).flat(13);
+    t.put('rope', 6, 8.2, { len: 5.2 }).put('rope', 19, 9.4, { len: 5.6, fray: .7 }).buttons(12, 5).buttons(25, 5).pool(33, 0, { h: -1, amp: .5, sp: 1.7 }).flat(20).put('gun', 5, 0, { per: 1.1, pat: 'lhlhh' }).put('cutter', 0, .5, { r: .8, ay: 0 }).flat(12);
     t.put('spring', 0, 0, { vy: 11.5 }).put('shelf', 7.5, 4, { w: 16 }).put('cutter', 17, 4.5, { r: .8, ay: 0 }).buttons(11, 5).buttons(21, 5).flat(8).put('press', 0, 0, { w: 1.4, top: 1.5 }).flat(7).put('pins', 0, 0, { w: 2 }).flat(12).put('slam', 0, 0, { w: 2 }).flat(13);
-    t.put('curtain', 0, 0).flat(8).put('bridge', 0, 0, { w: 14, crumble: true }).put('press', 4, 0, { w: 1.2 }).put('cutter', 10, 3.7, { r: .9, ay: 2.4, sp: 2 }).buttons(7, 1).gap(14, 0).flat(9).put('creep', 0, 0, { w: 1.6, dx: 4 }).flat(13).put('needle', 0, 0, { per: 1.9 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('drop', 0, 0).flat(8);
+    t.put('curtain', 0, 0).flat(8).put('bridge', 0, 0, { w: 14, crumble: true }).put('press', 4, 0, { w: 1.2 }).put('cutter', 10, 3.7, { r: .9, ay: 2.4, sp: 2 }).buttons(7, 1).gap(14, 0).flat(9).put('creep', 0, 0, { w: 1.6, dx: 4 }).flat(13).put('needle', 0, 0, { per: 1.9 }).flat(7).put('drip', 0, 0, { reach: 3.2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(6).put('drop', 0, 0).flat(8);
     t.curve(16, -6).put('boost', 0, 0, { w: 4 }).flat(4).ramp(6, 2.2).buttons(3, 3, 2, 3).gap(11, -1.4).curve(11, -3).flat(9).put('curtain', 0, 0).flat(7).put('jack', 0, 0, { w: 1.4 }).flat(10).put('press', 0, 0, { w: 1.6 }).flat(8).put('cutter', 0, .5, { r: 1, ay: 0 }).buttons(0, 2.8).flat(8).put('drop', 0, 0).end('creep');
   } },
   // The second set opens once the first five are finished.
@@ -117,12 +121,12 @@ const LEVELS = [
     t.put('sign', -3, 0, { key: 'key' }).put('fan', 0, 0, { w: 4, ay: 30, tall: 6 }).put('shelf', 5.5, 4.2, { w: 16 }).put('jack', 13, 4.2, { w: 1.2 }).put('key', 19, 5.2).buttons(9, 5.2).flat(9).put('pins', 0, 0, { w: 1.6 }).flat(6).put('press', 0, 0, { w: 1.4, top: 1.5 }).flat(14).put('gate', 0, 0).flat(8);
     t.put('fan', 0, -8, { w: 9, ax: -3, tall: 16 }).put('lift', 4.5, 0, { w: 3.8, ay: .9, sp: 1.8 }).put('lift', 11.5, .6, { w: 3.8, ay: .9, sp: 1.8, ph: 1.2 }).buttons(11.5, 3.4).gap(16, 1).flat(14).put('curtain', 0, 0).flat(8).curve(14, -5).flat(6).put('swing', 0, 6.4, { len: 5.2, amp: .95, sp: 2.4, r: .8 }).flat(7).put('drop', 0, 0).flat(6).put('press', 0, 0, { w: 1.6 }).buttons(0, .8).end('lid');
   } },
-  { id: 'satin-2', name: 'Satin Slide', blurb: 'Brakes are a suggestion', slick: .1, make(t) {
+  { id: 'satin-3', name: 'Satin Slide', blurb: 'Brakes are a suggestion', slick: .1, make(t) {
     t.put('sign', 5, 0, { key: 'slick' }).flat(16).curve(18, -6).put('press', 0, 0, { w: 1.6 }).flat(8).put('pins', 0, 0, { w: 1.8 }).buttons(.9, 2.4).flat(12).put('sign', -6, 0, { key: 'loom' }).put('loom', 0, 0, { per: 2, on: .5 }).flat(9).put('loom', 0, 0, { per: 2, on: .5, ph: 1 }).flat(8).lid(4, 5).flat(10);
     t.curve(16, -6).ramp(6, 1.8).buttons(3, 3.2, 3, 3, .6).gap(12, -2).curve(12, -2).flat(6).put('jack', 0, 0, { w: 1.2 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(9).put('cutter', 0, .5, { r: .8, ay: 0 }).buttons(0, 2.6).flat(10);
     t.curve(10, 2.4).put('loom', 0, 0, { per: 1.8, on: .5 }).curve(10, -2.4).flat(24).put('curtain', 0, 0).flat(9).put('bridge', 0, 0, { w: 11, crumble: true }).put('press', 5, 0, { w: 1.2 }).buttons(8, 1).gap(11, 0).flat(9).put('pins', 0, 0, { w: 2.2 }).flat(11).put('creep', 0, 0, { w: 1.6, dx: 4 }).flat(14);
-    t.curve(20, -9).put('press', 2, 0, { w: 1.4 }).flat(10).put('jack', 0, 0, { w: 1.2 }).buttons(0, 2.4).flat(14).put('loom', 0, 0, { per: 2.2, on: .45 }).flat(6).put('loom', 0, 0, { per: 2.2, on: .45, ph: 1.75 }).flat(11);
-    t.put('lift', 5, 0, { w: 4, ax: 1.4, sp: 1.5 }).buttons(5, 2.8).gap(11, .3).flat(12).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.3 }).flat(9).put('jack', 0, 0, { w: 1.2 }).flat(7).curve(14, -5).put('boost', 0, 0, { w: 4 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(8).put('pins', 0, 0, { w: 2 }).buttons(1, 2.4).flat(10).put('curtain', 0, 0).end('lid');
+    t.curve(20, -9).put('press', 2, 0, { w: 1.4 }).flat(12).pool(5.5, 0, { leap: 2, reach: 3.5, h: -1.1 }).buttons(-2.7, 2.6).flat(14).put('loom', 0, 0, { per: 2.2, on: .45 }).flat(6).put('loom', 0, 0, { per: 2.2, on: .45, ph: 1.75 }).flat(11);
+    t.put('rope', 6, 8.2, { len: 5.2, amp: .3, sp: 1.5 }).put('cutter', 12.5, 1.6, { r: .8, ay: 1, sp: 2 }).put('rope', 19, 8.8, { len: 5.4, amp: .3, sp: 1.5, ph: 2 }).buttons(12.5, 5.4).pool(33, 0, { h: -1.2 }).flat(6).put('jack', 0, 0, { w: 1.2 }).flat(12).put('cutter', 0, 3.3, { r: 1, ay: 2.8, sp: 2.3 }).flat(9).put('drip', 0, 0, { per: 1.1 }).flat(3).put('drip', 0, 0, { per: 1.1, ph: .55 }).flat(9).curve(14, -5).put('boost', 0, 0, { w: 4 }).flat(9).put('press', 0, 0, { w: 1.6 }).flat(8).put('pins', 0, 0, { w: 2 }).buttons(1, 2.4).flat(10).put('curtain', 0, 0).end('lid');
   } },
   { id: 'blackout-2', name: 'Blackout', blurb: 'Somebody took the lamp', dark: true, make(t) {
     t.put('sign', 5, 0, { key: 'dark' }).flat(20).put('jack', 0, 0, { w: 1.2 }).flat(7).put('press', 0, 0, { w: 1.6 }).buttons(0, .8).flat(8).line(.02, .9).flat(7).put('curtain', 0, 0).flat(9).put('cutter', 0, .5, { r: .8, ay: 0 }).buttons(0, 2.6).flat(7).put('press', 0, 0, { w: 1.4 }).flat(6).lid(4).flat(9);
@@ -131,12 +135,12 @@ const LEVELS = [
     t.put('bridge', 0, 0, { w: 9, crumble: true }).put('press', 4.5, 0, { w: 1.2 }).gap(9, 0).flat(9).put('swing', 0, 6.4, { len: 5.2, amp: 1, sp: 2.2, r: .8 }).flat(8).put('curtain', 0, 0).buttons(4, 1).flat(14).put('slam', 0, 0, { w: 2 }).flat(9).line(.02, 1).flat(8).put('drop', 0, 0).flat(7);
     t.put('tile', 4, 0, { w: 2.8 }).put('tile', 9, .6, { w: 2.8 }).put('tile', 14, .2, { w: 2.8 }).buttons(14, 2.4).gap(18, 0).flat(8).lid(4, 2.6).flat(10).put('pins', 0, 0, { w: 2.2 }).flat(8).put('press', 0, 0, { w: 1.6 }).flat(10).put('curtain', 0, 0).flat(7).put('jack', 0, 0, { w: 1.2 }).end('creep');
   } },
-  { id: 'moon-2', name: 'Button Moon', blurb: 'What goes up, eventually', g: 6.5, make(t) {
-    t.put('sign', 6, 0, { key: 'moon' }).flat(20).put('pins', 0, 0, { w: 5 }).buttons(2.5, 3.6).flat(17).put('press', 0, 0, { w: 1.6 }).flat(10).put('cutter', 0, 4.6, { r: 1, ay: 3.6, sp: 1.5 }).flat(9).lid(8, 5).flat(11).line(.02, 2).flat(9);
+  { id: 'moon-3', name: 'Button Moon', blurb: 'What goes up, eventually', g: 6.5, make(t) {
+    t.put('sign', 6, 0, { key: 'moon' }).flat(20).put('pins', 0, 0, { w: 5 }).buttons(2.5, 3.6).flat(17).put('press', 0, 0, { w: 1.6 }).flat(10).put('cutter', 0, 4.6, { r: 1, ay: 3.6, sp: 1.5 }).flat(9).vat(8, 5).flat(11).line(.02, 2).flat(9);
     t.put('tile', 7, .5, { w: 3 }).put('tile', 16, 1, { w: 3 }).put('tile', 25, .5, { w: 3 }).put('cutter', 11.5, 4.4, { r: .8, ay: 0 }).buttons(7, 2.4).buttons(25, 3).gap(32, 0).flat(12).put('curtain', 0, 0).flat(10).put('gun', 7, 0, { per: 1.5, pat: 'hhl' }).flat(14);
     t.put('swing', 0, 7, { len: 5.8, amp: 1, sp: 1.6, r: .9 }).flat(8).put('jack', 0, 0, { w: 2 }).buttons(0, 3).flat(9).put('press', 0, 0, { w: 1.6 }).flat(12).put('sign', -5, 0, { key: 'key' }).put('spring', 0, 0, { vy: 9.5 }).put('shelf', 9, 5, { w: 18 }).put('pins', 18, 5, { w: 1.8 }).put('key', 25, 6).buttons(13, 6).flat(12).put('jack', 0, 0, { w: 1.6 }).flat(8).put('press', 0, 0, { w: 1.4, top: 1.7 }).flat(14).put('gate', 0, 0).flat(8).put('slam', 0, 0, { w: 2 }).flat(11);
-    t.put('lift', 9, 1, { w: 3, ay: 2, sp: 1.2 }).put('tile', 18, 1.5, { w: 3 }).put('cutter', 13.5, 6, { r: .9, ay: 0 }).buttons(9, 4.4).gap(26, 1).flat(12).put('loom', 0, 0, { per: 2.2, on: .55 }).flat(9).put('pins', 0, 0, { w: 4 }).buttons(2, 3.4).flat(14).put('press', 0, 0, { w: 1.6 }).flat(9).put('creep', 0, 0, { w: 2.8, dx: 7 }).flat(18);
-    t.curve(16, -6).flat(8).put('cutter', 0, .6, { r: 1, ay: 0 }).flat(10).put('curtain', 0, 0).flat(9).put('tile', 7, 0, { w: 2.6 }).put('tile', 15, 0, { w: 2.6 }).buttons(15, 2.4).gap(21, 0).flat(10).put('drop', 0, 0).end('lid');
+    t.put('rope', 9, 11.4, { len: 7.2 }).put('rope', 27, 12.4, { len: 7.4, fray: 1.1 }).buttons(18, 7).pool(46, 0, { h: -1, amp: .6, sp: 1.2 }).flat(22).put('loom', 0, 0, { per: 2.2, on: .55 }).flat(9).put('pins', 0, 0, { w: 4 }).buttons(2, 3.4).flat(14).put('press', 0, 0, { w: 1.6 }).flat(9).put('creep', 0, 0, { w: 2.8, dx: 7 }).flat(18);
+    t.curve(16, -6).flat(8).put('cutter', 0, .6, { r: 1, ay: 0 }).flat(10).put('curtain', 0, 0).flat(9).put('tile', 7, 0, { w: 2.6 }).put('tile', 15, 0, { w: 2.6 }).buttons(15, 2.4).pool(21, 0, { h: -2.4, amp: 1.4, sp: 1.3 }).flat(10).put('drop', 0, 0).end('lid');
   } },
   { id: 'thread-2', name: 'The Last Thread', blurb: 'Everything, all at once', make(t) {
     t.put('chaser', -15, 0, { v: 6.2 }).flat(20).put('jack', 0, 0, { w: 1.2 }).flat(6).put('press', 0, 0, { w: 1.4 }).flat(8).put('fan', 0, 0, { w: 10, ax: -7 }).flat(5).put('pins', 0, 0, { w: 1.6 }).buttons(.8, 2.4).flat(11).put('curtain', 0, 0).flat(7).lid(4).flat(9);
@@ -161,7 +165,7 @@ for (const L of LEVELS) {
 const LEN = { ua: .34, la: .34, ul: .4, ll: .42 };
 const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 
-const CLEAR = 1.7, HAZ = 2, HAZARDS = { pins: 1, jack: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1 };
+const CLEAR = 1.7, HAZ = 2, HAZARDS = { pins: 1, jack: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, drip: 1 };
 class Game {
   constructor(level, rider) {
     this.L = LEVELS[level]; this.R = RIDERS[rider];
@@ -169,7 +173,7 @@ class Game {
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
     this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9; this.rush = V(0, 0);
-    this.bridges = []; this.lids = []; this.flag = this.L.flag; this.fled = 0; this.looms = []; this.fans = []; this.armour = !!this.R.armour;
+    this.bridges = []; this.lids = []; this.flag = this.L.flag; this.fled = 0; this.looms = []; this.fans = []; this.dyes = []; this.pipes = []; this.drops = []; this.ropes = []; this.hang = null; this.hangCool = 0; this.armour = !!this.R.armour;
     this.regrow = 0; // seconds before a crumbled bridge or fallen patch comes back. 0 is never. Races turn it on.
     this.w = new pl.World({ gravity: V(0, -(this.L.g || G)) });
     this.buildLevel(); this.buildRide();
@@ -235,6 +239,13 @@ class Game {
     const b = this.mover(i, { k: 'swing', r: i.r, x0: i.x, y0: i.y }, t => { const a = i.amp * Math.sin(t * i.sp + (i.ph || 0)); return [i.x + i.len * Math.sin(a), i.y - i.len * Math.cos(a), a]; });
     b.createFixture({ shape: new pl.Circle(V(0, 0), i.r), friction: .3 });
   }
+  add_dye(i) { this.dyes.push({ x: i.x, y: i.y, w: i.w, amp: i.amp || 0, sp: i.sp || 0, ph: i.ph || 0, leap: i.leap || 0, reach: i.reach || 0, hid: i.hid, t0: -9 }); }
+  // How high the dye stands right now
+  dyeTop(d) { const s = this.t - d.t0, k = s < .3 ? s / .3 : s < .65 ? 1 : s < 1.5 ? 1 - (s - .65) / .85 : 0; return d.y + d.amp * Math.sin(this.t * d.sp + d.ph) + d.leap * k * k * (3 - 2 * k); }
+  // A leaking pipe. It drips on a beat, or, with 'reach', holds its drops back until somebody is underneath.
+  add_drip(i) { this.pipes.push({ x: i.x, y: i.y, top: i.top || 5.4, per: i.per || 0, ph: i.ph || 0, reach: i.reach || 0, left: 0, t0: -9 }); }
+  // A loose thread to swing on. a and w are its angle and turning speed. With 'fray' it only holds for that many seconds.
+  add_rope(i) { this.ropes.push({ x: i.x, y: i.y, len: i.len, amp: i.amp || .12, sp: i.sp || 1.3, ph: i.ph || 0, fray: i.fray || 0, a: 0, w: 0, gone: 0 }); }
   add_fan(i) { this.fans.push({ x: i.x, y: i.y, w: i.w, h: i.tall || 7, ax: i.ax || 0, ay: i.ay || 0 }); }
   add_gun(i) { this.guns.push({ x: i.x, y: i.y, per: i.per, pat: i.pat, n: 0, next: 0 }); }
   add_gate(i) { const b = this.gate = this.body('static', i.x, i.y, 0, { k: 'gate' }); b.createFixture({ shape: new pl.Box(.25, 9, V(0, 9), 0) }); }
@@ -302,6 +313,50 @@ class Game {
       u.hit = 0; u.grown = this.t; b.setTransform(V(u.x0, u.y0), 0); b.setLinearVelocity(V(0, 0)); b.px = u.x0; b.py = u.y0; b.pa = 0; this.emit('regrow', u.x0, u.y0);
     }
   }
+
+  /* ---------- Hot dye and loose threads ---------- */
+  soak(front) {
+    for (const d of this.dyes) {
+      if (d.leap && this.state === 'play' && front > d.x - d.reach && front < d.x + d.w && this.t - d.t0 > 2.6) { d.t0 = this.t; this.emit('surge', d.x + d.w / 2, d.y); }
+      const top = this.dyeTop(d), wet = b => { const p = b.getPosition(); return p.x > d.x && p.x < d.x + d.w && p.y < top - .05 && p.y > d.y - 12; };
+      if (this.state === 'play') { const b = this.connected.find(wet); if (b) { const p = b.getPosition(); this.killer = 'dye'; this.emit('dyed', p.x, top); this.die('dye'); } }
+      if (this.state === 'dead') for (const b of [...this.all, ...(this.pieces || []).map(p => p.b)]) if (wet(b)) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .9, v.y * .86)); } // dye is thick, so things sink slowly
+    }
+    for (const q of this.pipes) {
+      if (Math.abs(front - q.x) > 26) continue;
+      if (q.per) { const n = Math.floor((this.t + q.ph) / q.per); if (q.n !== undefined && n !== q.n) this.drip(q); q.n = n; }
+      if (q.reach && this.state === 'play' && Math.abs(front - q.x + 1) < q.reach && this.t - q.t0 > 2.4) { q.t0 = q.next = this.t; q.left = 3; this.emit('ambush', q.x, q.y); }
+      if (q.left && this.t >= q.next) { q.left--; q.next += .16; this.drip(q); }
+    }
+    this.drops = this.drops.filter(b => {
+      const s = this.t - b.u.t0, y = b.u.from - 7 * s * s, p = b.getPosition(); if (y > b.u.floor && !b.u.spent) { b.setLinearVelocity(V(0, (y - p.y) / DT)); return true; }
+      this.emit('plip', b.u.x, b.u.floor); this.w.destroyBody(b); return false;
+    });
+  }
+  drip(q) {
+    const y = q.y + q.top - .3, b = this.body('kinematic', q.x, y, 0, { k: 'drip', x: q.x, from: y, floor: q.y, t0: this.t });
+    b.createFixture({ shape: new pl.Circle(V(0, -.05), .24), isSensor: true }); this.filter(b, 0, HAZ, 0xffff); b.px = q.x; b.py = y; b.pa = 0; this.drops.push(b);
+  }
+  sway() {
+    this.hangCool -= DT; const ch = this.ch, p = ch.getPosition();
+    for (const r of this.ropes) {
+      if (r.gone) { if (this.regrow && this.t - r.gone > this.regrow) { r.gone = 0; r.a = r.w = 0; r.grown = this.t; this.emit('regrow', r.x, r.y - r.len); } continue; }
+      if (this.hang?.r === r) { const a = Math.atan2(p.x - r.x, r.y - p.y); r.w = (a - r.a) / DT; r.a = a; if (r.fray && this.t - this.hang.t > r.fray) { r.gone = this.t; this.unhook(); this.emit('fray', p.x, p.y + 1.6); } continue; }
+      const s = this.t * r.sp + r.ph; r.w += ((r.amp * Math.sin(s) - r.a) * 6 - (r.w - r.amp * r.sp * Math.cos(s)) * 2.2) * DT; r.a += r.w * DT;
+    }
+    if (this.hang || !this.attached || this.state !== 'play' || this.grounded || this.air < .08 || this.hangCool > 0 || this.input.duck) return;
+    for (const r of this.ropes) {
+      if (r.gone || Math.abs(r.x - p.x) > r.len + 2) continue;
+      const dx = Math.sin(r.a), dy = -Math.cos(r.a), hx = p.x - r.x, hy = p.y + .75 - r.y, s = Math.max(r.len * .5, Math.min(r.len, hx * dx + hy * dy));
+      if (Math.hypot(hx - dx * s, hy - dy * s) > .85) continue;
+      const c = ch.getWorldCenter(), l = Math.hypot(c.x - r.x, c.y - r.y), ux = (r.y - c.y) / l, uy = (c.x - r.x) / l, v = ch.getLinearVelocity(), along = v.x * ux + v.y * uy, k = Math.sign(along) * Math.min(this.brisk(r), Math.abs(along) + .5 * (v.length() - Math.abs(along)));
+      for (const b of this.all) b.setLinearVelocity(V(ux * k, uy * k)); // the catch turns a fall into a swing, without a jerk
+      this.hang = { r, t: this.t, len: l, j: this.w.createJoint(new pl.RopeJoint({ maxLength: l, localAnchorA: V(r.x, r.y), localAnchorB: V(...this.R.com), collideConnected: true }, this.ground, ch)) };
+      this.rise = false; this.want = 0; this.emit('catch', p.x, p.y + 1.6); return;
+    }
+  }
+  brisk(r) { return Math.sqrt((this.L.g || G) * r.len * 1.6); } // as fast as a thread will swing
+  unhook() { if (!this.hang) return; this.w.destroyJoint(this.hang.j); this.hang = null; this.hangCool = .4; }
 
   /* ---------- Vehicle and rag doll ---------- */
   buildRide() {
@@ -373,7 +428,7 @@ class Game {
 
   letGo(jump, why) {
     if (!this.attached) return;
-    this.attached = false; this.offT = this.t;
+    this.unhook(); this.attached = false; this.offT = this.t;
     for (const j of [...this.grips, this.seat]) this.w.destroyJoint(j);
     this.grips = [];
     for (const b of this.wheels) b.j?.enableMotor(false);
@@ -461,7 +516,7 @@ class Game {
     let lean = (I.left ? 1 : 0) - (I.right ? 1 : 0);
     if (!lean && this.attached) {
       const p = ch.getPosition(), top = this.L.top, gx = p.x + ch.getLinearVelocity().x * .2, s = p.y - groundAt(top, p.x) > 3 ? 0 : Math.atan2(groundAt(top, gx + .6) - groundAt(top, gx - .6), 1.2);
-      const e = Math.max(-.5, Math.min(.5, s)) - ch.getAngle(); lean = Math.max(-1, Math.min(1, e * 1.6)); // in proportion, so it settles instead of twitching
+      const e = Math.max(-.5, Math.min(.5, this.hang ? this.hang.r.a * .6 : s)) - ch.getAngle(); lean = Math.max(-1, Math.min(1, e * 1.6)); // in proportion, so it settles instead of twitching
     }
     // Dodge: slip behind the scenery for half a second. Blades and pins miss you.
     this.dodgeCool -= dt;
@@ -473,7 +528,7 @@ class Game {
     this.heldDodge = I.dodge;
     for (const b of this.looms) { const on = (this.t + b.u.ph) % b.u.per < b.u.per * b.u.on; if (on !== b.isActive()) { b.setActive(on); const p = b.getPosition(); if (on && Math.abs(p.x - front) < 12) this.emit('ambush', p.x, p.y); } }
     { const p = (this.attached ? ch : T).getPosition(); for (const f of this.fans) if (p.x > f.x && p.x < f.x + f.w && p.y > f.y - .5 && p.y < f.y + f.h) for (const b of this.connected) { const m = b.getMass(), up = f.ay && b.getLinearVelocity().y > (f.h < 9 ? 11 : 7) ? 0 : f.ay; b.applyForce(V(f.ax * m, up * m), b.getWorldCenter(), true); } }
-    this.shoot(front);
+    this.shoot(front); this.soak(front); this.sway();
     const play = this.state === 'play';
     if (this.attached) {
       let ground = 0;
@@ -493,7 +548,14 @@ class Game {
       this.jet = false; this.crouch(I.duck); this.jetWait = (this.jetWait || 0) - dt;
       this.air = ground ? 0 : this.air + dt; if (ground && this.cool <= 0) this.twice = false;
       const press = I.jump && !this.held, lift = vy => { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, Math.max(v.y * .3, 0) + vy)); } const p = ch.getPosition(); this.emit('hop', p.x, p.y - .3); };
-      if (press) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
+      // On a thread: ride and brake pump the swing, jump flings you off it, duck lets go.
+      let flung = false;
+      if (this.hang) {
+        const a = this.hang.r.a, pump = (I.go ? 5 : 0) - (I.back ? 5 : 0); this.jetWait = .25; this.air = 1;
+        if (pump && (ch.getLinearVelocity().length() < this.brisk(this.hang.r) || pump * this.hang.r.w < 0)) for (const b of this.all) b.applyForce(V(Math.cos(a) * pump * b.getMass(), Math.sin(a) * pump * b.getMass()), b.getWorldCenter(), true);
+        if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
+      }
+      if (press && !flung) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
       if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift(R.hop || 6.6); }
       else if (this.want > 0 && R.id === 'pip' && !this.twice && this.cool <= 0) { this.twice = true; this.cool = .12; this.want = 0; this.rise = false; lift(6); }
       else if (R.jet === 'float') {
@@ -580,11 +642,11 @@ class Game {
     if (HAZARDS[o.k] && (u.k === 'part' || u.k === 'wheel') && this.attached && this.shield()) return;
     if (u.k === 'part' && this.state === 'play') this.killer = o.k;
     if (u.k === 'plank' && u.cr && !u.hit && o.k !== 'plank' && o.k !== 'ground') { u.hit = this.t; const p = a.getPosition(); u.x = p.x; u.y = p.y; }
-    if (u.k === 'wheel') { if (((HAZARDS[o.k] && o.k !== 'needle' && o.k !== 'shears' && o.k !== 'press' && o.k !== 'slam')) && this.state !== 'won') this.popWheel(a); else if (n / a.getMass() > 42) this.popWheel(a); else if (n > 6) { const p = a.getPosition(); this.emit('thud', p.x, p.y - u.r, { n }); } return; }
+    if (u.k === 'wheel') { if (((HAZARDS[o.k] && o.k !== 'needle' && o.k !== 'shears' && o.k !== 'press' && o.k !== 'slam' && o.k !== 'drip')) && this.state !== 'won') this.popWheel(a); else if (n / a.getMass() > 42) this.popWheel(a); else if (n > 6) { const p = a.getPosition(); this.emit('thud', p.x, p.y - u.r, { n }); } return; }
     if (u.k === 'block' && n > 1.2) { const p = a.getPosition(); this.emit('knock', p.x, p.y); return; }
     if (u.k !== 'part' || this.state === 'won') return;
     const major = u.kind === 'head' || u.kind === 'torso';
-    if (o.k === 'cutter' || o.k === 'swing' || o.k === 'curtain' || o.k === 'bolt') { if (this.dodge <= 0) this.hurt(a, 200); return; }
+    if (o.k === 'cutter' || o.k === 'swing' || o.k === 'curtain' || o.k === 'bolt' || o.k === 'drip') { if (o.k === 'drip') o.spent = true; if (this.dodge <= 0) this.hurt(a, 200); return; }
     if (o.k === 'press' || o.k === 'slam') { if (!n) { this.hurt(a, u.kind === 'head' ? 100 : major ? 70 : 60); if (this.attached) this.letGo(false, 'press'); } return; }
     if ((o.k === 'pins' || o.k === 'jack') && !n) { this.hurt(a, major ? 60 : 80); if (this.attached) this.letGo(false); return; }
     if (o.k === 'shears' && !n) { if (b.getAngularVelocity() ** 2 > .2) this.hurt(a, major ? 75 : 200); return; }

@@ -7,7 +7,7 @@ let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, musi
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 // Coins buy riders, and finishing the first five levels opens the rest. Adding ?preview to the address opens everything, to look around without earning it.
 const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
-const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => save.best[l.id] || save.best[l.id.replace('-4', '-3')]).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
+const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => Object.keys(save.best).some(k => k.replace(/\d+$/, '') === l.id.replace(/\d+$/, ''))).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
 const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = 0; };
 settleSave();
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
@@ -89,6 +89,11 @@ const react = {
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
   lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.THEMES[LEVELS.indexOf(g.L)].edge] }); shake = Math.max(shake, .25); },
   flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.6, 'Nope!'); },
+  catch(e) { tone(330, 520, .12, 'triangle', .26); hiss(.12, 2600, .25); Draw.ring(e.x, e.y, '#16a870'); spring -= 1; },
+  fling(e) { tone(300, 760, .2, 'triangle', .28); hiss(.16, 1300, .2); for (let i = 0; i < 4; i++) Draw.streak(e.x - .6, e.y + i * .4, -2, '#d6f7e9'); },
+  fray(e) { hiss(.12, 2800, .6); tone(700, 160, .16, 'square', .14); Draw.shout(e.x, e.y + .6, 'Snap!'); Draw.spray('fluff', e.x, e.y, 7, { v: 2.5, r: .08, life: 1.5 }); },
+  surge() { tone(70, 190, .3, 'sawtooth', .2); hiss(.45, 700, .5); }, plip(e) { if (Math.abs(e.x - g.ch.getPosition().x) < 12) tone(520, 210, .07, 'sine', .1); Draw.spray('scrap', e.x, e.y + .05, 4, { v: 1.6, vy: 1.4, r: .05, life: .4, cols: ['#e5342f', '#ff8a7a'] }); },
+  dyed(e) { hiss(.7, 1800, .7, .6); tone(210, 60, .35, 'sine', .4); Draw.shout(e.x, e.y + 1.6, 'Sploosh!'); Draw.spray('scrap', e.x, e.y + .1, 26, { v: 4, vy: 6, r: .1, life: 1.2, cols: ['#e5342f', '#ff8a7a', '#a81e1e'] }); Draw.spray('steam', e.x, e.y + .3, 10, { v: 1.5, vy: 1.5, r: .16, life: .9 }); },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
   dead() { diedAt = performance.now(); slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
@@ -162,7 +167,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', spool: 'Flattened' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
@@ -325,6 +330,7 @@ const SIGNS = {
   slick: () => ['Satin is slippery.', 'Brake early.'],
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
+  rope: () => ['Jump at a loose thread to grab it.', 'Jump again to let go'],
   moon: () => ['Jumps go twice as high here.', 'Duck to come down.'],
   key: () => ['The gate ahead is locked.', 'The thimble is up high.'],
 };

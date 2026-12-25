@@ -138,7 +138,7 @@ function pedal(g, side) {
 }
 function limb(g, id, side, arm) {
   const L = LOOK[id], [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' ? L.skin : L.top) : L.low;
-  const ride = !arm && id === 'pip' ? pedal(g, side) : [];
+  const ride = arm ? hot.arm(g, side) : id === 'pip' ? pedal(g, side) : [];
   at(P[b + side], () => {
     if (arm) { capsule(.32, .13, dark(col, shade)); circ(0, -.19, .09); fill(dark(L.skin, .7 * shade)); circ(0, -.185, .075); fill(dark(L.skin, shade)); }
     else { capsule(.4, .15, dark(id === 'nan' || id === 'dot' ? L.skin : col, shade)); c.beginPath(); c.ellipse(.07, -.23, .16, .085, 0, 0, TAU); fill(dark(L.shoe, .75 * shade)); c.beginPath(); c.ellipse(.07, -.215, .145, .07, 0, 0, TAU); fill(dark(L.shoe, shade)); }
@@ -273,6 +273,9 @@ function doll(g) {
   for (const k of LOOK[id].order) paint[k]();
   tilt = null; c.restore();
 }
+
+// Dye pools, dripping pipes and loose threads are painted in dye.js, with the brushes from here.
+const hot = Dye({ get c() { return c; }, get alpha() { return alpha; }, fill, line, dash, circ, rr, poly, seg, seed, dark, now, button, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2 });
 
 /* ---------- Scenery ---------- */
 // Every line in the scenery is a curve. Points that turn sharply, like the lip of a step, stay as corners.
@@ -448,6 +451,7 @@ function elder(b, t) {
 }
 function props(g, T, x0, x1, t) {
   const see = (x, m = 3) => x > x0 - m && x < x1 + m;
+  hot.back(g, T, x0, x1, t);
   for (const f of g.fans) if (f.x < x1 + 2 && f.x + f.w > x0 - 2) { // wind shows as drifting threads; a green vent blows up, a grey fan blows along
     const n = Math.round(f.w * f.h / (f.ay ? 7 : 9)), sp = f.ay ? .5 : .55 + Math.abs(f.ax) * .02; c.lineCap = 'round';
     for (let i = 0; i < n; i++) {
@@ -588,7 +592,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam, t);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); shadow(g, g); doll(g); if (g.L.dark) lamp(g, W, H, dpr, cam); drawBits();
+    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); shadow(g, g); doll(g); hot.front(g, x0, x1, t); if (g.L.dark) lamp(g, W, H, dpr, cam); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
