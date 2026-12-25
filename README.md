@@ -23,6 +23,14 @@ On a phone, use the on-screen buttons. The controls are named on screen until yo
 
 Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
+The toys are escaping the factory, and some of its staff mind:
+
+- **Patchwork Elder** (level 2) chases you.
+- **The Stitcher** (level 4) aims its needles where you're heading. Change speed or dodge.
+- **The Inspector** (level 6) stamps anything that moves fast while the eye is open. Slow right down.
+- **The Night Guard** (level 8) sweeps a torch along the floor. Duck behind a crate.
+- **The Vacuum Sealer** (level 10) blocks the way out until you pull its three plugs. It gets faster with each one.
+
 A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
 
 To look at every level and rider without earning them, add `?preview` to the address.
@@ -46,6 +54,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
 - `sim.js`: physics and levels
 - `draw.js`: art
+- `villains.js`: art for the villains
 - `dye.js`: art for dye pools, pipes and threads
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
