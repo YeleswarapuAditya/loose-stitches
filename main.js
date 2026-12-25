@@ -105,7 +105,8 @@ const react = {
   puff() { hiss(.5, 500, .5, .4); tone(110, 190, .3, 'sine', .22); },
   sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Oh dear.'); },
   stir() { tone(90, 160, .28, 'sawtooth', .1); },
-  spotted(e) { if (e.who === 'watch' && mode !== 'title') Draw.shout(e.x + 1, e.y + 3.8, ['Runaway toy!', 'Back inside!', 'Nobody leaves!'][e.n % 3]); tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
+  // The guards don't know toys are alive. To them you are stock in the wrong place, so nothing they say may hint at more.
+  spotted(e) { if (e.who === 'watch' && mode !== 'title') Draw.shout(e.x + 1, e.y + 3.8, ['Who left this here?', 'That goes back!', 'More loose stock!'][e.n % 3]); tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
   plug(e) { [520, 780].forEach((f, i) => tone(f, f, .14, 'square', .16, i * .08)); Draw.ring(e.x, e.y, '#16a870'); Draw.shout(e.x, e.y + 1.4, e.left ? `${e.left} to go!` : 'Unplugged!'); }, beaten(e) { tone(300, 30, 1.4, 'sawtooth', .22); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x + i - 1, e.y, 9, { v: 4, r: .22, life: 1.4 }); shake = .8; },
   catch(e) { tone(330, 520, .12, 'triangle', .26); hiss(.12, 2600, .25); Draw.ring(e.x, e.y, '#16a870'); spring -= 1; },
   fling(e) { tone(300, 760, .2, 'triangle', .28); hiss(.16, 1300, .2); for (let i = 0; i < 4; i++) Draw.streak(e.x - .6, e.y + i * .4, -2, '#d6f7e9'); },
@@ -142,7 +143,7 @@ function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
-const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One runaway, returned.', 'Your spot on the shelf was still warm.'];
+const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One stray toy, returned.', 'Your spot on the shelf was still warm.'];
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
@@ -379,7 +380,7 @@ const SIGNS = {
   spring: () => ['Bounce for the high road,', 'or jump over the spring'],
   wind: () => ['The wind here pushes.', 'Green gusts lift you.'],
   slick: () => ['Satin is slippery.', 'Brake early.'],
-  watch: () => ['Guards stop runaway toys.', 'Go past while their light is off you'],
+  watch: () => ['Guards put stray toys back.', 'Go past while their light is off you'],
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
   rope: () => ['Jump at a loose thread to grab it.', 'Jump again to let go'],
