@@ -581,6 +581,7 @@ function flag(g, who, mine, taken) {
   c.restore();
 }
 
+const foes = Villains({ INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, fill, line, dash, circ, rr, poly, seg, seed, now });
 window.Draw = {
   THEMES, spray, shout, ring, streak, tick, clear() { bits = []; },
   frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
@@ -588,7 +589,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam, t);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); shadow(g, g); doll(g); if (g.L.dark) lamp(g, W, H, dpr, cam); drawBits();
+    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); shadow(g, g); doll(g); foes.front(c, g, t, x0, x1); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.

@@ -7,7 +7,7 @@ let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, musi
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 // Coins buy riders, and finishing the first five levels opens the rest. Adding ?preview to the address opens everything, to look around without earning it.
 const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
-const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => save.best[l.id] || save.best[l.id.replace('-4', '-3')]).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
+const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id), done5 = () => LEVELS.slice(0, FIRST).filter(l => Object.keys(save.best).some(id => id.split('-')[0] === l.id.split('-')[0])).length, more = () => peek || done5() === FIRST, openTo = i => i < FIRST || more();
 const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = 0; };
 settleSave();
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
@@ -89,6 +89,12 @@ const react = {
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
   lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.THEMES[LEVELS.indexOf(g.L)].edge] }); shake = Math.max(shake, .25); },
   flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.6, 'Nope!'); },
+  // The villains
+  meet(e) { if (mode === 'title') return; const [line, f] = { stitcher: ['Hold still!', 190], guard: ['Who\'s there?', 120], stamp: ['Hmm...', 150], sealer: ['Deep breath!', 70] }[e.who]; Draw.shout(e.x + 3, e.y + 3.4, line); tone(f, f * .7, .5, 'sawtooth', .16); },
+  aim() { tone(980, 980, .06, 'square', .16); tone(980, 980, .06, 'square', .16, .16); }, stitch(e) { tone(1500, 300, .07, 'square', .26); hiss(.08, 3800, .5); Draw.spray('scrap', e.x, e.y + .2, 5, { v: 3, vy: 2, r: .06, life: .5, cols: ['#fff'] }); shake = Math.max(shake, .22); },
+  glance() { tone(420, 560, .3, 'triangle', .26); }, look() { tone(1240, 1240, .16, 'square', .2); }, reject(e) { tone(130, 38, .4, 'sine', .7, .2); hiss(.2, 700, .7); Draw.shout(e.x, e.y + 3.6, 'Rejected!'); shake = .8; },
+  spotted() { tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
+  plug(e) { [520, 780].forEach((f, i) => tone(f, f, .14, 'square', .16, i * .08)); Draw.ring(e.x, e.y, '#16a870'); Draw.shout(e.x, e.y + 1.4, e.left ? `${e.left} to go!` : 'Unplugged!'); }, beaten(e) { tone(300, 30, 1.4, 'sawtooth', .22); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x + i - 1, e.y, 9, { v: 4, r: .22, life: 1.4 }); shake = .8; },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
   dead() { diedAt = performance.now(); slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
@@ -151,7 +157,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', spool: 'Flattened' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', spool: 'Flattened', stitcher: 'Sewn to the belt', guard: 'Caught in the light', stamp: 'Rejected', sealer: 'Vacuum packed' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
@@ -316,6 +322,10 @@ const SIGNS = {
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
   moon: () => ['Jumps go twice as high here.', 'Duck to come down.'],
+  stitcher: () => ['The Stitcher aims ahead of you.', 'Change speed, or dodge.'],
+  inspector: () => ['The Inspector rejects', 'anything that moves fast.'],
+  guard: () => [touch ? 'Hold Duck behind a crate' : 'Duck behind a crate', 'until the light has passed'],
+  sealer: () => ['Pull its three plugs.', 'Dodge the plate.'],
   key: () => ['The gate ahead is locked.', 'The thimble is up high.'],
 };
 
