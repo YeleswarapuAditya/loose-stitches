@@ -104,7 +104,8 @@ const react = {
   rise(e) { [392, 523, 659, 784].forEach((f, i) => tone(f, f, .25, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.4, 'Everybody up!'); for (let i = -2; i < 3; i++) Draw.spray('fluff', e.x + i, e.y + 3, 8, { v: 5, vy: 3, r: .12, life: 3 }); shake = .6; },
   puff() { hiss(.5, 500, .5, .4); tone(110, 190, .3, 'sine', .22); },
   sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Oh dear.'); },
-  spotted() { tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
+  stir() { tone(90, 160, .28, 'sawtooth', .1); },
+  spotted(e) { if (e.who === 'watch' && mode !== 'title') Draw.shout(e.x + 1, e.y + 2.6, ['Runaway toy!', 'Back in the box!', 'Nobody leaves!'][e.n % 3]); tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
   plug(e) { [520, 780].forEach((f, i) => tone(f, f, .14, 'square', .16, i * .08)); Draw.ring(e.x, e.y, '#16a870'); Draw.shout(e.x, e.y + 1.4, e.left ? `${e.left} to go!` : 'Unplugged!'); }, beaten(e) { tone(300, 30, 1.4, 'sawtooth', .22); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x + i - 1, e.y, 9, { v: 4, r: .22, life: 1.4 }); shake = .8; },
   catch(e) { tone(330, 520, .12, 'triangle', .26); hiss(.12, 2600, .25); Draw.ring(e.x, e.y, '#16a870'); spring -= 1; },
   fling(e) { tone(300, 760, .2, 'triangle', .28); hiss(.16, 1300, .2); for (let i = 0; i < 4; i++) Draw.streak(e.x - .6, e.y + i * .4, -2, '#d6f7e9'); },
@@ -157,7 +158,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[0, 'gggedgggggggggjgggjjjgggdddjjgdgjjdgddbdgggxbgjjgjgggegjgjbbdbgggccgdgdgjjgggbbdjggggjjgggxbbggbgggdbjbxbggggggbgggjjcgggggggg'], [1, 'ggggggjgggggggggkggjbggggdddjggggjgddddcdddddddggggbgdcggxbcbjjggggjgggjgjgddbbbjggkgdgggggbxbdbbggggggjjbddddgggbgjjcggggxbbbbgbjgbbbggbgggggggxbbggkgggggggjjdbgggggg']];
+const RUNS = [[5, 'cgggkgggggggggcgggejjjgggdjgjjdjgggggggcgbggjcgggggggbgdddgggggxjgjggjggggjggggbcbbgggggggcgggjggggggdxbgggddjdggbjgggdxbbbbbebbgbggggeggjbdbgbegjbbggbbgxkbgggggggggjjjggggggg'], [1, 'ggggcggbgggggggggggjjgggddjjjbbbxbgggjdddddedggggggggxbgjgggbgggdjgjgcgjjggjgjgggjjjjjbbjgggggggjjegjjggggxbgkgddjgggjjggjxcgcgbgbgbbgggcxgbbbbdgbbgggbggggggejbgggggbbggxggbbbbeggggggggjgjegjjjjjjgj']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -185,7 +186,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Caught in the light', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Caught in the light', watch: 'Caught by security', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
@@ -361,6 +362,7 @@ const SIGNS = {
   spring: () => ['Bounce for the high road,', 'or jump over the spring'],
   wind: () => ['The wind here pushes.', 'Green gusts lift you.'],
   slick: () => ['Satin is slippery.', 'Brake early.'],
+  watch: () => ['Guards stop runaway toys.', 'Go past while their light is off you'],
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
   rope: () => ['Jump at a loose thread to grab it.', 'Jump again to let go'],
