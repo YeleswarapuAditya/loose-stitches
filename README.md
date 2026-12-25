@@ -23,7 +23,7 @@ On a phone, use the on-screen arrows and the Dodge button. On a computer, the co
 
 Beating a level opens the next one, ten in all. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
-The toys are escaping the factory, and some of its staff mind:
+The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind:
 
 - **Patchwork Elder** (level 2) chases you.
 - **The Stitcher** (level 4) aims its needles where you're heading. Change speed or dodge.

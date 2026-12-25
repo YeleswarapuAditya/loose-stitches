@@ -41,13 +41,16 @@ const THEMES = [
     land: shelf('#4b3a3c', '#3c2e33', '#666a80', ['books', 'crate', 'jar', 'form'], ['machine', 'form', 'crate', 'yarn']) },
 ];
 const LOOK = {
-  pip: { skin: '#f4cda4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
-  baron: { skin: '#b8785a', top: '#26437a', low: '#b8785a', shoe: '#b8785a', order: ['armB', 'legB', 'legF', 'torso', 'head', 'ride', 'armF'] },
-  nan: { skin: '#eab594', top: '#e88bb0', low: '#4b3a86', shoe: '#f4f1ff', order: ['ride', 'armB', 'legB', 'torso', 'head', 'legF', 'over', 'armF'] },
-  monty: { skin: '#9c7f6c', top: '#f3e3c8', low: '#9c7f6c', shoe: '#f3e3c8', order: ['armB', 'legB', 'ride', 'legF', 'torso', 'head', 'armF'] },
-  dot: { skin: '#f7d9bd', top: '#2d8fc4', low: '#f7f4ff', shoe: '#27406e', order: ['armB', 'legB', 'legF', 'parasol', 'torso', 'head', 'ride', 'armF'] },
-  fluff: { skin: '#b67c45', top: '#8f9bb8', low: '#8f9bb8', shoe: '#7a4f28', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
+  pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
+  baron: { skin: '#b8785a', thread: '#26437a', top: '#26437a', low: '#b8785a', shoe: '#b8785a', order: ['armB', 'legB', 'legF', 'torso', 'head', 'ride', 'armF'] },
+  nan: { skin: '#eab594', thread: '#4b3a86', top: '#e88bb0', low: '#4b3a86', shoe: '#f4f1ff', order: ['ride', 'armB', 'legB', 'torso', 'head', 'legF', 'over', 'armF'] },
+  monty: { skin: '#9c7f6c', thread: '#a34d12', top: '#f3e3c8', low: '#9c7f6c', shoe: '#f3e3c8', order: ['armB', 'legB', 'ride', 'legF', 'torso', 'head', 'armF'] },
+  dot: { skin: '#f7d9bd', thread: '#27406e', top: '#2d8fc4', low: '#f7f4ff', shoe: '#27406e', order: ['armB', 'legB', 'legF', 'parasol', 'torso', 'head', 'ride', 'armF'] },
+  fluff: { skin: '#b67c45', thread: '#3d4a68', top: '#8f9bb8', low: '#8f9bb8', shoe: '#7a4f28', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
 };
+// The riders got away before anyone finished them, and a finished toy can't move. Plain cloth is a part nobody has coloured yet, and dashes are the maker's pencil marks.
+const RAW = '#f1e8d6', PENCIL = '#6d83ad';
+const UNDONE = { pip: ['laF', 'llF'], baron: ['laF', 'llF', 'uaB'], nan: ['laF', 'llF'], monty: ['laF', 'llF'], dot: ['laF', 'llF'], fluff: ['laF', 'llF', 'uaB'] };
 const seed = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const dark = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
@@ -78,21 +81,26 @@ function button(x, y, r, col, a = 0) {
 // Stuffing swells out of a fresh tear instead of appearing whole.
 const swell = (g, u) => { const k = Math.min(1, Math.max(0, (g.t - u.tornT) / .2)); return k >= 0 ? 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2 : 1; };
 function tuft(x, y, r) { if (r <= .01) return; for (let i = 0; i < 5; i++) { const a = i * 1.26; circ(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .62); fill(i % 2 ? '#fff' : '#efe6ea'); } }
-function capsule(l, w, col) { c.lineCap = 'round'; seg(0, l / 2, 0, -l / 2, dark(col, .62), w + .05); seg(0, l / 2, 0, -l / 2, col, w); c.beginPath(); c.moveTo(w * .22, l / 2); c.lineTo(w * .22, -l / 2); dash('rgba(255,255,255,.3)', .016, .05, .05); c.lineCap = 'butt'; }
+function capsule(l, w, col, thread = 'rgba(255,255,255,.3)') { c.lineCap = 'round'; seg(0, l / 2, 0, -l / 2, dark(col, .62), w + .05); seg(0, l / 2, 0, -l / 2, col, w); c.beginPath(); c.moveTo(w * .22, l / 2); c.lineTo(w * .22, -l / 2); dash(thread, .016, .05, .05); c.lineCap = 'butt'; }
+const pencil = (w = .02) => dash(PENCIL, w, .045, .035);
+// Big quick stitches that only hold two pieces together for now.
+function tack(x1, y1, x2, y2, col, n = 4, w = .045) { const dx = (x2 - x1) / n, dy = (y2 - y1) / n, d = Math.hypot(dx, dy), u = -dy / d * w, v = dx / d * w; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const x = x1 + dx * (i + .5), y = y1 + dy * (i + .5); seg(x - u - dx * .2, y - v - dy * .2, x + u + dx * .2, y + v + dy * .2, col, .024); } c.lineCap = 'butt'; }
 
 /* ---------- Rag dolls ---------- */
 function head(id, mood, t = 0) {
   const L = LOOK[id];
   if (id === 'nan') { circ(-.2, .24, .15); fill('#c9c6d4'); circ(-.2, .24, .09); line('#a5a1b6', .025); circ(-.04, .05, .29); fill('#d9d6e2'); }
   if (id === 'pip') { circ(-.07, -.01, .275); fill('#8a4a26'); }
-  if (id === 'monty') for (const x of [-.27, .2]) { circ(x, x < 0 ? .02 : .1, .11); fill(dark(L.skin, .7)); circ(x, x < 0 ? .02 : .1, .07); fill('#f3e3c8'); }
-  if (id === 'dot') { circ(-.24, .22, .15); fill('#c9581c'); circ(-.24, .22, .11); fill('#e8762c'); circ(-.05, .03, .295); fill('#c9581c'); }
+  if (id === 'monty') { circ(.2, .1, .11); fill(dark(L.skin, .7)); circ(-.27, .02, .11); fill('rgba(241,232,214,.55)'); pencil(.026); }
+  if (id === 'dot') { c.lineCap = 'round'; for (const i of [0, 1, 2]) { c.beginPath(); c.moveTo(-.26 + i * .05, -.02); c.quadraticCurveTo(-.36 + i * .06, -.16, -.27 + i * .07, -.3 + i * .03); line(i % 2 ? '#e8762c' : '#c9581c', .035); } c.lineCap = 'butt'; circ(-.24, .22, .15); fill('#c9581c'); circ(-.24, .22, .11); fill('#e8762c'); circ(-.05, .03, .295); fill('#c9581c'); }
   if (id === 'fluff') for (const x of [-.2, .16]) { circ(x, .22, .11); fill(dark(L.skin, .7)); circ(x, .22, .065); fill('#e6bf8e'); }
   circ(0, 0, .27); fill(dark(L.skin, .7)); circ(.012, .012, .252); fill(L.skin);
   c.beginPath(); c.arc(0, 0, .215, 2.2, 4.4); dash(dark(L.skin, .72), .018, .045, .04);
   if (id === 'monty' || id === 'fluff') { c.beginPath(); c.ellipse(.13, -.09, .15, .115, 0, 0, TAU); fill(id === 'monty' ? '#f3e3c8' : '#e6bf8e'); }
   else { circ(.13, -.075, .05); fill('rgba(230,70,80,.35)'); }
-  const e = [[.04, .03], [.18, .03]];
+  // One eye is sewn on. The other is still a pencil ring with the thread left hanging.
+  const e = [[.18, .03]], r0 = mood === 'scared' ? .07 : .06; circ(.03, .03, r0); fill(RAW); circ(.03, .03, r0); dash(PENCIL, .022, .045, .03);
+  for (const x of [.01, .05]) { circ(x, .03, .012); fill(L.thread); } c.lineCap = 'round'; c.beginPath(); c.moveTo(.01, .03); c.bezierCurveTo(-.04, .04, -.02, -.06, -.07, -.05); c.quadraticCurveTo(-.1, -.045, -.09, -.08); line(L.thread, .02); c.lineCap = 'butt';
   if (mood === 'dead') for (const [x, y] of e) { seg(x - .045, y - .045, x + .045, y + .045, '#22131f', .032); seg(x - .045, y + .045, x + .045, y - .045, '#22131f', .032); }
   else for (const [x, y] of e) { const r = mood === 'scared' ? .062 : .048; circ(x, y, r); fill('#22131f'); circ(x + .015, y + .018, r * .34); fill('#fff'); }
   c.beginPath();
@@ -104,25 +112,28 @@ function head(id, mood, t = 0) {
   if (id === 'pip') {
     c.beginPath(); c.arc(-.01, .09, .275, -.05, Math.PI + .05); c.closePath(); fill('#1c479c');
     c.beginPath(); c.arc(0, .1, .25, 0, Math.PI); c.closePath(); fill('#2f6fe4');
-    c.beginPath(); c.ellipse(.27, .1, .19, .05, -.08, 0, TAU); fill('#1c479c'); circ(.06, .24, .05); fill('#fff');
+    c.beginPath(); c.ellipse(.27, .1, .19, .05, -.08, 0, TAU); fill('#1c479c'); circ(.08, .24, .05); fill('#fff');
+    c.beginPath(); c.arc(-.01, .095, .262, Math.PI * .56, Math.PI); c.lineTo(-.05, .095); c.closePath(); fill(RAW); c.beginPath(); c.arc(-.01, .095, .19, Math.PI * .62, Math.PI * .96); pencil(); tack(-.053, .34, -.05, .11, L.thread, 4);
   } else if (id === 'baron') {
     c.beginPath(); c.arc(-.02, .09, .29, -.1, Math.PI + .1); c.closePath(); fill('#cf6f93'); c.beginPath(); c.arc(-.02, .1, .265, 0, Math.PI); c.closePath(); fill('#f79bbb');
-    for (const [x, y] of [[-.17, .17], [0, .28], [.12, .18], [-.04, .16]]) { circ(x, y, .032); fill('#fff'); }
-    c.translate(0, -.055); c.lineCap = 'round'; c.beginPath(); c.moveTo(.23, -.06); c.quadraticCurveTo(.08, -.03, .02, -.12); c.moveTo(.2, -.06); c.quadraticCurveTo(.3, -.05, .33, -.12); line('#3a2018', .055); c.lineCap = 'butt';
+    for (const [x, y] of [[.02, .28], [.13, .18]]) { circ(x, y, .032); fill('#fff'); } for (const [x, y] of [[-.17, .17], [-.04, .16]]) { circ(x, y, .034); dash('#8d2f55', .016, .03, .024); }
+    c.translate(0, -.055); c.lineCap = 'round'; c.beginPath(); c.moveTo(.18, -.06); c.quadraticCurveTo(.3, -.04, .34, -.13); line('#3a2018', .06); c.lineCap = 'butt'; c.beginPath(); c.moveTo(.16, -.05); c.quadraticCurveTo(.06, -.02, .01, -.11); c.quadraticCurveTo(.07, -.09, .16, -.08); dash(RAW, .02, .035, .028);
   } else if (id === 'monty') {
     c.beginPath(); c.arc(-.02, .09, .275, -.02, Math.PI + .02); c.closePath(); fill('#a34d12'); c.beginPath(); c.arc(-.02, .1, .25, .02, Math.PI - .02); c.closePath(); fill('#ff8f3f');
-    rr(-.3, .06, .56, .09, .04); fill('#f3e3c8'); c.beginPath(); c.moveTo(-.27, .105); c.lineTo(.24, .105); dash('#a34d12', .025, .03, .05); tuft(-.03, .39, .08);
+    rr(-.3, .06, .56, .09, .04); fill('#f3e3c8'); c.beginPath(); c.moveTo(-.27, .105); c.lineTo(.24, .105); dash('#a34d12', .025, .03, .05); c.beginPath(); c.arc(-.03, .4, .075, 0, TAU); pencil(.022);
   } else if (id === 'dot') {
     c.beginPath(); c.moveTo(-.28, -.04); c.quadraticCurveTo(-.3, .26, 0, .245); c.quadraticCurveTo(.25, .22, .25, .02); c.quadraticCurveTo(.12, .17, -.02, .1); c.quadraticCurveTo(-.16, .1, -.28, -.04); fill('#e8762c');
     for (const [x, y] of [[-.12, .17], [.02, .19], [.14, .15]]) seg(x - .05, y - .03, x + .03, y + .04, '#c9581c', .022);
-    poly([[-.2, .22], [-.34, .34], [-.32, .16]]); fill('#27406e'); poly([[-.2, .22], [-.06, .36], [-.05, .2]]); fill('#27406e'); circ(-.2, .23, .045); fill('#2d8fc4');
+    poly([[-.2, .22], [-.36, .36], [-.34, .14]]); fill(RAW); poly([[-.2, .22], [-.36, .36], [-.34, .14]]); pencil(); poly([[-.2, .22], [-.06, .36], [-.05, .2]]); fill('#27406e'); circ(-.2, .23, .045); fill('#2d8fc4');
   } else if (id === 'fluff') {
     c.beginPath(); c.arc(-.02, .07, .285, .1, Math.PI + .5); c.lineTo(-.1, .02); c.closePath(); fill('#56607c'); c.beginPath(); c.arc(-.02, .075, .26, .14, Math.PI + .45); c.lineTo(-.1, .04); c.closePath(); fill('#a9b4cd');
     c.beginPath(); c.arc(-.02, .075, .2, .6, 2.4); line('#e3e9f5', .035); for (const x of [-.18, -.04, .12]) { circ(x, .1, .02); fill('#56607c'); }
-    c.beginPath(); c.moveTo(-.02, .34); c.quadraticCurveTo(-.1, .56, -.38, .44); c.quadraticCurveTo(-.22, .42, -.14, .3); c.closePath(); fill('#2f6fe4');
+    c.beginPath(); c.moveTo(-.02, .34); c.quadraticCurveTo(-.1, .56, -.38, .44); c.quadraticCurveTo(-.22, .42, -.14, .3); c.closePath(); fill('rgba(241,232,214,.7)'); pencil(.024);
+    c.beginPath(); c.arc(-.02, .075, .273, .12, Math.PI * .42); c.lineTo(.05, .1); c.closePath(); fill(RAW); c.beginPath(); c.arc(-.02, .075, .2, .2, Math.PI * .38); pencil(); tack(.055, .33, .05, .11, L.thread, 4);
   } else {
     c.translate(0, -.055); c.beginPath(); c.arc(-.03, .06, .27, .55, 2.9); c.quadraticCurveTo(-.05, .1, .2, .19); fill('#d9d6e2');
-    for (const [x, y] of e) { circ(x, y, .075); line('#4b3a86', .026); }
+    for (const [x, y] of e) { circ(x, y, .078); line('#4b3a86', .028); } c.lineCap = 'round'; seg(.1, .04, .07, .05, '#4b3a86', .026);
+    c.beginPath(); c.moveTo(-.3, .16); c.bezierCurveTo(-.39, .1, -.27, .03, -.34, -.06); c.bezierCurveTo(-.38, -.12, -.29, -.15, -.32, -.21); line('#a5a1b6', .026); c.lineCap = 'butt';
   }
 }
 // Pip's legs turn the pedals in step with the back wheel. Coming off the bike, they ease into the loose rag doll.
@@ -138,13 +149,18 @@ function pedal(g, side) {
 }
 function limb(g, id, side, arm) {
   const L = LOOK[id], [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' ? L.skin : L.top) : L.low;
+  const raw = UNDONE[id], lo = raw.includes(b + side) && dark(RAW, shade), up = raw.includes(a + side) && dark(RAW, shade);
   const ride = arm ? hot.arm(g, side) : id === 'pip' ? pedal(g, side) : [];
   at(P[b + side], () => {
-    if (arm) { capsule(.32, .13, dark(col, shade)); circ(0, -.19, .09); fill(dark(L.skin, .7 * shade)); circ(0, -.185, .075); fill(dark(L.skin, shade)); }
+    if (lo) { // not coloured in yet: no shoe, no glove, just the pencil marks and the stitches holding it on
+      capsule(arm ? .32 : .4, arm ? .13 : .15, lo, PENCIL);
+      if (arm) { circ(0, -.19, .09); fill(dark(lo, .62)); circ(0, -.185, .072); fill(lo); } else { c.beginPath(); c.ellipse(.06, -.23, .15, .085, 0, 0, TAU); fill(dark(lo, .62)); c.beginPath(); c.ellipse(.06, -.22, .13, .066, 0, 0, TAU); fill(lo); }
+    }
+    else if (arm) { capsule(.32, .13, dark(col, shade)); circ(0, -.19, .09); fill(dark(L.skin, .7 * shade)); circ(0, -.185, .075); fill(dark(L.skin, shade)); }
     else { capsule(.4, .15, dark(id === 'nan' || id === 'dot' ? L.skin : col, shade)); c.beginPath(); c.ellipse(.07, -.23, .16, .085, 0, 0, TAU); fill(dark(L.shoe, .75 * shade)); c.beginPath(); c.ellipse(.07, -.215, .145, .07, 0, 0, TAU); fill(dark(L.shoe, shade)); }
     if (P[b + side].u.torn) tuft(0, .2, .1 * swell(g, P[b + side].u));
   }, ride[1]);
-  at(P[a + side], () => { capsule(arm ? .32 : .38, arm ? .15 : .19, dark(col, shade)); if (P[a + side].u.torn) tuft(0, .18, .12 * swell(g, P[a + side].u)); if (P[b + side].u.torn) tuft(0, -.18, .1 * swell(g, P[b + side].u)); }, ride[0]);
+  at(P[a + side], () => { capsule(arm ? .32 : .38, arm ? .15 : .19, up || dark(col, shade), up ? PENCIL : undefined); if (lo && !P[b + side].u.torn) { const w = arm ? .05 : .07; c.lineCap = c.lineJoin = 'round'; poly([-1, -.5, 0, .5, 1].map((x, i) => [x * w, i % 2 ? -.1 : -.15]), false); line(L.thread, .022); c.lineCap = 'butt'; c.lineJoin = 'miter'; } if (P[a + side].u.torn) tuft(0, .18, .12 * swell(g, P[a + side].u)); if (P[b + side].u.torn) tuft(0, -.18, .1 * swell(g, P[b + side].u)); }, ride[0]);
 }
 function torso(g, id) {
   const L = LOOK[id];
@@ -152,12 +168,15 @@ function torso(g, id) {
     for (const [k, x, y] of [['uaF', .05, .2], ['ulF', .02, -.28], ['uaB', -.05, .2], ['ulB', -.02, -.28], ['head', 0, .32]]) if (g.parts[k].u.torn) tuft(x, y, .13 * swell(g, g.parts[k].u));
     rr(-.21, -.33, .42, .66, .15); fill(dark(L.top, .62)); rr(-.185, -.31, .38, .63, .13); fill(L.top);
     if (id === 'baron') { c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = '#f4f1e6'; for (let y = -.3; y < .3; y += .16) c.fillRect(-.2, y, .4, .075); c.restore(); }
-    if (id === 'pip') { seg(-.17, .27, .17, -.24, '#7a4a22', .06); rr(-.24, -.3, .24, .22, .04); fill('#9a6230'); rr(-.24, -.18, .24, .1, .03); fill('#7a4a22'); }
     if (id === 'nan') for (const y of [.16, .02, -.12]) button(.13, y, .036, '#ffffff');
     if (id === 'monty') { rr(-.185, -.31, .38, .34, .1); fill(L.skin); for (const y of [.1, .2]) { c.beginPath(); c.moveTo(-.18, y); c.lineTo(.19, y); line('#ff8f3f', .05); } }
     if (id === 'dot') { c.beginPath(); c.arc(.02, .3, .16, Math.PI, 0); c.closePath(); fill('#fff'); for (const [x, y] of [[.08, .06], [-.06, -.02], [.1, -.12], [-.04, -.2]]) { circ(x, y, .03); fill('#fff'); } }
     if (id === 'fluff') { rr(-.13, -.02, .28, .28, .08); fill('#c3cde0'); circ(.01, .12, .075); fill('#2f6fe4'); rr(-.19, -.12, .39, .08, .02); fill('#5c3414'); if (g.R.armour && g.armour === false) { poly([[-.02, .27], [.06, .16], [-.02, .1], [.07, -.03]], false); line(INK, .03); } }
-    c.beginPath(); c.moveTo(-.12, -.28); c.lineTo(-.12, .28); dash('rgba(255,255,255,.35)', .016, .05, .045);
+    // The back half is plain cloth, tacked on, with a gap where the stuffing shows.
+    c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = RAW; c.fillRect(-.2, -.32, .19, .66); c.restore();
+    if (!g.parts.torso.u.burst) { for (const [y, r] of [[.17, .05], [.1, .065], [.03, .05]]) { circ(-.2, y, r); fill('#fff'); } }
+    c.lineCap = 'round'; for (const y of [.19, .1, .01]) seg(-.23, y - .02, -.13, y + .02, L.thread, .02); c.lineCap = 'butt'; tack(-.01, .3, -.01, -.29, L.thread, 6);
+    if (id === 'pip') { seg(-.17, .27, .17, -.24, '#7a4a22', .06); rr(-.24, -.3, .24, .22, .04); fill('#9a6230'); rr(-.24, -.18, .24, .1, .03); fill('#7a4a22'); }
     if (g.parts.torso.u.burst) { tuft(.02, .02, .19); tuft(.1, -.14, .12); }
   });
 }

@@ -175,7 +175,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Sewn to the belt', guard: 'Caught in the light', stamp: 'Rejected', sealer: 'Vacuum packed' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', jack: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Caught in the light', stamp: 'Rejected', sealer: 'Vacuum packed' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
