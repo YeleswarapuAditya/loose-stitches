@@ -65,6 +65,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #moves{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:18px;padding:9px 14px;border-radius:12px;font-size:14px;font-weight:600;white-space:nowrap}
 #moves div{display:flex;align-items:center;gap:8px}#moves u{width:46px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}#moves u i{display:block;height:100%;background:var(--blue);transform-origin:left}
 .touch #moves{display:none}
+#replay{position:fixed;left:calc(var(--sl) + 12px);top:calc(var(--st) + 12px);height:44px;display:flex;align-items:center;gap:9px;padding:0 16px;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(20,30,60,.14);font-weight:600;pointer-events:none}#replay svg{color:var(--blue)}#rclock{min-width:38px;font-weight:800;font-variant-numeric:tabular-nums}
+.touch #replay{height:36px;top:calc(var(--st) + 8px);padding:0 12px;font-size:14px}
 #stuck{position:absolute;left:50%;top:76px;transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:12px;white-space:nowrap}
 /* Touch buttons sit in one low row, under the track. Each also answers to touches just outside it (see under() in main.js) */
 #pad{position:absolute;inset:auto 14px 10px;height:58px;display:flex;gap:10px;touch-action:none}
@@ -206,16 +208,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   </div>
 </div>
 
+<div id="replay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.5-5.4M5 3v5h5"/></svg>Replay<span id="rclock" aria-hidden="true"></span></div>
+
 <section id="band" role="dialog" aria-labelledby="btitle" hidden><div class="in">
   <div><h2 id="btitle"></h2><p id="bsay"></p></div>
   <div><div id="track"><u></u><i></i><b></b><span></span></div><ul id="marks"></ul>
   <div id="acts"><button id="bmain"><span></span><kbd></kbd></button><button id="bretry">Retry</button><button id="blevels">Levels</button><button id="bmusic" hidden></button><button id="bsound" hidden></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=15"></script>
-<script src="sim.js?v=15"></script>
-<script src="draw.js?v=15"></script>
-<script src="race.js?v=15"></script>
-<script src="main.js?v=15"></script>
+<script src="planck.min.js?v=16"></script>
+<script src="sim.js?v=16"></script>
+<script src="draw.js?v=16"></script>
+<script src="race.js?v=16"></script>
+<script src="replay.js?v=16"></script>
+<script src="main.js?v=16"></script>
 </body>
 </html>

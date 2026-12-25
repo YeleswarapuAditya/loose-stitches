@@ -59,7 +59,7 @@ function playStep(T, i, t) {
   pluck(q + 14, .13, .3); note(pitch(T, q + 21), pitch(T, q + 21), .12, 'sine', .035, t, tuneF);
 }
 function music() {
-  if (!ac || ac.state !== 'running') return; const t = ac.currentTime, soft = mode === 'pause' || mode === 'play' && g.state === 'dead', T = TUNES[mode === 'title' ? 0 : save.level];
+  if (!ac || ac.state !== 'running') return; const t = ac.currentTime, soft = mode === 'pause' || mode === 'play' && g.state === 'dead' || mode === 'replay' && lost(), T = TUNES[mode === 'title' ? 0 : save.level];
   tuneF.frequency.setTargetAtTime(soft ? 420 : 3000, t, .08); tuneG.gain.setTargetAtTime(!save.music ? 0 : soft ? .15 : .22, t, .08);
   if (!save.music || save.mute) return; if (nextNote < t - .1) nextNote = t + .06;
   while (nextNote < t + .14) { playStep(T, step8++ % 128, nextNote); nextNote += T.beat * (step8 % 2 ? 1.08 : .92); }
@@ -70,7 +70,7 @@ const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
 const quiet = {};
 const react = {
   button(e) {
-    if (mode !== 'title') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
+    if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
   rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); if (g.state !== 'dead' || g.t - (quiet.yell ?? -9) > .4 || g.t < quiet.yell) { quiet.yell = g.t; Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); } shake = Math.max(shake, .5); },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
@@ -102,10 +102,10 @@ const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: '
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 const best = i => save.best[LEVELS[i].id];
-function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; settle(); skyline(); }
+function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.THEMES[LEVELS.indexOf(g.L)].sky[0]; }; // colours the bars around the page in Safari
-const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band'];
+const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band', 'replay'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
 // How far this try got. Saved even when the player skips the losing strip.
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
@@ -127,7 +127,17 @@ function pause() {
 const RUNS = [[0, 'gggedgggggggggjgggjjjgggdddjjgdgjjdgddbdgggxbgjjgjgggegjgjbbdbgggccgdgdgjjgggbbdjggggjjgggxbbggbgggdbjbxbggggggbgggjjcgggggggg'], [1, 'ggggggjgggggggggkggjbggggdddjggggjgddddcdddddddggggbgdcggxbcbjjggggjgggjgjgddbbbjggkgdgggggbxbdbbggggggjjbddddgggbgjjcggggxbbbbgbjgbbbggbgggggggxbbggkgggggggjjdbgggggg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
-function demo() { run = (run + 1) % RUNS.length; beat = 0; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
+function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
+
+// While the player decides what to do next, their run plays again behind the strip. After a crash the last few seconds come first, then the whole run.
+let tape, cue = null, reel = null; // cue: a showing being got ready. reel: the one on screen.
+const lost = () => !$('band').hidden && $('band').classList.contains('lose'), bail = () => { if (g.alive()) tape.bail(); g.eject(); };
+function rerun() {
+  if (reel?.over && !cue) cue = new Replay.Reel(tape);
+  const settled = performance.now() - bandAt > 900; // the real crash gets to finish smoothly first
+  if (!cue?.wind(settled ? 10 : 4) || !settled) return;
+  reel = cue; cue = null; g = reel.g; mode = 'replay'; settle(); $('replay').hidden = false;
+}
 
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
@@ -149,6 +159,7 @@ function purse() {
 }
 function finish() {
   if (Race.room && g.state === 'dead') return play();
+  if (tape.ok && !Race.room) cue = new Replay.Reel(tape, g.state === 'dead' ? 5 : 0);
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
@@ -240,8 +251,8 @@ $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels')
 $('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
 $('again').onclick = play; $('pause').onclick = () => mode === 'pause' ? resume() : pause();
-$('bail').onclick = () => { if (mode === 'play' && !waiting()) g.eject(); $('bail').blur(); };
-$('stuck').onclick = () => { g.attached ? g.eject() : play(); $('stuck').blur(); };
+$('bail').onclick = () => { if (mode === 'play' && !waiting()) bail(); $('bail').blur(); };
+$('stuck').onclick = () => { g.attached ? bail() : play(); $('stuck').blur(); };
 $('mute').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
 $('bsound').onclick = $('mute').onclick;
 $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
@@ -266,12 +277,12 @@ addEventListener('keydown', e => {
   if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
-  if (!$('band').hidden) { if (yes || (plain && g.state === 'dead' && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
+  if (!$('band').hidden) { if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
   const k = MAP[e.code]; if (skip() && (yes || plain && k === 'jump')) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); size(); }
   if (e.repeat && k !== 'eject') return;
-  if (k === 'eject') { if (!e.repeat && !waiting()) g.eject(); } else { held[k] = 1; pressed(k); }
+  if (k === 'eject') { if (!e.repeat && !waiting()) bail(); } else { held[k] = 1; pressed(k); }
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; if (k) held[k] = 0; });
 // The touch button nearest to a finger, within a thumb's width of it, so the buttons can be small and still easy to hit
@@ -282,10 +293,10 @@ function under(e) {
 }
 addEventListener('pointerdown', e => {
   wake(); if (e.pointerType === 'touch' && !touch) { touch = true; labels(); size(); }
-  if (mode === 'play' && g.state === 'dead' && !$('band').hidden && e.target === cv && performance.now() - bandAt > 250) { e.preventDefault(); return play(); }
+  if (lost() && e.target === cv && performance.now() - bandAt > 250) { e.preventDefault(); return play(); }
   const k = e.target === cv || e.target.closest?.('#pad') ? under(e) : ''; if (skip() && (k === 'jump' || !k && e.target === cv)) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
-  if (k === 'eject' && !waiting()) g.eject(); fingers.set(e.pointerId, k); pressed(k); paint();
+  if (k === 'eject' && !waiting()) bail(); fingers.set(e.pointerId, k); pressed(k); paint();
 });
 addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); pressed(k); paint(); } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n === 'pointerup') wake(); if (fingers.delete(e.pointerId)) paint(); });
@@ -342,9 +353,10 @@ function feel(fall) {
     if (w.j && (skid ? g.t % .05 < DT : vx > 6 && g.t % .11 < DT)) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
   } else flying += DT;
 }
-function advance(dt) { hush = mode === 'title'; move(dt); hush = false; }
+function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
 function move(dt) {
   const real = dt; open = Math.min(1, open + dt / .42);
+  if (cue || reel) rerun();
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
   if (slowT < slowFor) { const k = slowT / slowFor, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; slowT += dt; dt *= 1 - slowBy * ease(k / .12) * ease((1 - k) / .55); }
   for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k) || taps.has(k)) ? 1 : 0;
@@ -354,7 +366,8 @@ function move(dt) {
   while (acc >= DT) {
     acc -= DT;
     if (mode === 'title') { const now = PUSH[RUNS[run][1][beat++ / 12 | 0]] || ['back']; for (const k of ['go', 'back', 'left', 'right', 'jump', 'duck', 'dodge']) g.input[k] = now.includes(k) ? 1 : 0; }
-    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall);
+    if (mode === 'replay') { reel.feed(); if (reel.near) slowdown(.55, 1.1); } else if (mode === 'play') tape.note(g);
+    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') tape.check(g);
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
     if (g.jet && g.R.jet !== 'float') { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
@@ -384,7 +397,7 @@ function rolling() {
   if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
   rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.2, v * .016) : Math.min(.05, v * .003), t, .04);
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode === 'menu' || mode === 'title' ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, LEVELS.indexOf(g.L)); if (mode === 'play' || mode === 'pause') hud(); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode === 'menu' || mode === 'title' || mode === 'replay' ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, LEVELS.indexOf(g.L)); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
