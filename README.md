@@ -24,6 +24,10 @@ A coin pays 5 the first time you ever grab it and 1 after that, and you keep it 
 
 To look at every level and rider without earning them, add `?preview` to the address.
 
+## Replays
+
+After a crash or a finish, the run plays again behind the choices: the last few seconds first if you crashed, then the whole run. Retry, next level and quit work straight away. Races have no replays. A replay is the recorded key presses run through the physics again, so `sim.js` has to stay repeatable: no `Math.random` and no clock time in it.
+
 ## Races
 
 Press **Race a friend** on the title screen to race two to four riders, each on their own device. One player starts a race and shares the link or the five-letter code. The first over the line wins, or whoever got furthest after three minutes. Riders can see each other but can't touch.
@@ -35,6 +39,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `index.html`: page, menus and styles
 - `main.js`: controls, sound and menus
 - `race.js`: online races
+- `replay.js`: records and replays runs
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
 - `sim.js`: physics and levels
 - `draw.js`: art
