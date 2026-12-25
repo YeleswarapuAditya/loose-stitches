@@ -13,12 +13,23 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | Down | Duck, or drop fast in mid-air |
 | Shift | Dodge |
 | Z | Bail out |
+| P or Esc | Pause: restart, levels, sound, bail out |
+| R | Restart |
+| H | Show or hide the controls |
 
-On a phone, use the on-screen buttons.
+On a phone, use the on-screen buttons. The controls are named on screen until you have used each one a few times, and Show controls in the pause menu brings them back.
 
 ## Levels, coins and riders
 
 Five levels are open from the start. Finishing all five opens five more. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away.
+
+The toys are escaping the factory, and some of its staff mind:
+
+- **Patchwork Elder** (level 2) chases you.
+- **The Stitcher** (level 4) aims its needles where you're heading. Change speed or dodge.
+- **The Inspector** (level 6) stamps anything that moves fast while the eye is open. Slow right down.
+- **The Night Guard** (level 8) sweeps a torch along the floor. Duck behind a crate.
+- **The Vacuum Sealer** (level 10) blocks the way out until you pull its three plugs. It gets faster with each one.
 
 A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
 
@@ -43,6 +54,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
 - `sim.js`: physics and levels
 - `draw.js`: art
+- `villains.js`: art for the villains
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
 
