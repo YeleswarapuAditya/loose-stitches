@@ -129,14 +129,14 @@ function play() {
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
-function menu() { over = false; look = -1; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
+function menu() { over = false; look = -1; asked = null; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
 function resume() { mode = 'play'; show('hud'); }
 let seen = 0, coinsTill = 0; // the coin count shows for a moment after each coin
 function pause() {
   if (mode !== 'play' || (g.state !== 'play' && !Race.room)) return; mode = 'pause'; release();
-  if (Race.room) return band('', 'Still racing', 'The race carries on without you while this is open.', 'Keep going', 'P', resume, { quit: 'Leave race' });
-  band('', 'Paused', `${g.got} of ${g.L.nButtons} coins, ${g.time.toFixed(1)} seconds.`, 'Keep going', 'P', resume);
+  if (Race.room) return band('', 'Still racing', 'The race carries on without you while this is open.', 'Resume', 'P', resume, { quit: 'Leave race' });
+  band('', 'Paused', `${g.got} of ${g.L.nButtons} coins, ${g.time.toFixed(1)} seconds.`, 'Resume', 'P', resume);
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
@@ -158,7 +158,8 @@ function rerun() {
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bail').hidden = !g.attached || waiting(); $('bhelp').hidden = !save.help && !lesson.plain && (touch || g.t <= 20); // already showing $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bail').hidden = !g.attached || waiting(); $('bhelp').hidden = !save.help && !lesson.plain && (touch || g.t <= 20); // no need to offer what is already on screen
+  $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
     const [u, i, n, s] = $('track').children, put = (e, p) => { e.style.left = p + '%'; e.style.transform = `translateX(-${p}%)`; };
@@ -222,7 +223,7 @@ $('share').onclick = async () => {
   try { await navigator.clipboard.writeText(url); say('Copied'); } catch { say('Use the code'); }
 };
 function lobby() {
-  const r = Race.room; $('room').hidden = !r; $('mhead').textContent = r ? 'Race' : 'Ride and level'; $('play').disabled = false; $('play').textContent = 'Start'; if (!r) return;
+  const r = Race.room; $('room').hidden = !r; $('mhead').textContent = r ? 'Leave race' : 'Main menu'; $('play').disabled = false; $('play').textContent = 'Start'; if (!r) return;
   $('code').textContent = r.code; if ($('share').textContent !== 'Copied') $('share').textContent = touch ? 'Send link' : 'Copy link';
   $('players').innerHTML = r.players.map(p => `<li><i style="background:${Race.PLAYERS[p.id].col}"></i>${Race.PLAYERS[p.id].name}<span>${p.id === r.me ? 'you, ' : ''}${RIDERS[p.rider].name}${p.wins ? `, ${p.wins} won` : ''}</span></li>`).join('');
   const wait = r.racing ? 'You\'re in the next race' : r.players.length < 2 ? 'Waiting for another rider' : r.host ? '' : 'Waiting for Blue to start';
@@ -243,16 +244,26 @@ function raceTick() {
 function drawMenu() {
   const at = look >= 0 ? look : save.rider;
   $('purse').lastElementChild.textContent = save.coins; $('purse').setAttribute('aria-label', `${save.coins} coins`);
-  $('riders').innerHTML = RIDERS.map((r, i) => { const own = mineToRide(i); return `<button data-r="${i}" class="${own ? '' : 'shut'}" aria-pressed="${i === at}"><canvas width="140" height="140"></canvas>${r.name}<small>${own ? r.ride : `<i class="coin"></i>${r.cost}`}</small></button>`; }).join('');
+  $('riders').innerHTML = RIDERS.map((r, i) => { const own = mineToRide(i); return `<button data-r="${i}" class="${own ? '' : 'shut'}" aria-label="${r.name}${own ? '' : `, ${r.cost} coins`}" aria-pressed="${i === at}"><canvas width="140" height="140"></canvas>${own ? '' : `<small><i class="coin"></i>${r.cost}</small>`}</button>`; }).join('');
   document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
-  $('tip').textContent = RIDERS[at].tip;
-  const all = more() || Race.room?.level >= FIRST; $('levels').className = all ? 'many' : ''; $('locked').hidden = all; $('locked').lastElementChild.textContent = `Finish all five to open ${LEVELS.length - FIRST} more. ${done5()} of ${FIRST} done.`;
-  $('levels').innerHTML = LEVELS.slice(0, all ? LEVELS.length : FIRST).map((l, i) => { const b = best(i), n = save.tries[l.id]; return `<button data-l="${i}" aria-pressed="${i === save.level}"><i style="background:${Draw.THEMES[i].edge}">${i + 1}</i><span>${l.name}</span><small>${b ? b.t.toFixed(1) + 's' + (b.all && b.whole ? ', perfect' : '') : n ? 'Not beaten yet' : all ? 'Not tried yet' : l.blurb}</small></button>`; }).join('');
-  lobby();
+  $('levels').innerHTML = LEVELS.map((l, i) => { const open = opened(i), { sky, edge, soil } = Draw.THEMES[i]; return `<button data-l="${i}" class="${open ? '' : 'shut'}" aria-label="Level ${i + 1}${open ? '' : ', locked'}" aria-pressed="${i === (peeking() ? asked : save.level)}" style="background:linear-gradient(${sky[0]},${sky[2]} 66%,${edge} 66% 74%,${soil[0]} 74%)">${open ? i + 1 : LOCK}</button>`; }).join('');
+  about(); lobby();
   if (look >= 0) { const r = RIDERS[look], short = r.cost - save.coins; $('play').disabled = short > 0; $('play').textContent = short > 0 ? `${r.name} needs ${short} more ${short === 1 ? 'coin' : 'coins'}` : `Unlock ${r.name} for ${r.cost} coins`; }
+  else if (peeking()) { $('play').disabled = true; $('play').textContent = 'Locked'; }
+}
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+let asked = null; // what was clicked last: a level's number, 'rider', or nothing yet
+const opened = i => openTo(i) || Race.room?.level === i, peeking = () => typeof asked === 'number' && !opened(asked);
+function about() {
+  const [head, text] = $('about').children, r = RIDERS[look >= 0 ? look : save.rider], tell = (a, b) => { head.textContent = a; text.textContent = b; };
+  if (asked === 'rider') return tell(r.name, `${r.ride}. ${r.tip}`);
+  if (asked === null) return tell(`Level ${save.level + 1}`, `Riding as ${r.name}. ${touch ? 'Tap' : 'Click'} a level or a rider to see more.`);
+  if (peeking()) return tell(`Level ${asked + 1} is locked`, `Finish levels 1 to ${FIRST} to open it. ${done5()} of ${FIRST} done.`);
+  const l = LEVELS[save.level], b = best(save.level), n = save.tries[l.id] || 0, count = `${n} ${n === 1 ? 'try' : 'tries'}`;
+  tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'} in ${b.t.toFixed(1)} seconds${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}`);
 }
 $('riders').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.r;
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.r; asked = 'rider';
   if (mineToRide(i)) { look = -1; save.rider = i; keep(); } else look = i;
   load(); drawMenu(); if (look < 0) Race.rider(i); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[i].focus({ preventScroll: true });
 };
@@ -261,7 +272,11 @@ function buy() {
   save.coins -= r.cost; save.owned.push(r.id); save.rider = look; look = -1; keep(); load(); drawMenu(); Race.rider(save.rider);
   [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .2, i * .08)); const p = g.ch.getPosition(); Draw.spray('scrap', p.x, p.y + 2.4, 40, { v: 5, vy: 3, r: .1, life: 2.4, cols: SCRAPS });
 }
-$('levels').onclick = e => { const b = e.target.closest('button'); if (b) { save.level = +b.dataset.l; keep(); load(); drawMenu(); Race.level(save.level); wake(); tone(500, 700, .1, 'triangle', .2); $('levels').children[save.level].focus({ preventScroll: true }); } };
+$('levels').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const i = asked = +b.dataset.l; look = -1;
+  if (opened(i)) { save.level = i; keep(); Race.level(i); }
+  load(); drawMenu(); wake(); tone(...(opened(i) ? [500, 700] : [220, 160]), .1, 'triangle', .2); $('levels').children[i].focus({ preventScroll: true });
+};
 $('play').onclick = () => { if ($('play').disabled) return; wake(); if (look >= 0) return buy(); landscape(); Race.room ? Race.start() : play(); };
 $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
 $('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
