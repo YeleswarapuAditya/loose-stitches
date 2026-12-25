@@ -204,7 +204,7 @@ const SHIFTS = {
 };
 // The torch: where it's held, how far it shines, and the angles of its lower and upper edge. Then the light around the guard's boots.
 const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: 1, len: 2.4, down: -.8, up: .05 }, POOL = { x: 1.15, w: 1.1, h: .95 };
-const GRAB = .24; // how long the claw takes to come down
+const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
 const FLATTENS = { press: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
   constructor(level, rider) {
@@ -653,10 +653,10 @@ class Game {
     this.unhook(); this.state = 'dead'; this.why = 'caught'; this.endT = this.t; this.dodge = 0; const p = this.parts.torso.getPosition(), q = (this.attached ? this.ch : this.parts.torso).getPosition(); this.spot = { x: q.x, y: q.y }; this.emit('dead', p.x, p.y, { why: 'caught' });
   }
   get nabbed() { return this.why === 'caught' ? this.t - this.endT : -1; } // seconds since the light caught you, or -1
-  hoist() {
-    const s = this.nabbed, list = this.connected; if (s < GRAB) { for (const b of list) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .8, Math.min(v.y, 1))); } return; }
+  hoist() { // in a race you are riding again in under a second, so there the claw pulls straight up
+    const s = this.nabbed, list = this.connected, hang = this.regrow ? GRAB : HANG; if (s < GRAB) { for (const b of list) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .8, Math.min(v.y, 1))); } return; }
     if (s - DT < GRAB) { const p = this.parts.torso.getPosition(); this.emit('clamp', p.x, p.y); }
-    const up = s > 2.5 ? 0 : Math.min(13, (s - GRAB) * 26), sway = Math.sin((s - GRAB) * 9) * .5 * Math.exp(-(s - GRAB) * 2), firm = [this.attached && this.ch, this.parts.torso, this.parts.head];
+    const up = s > GONE ? 0 : s < hang ? Math.min(.6, (s - GRAB) * 2.4) : Math.min(12, .6 + (s - hang) * (this.regrow ? 26 : 14)), sway = Math.sin((s - GRAB) * 5) * .35 * Math.exp(-(s - GRAB) * 1.6), firm = [this.attached && this.ch, this.parts.torso, this.parts.head];
     for (const b of list) { this.filter(b, -1, 1, 0); const v = b.getLinearVelocity(), k = firm.includes(b) ? 1 : .4; b.setLinearVelocity(V(v.x + (sway - v.x) * k, v.y + (up - v.y) * k)); b.setAngularVelocity(b.getAngularVelocity() * .9); }
   }
   // The crash itself. The try is already over, so none of this changes how a level plays.
@@ -867,5 +867,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT, POOL };
+root.Sim = { PIECES, RIDERS, LEVELS, Game, groundAt, DT, POOL, GRAB, GONE };
 })(typeof window !== 'undefined' ? window : globalThis);
