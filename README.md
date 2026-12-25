@@ -23,9 +23,10 @@ On a phone, use the on-screen arrows and the Dodge button. On a computer, the co
 
 Beating a level opens the next one, ten in all. Expect ground that isn't there, presses with no warning, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
-The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind:
+The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 
 - **Patchwork Elder** (level 2) chases you.
+- **The Chief Toy** (level 3) runs faster than you do, but has to freeze whenever the guard's torch passes. Stay out of the torch yourself: dodge, or duck behind a crate.
 - **The Stitcher** (level 4) aims its needles where you're heading. Change speed or dodge.
 - **The Inspector** (level 6) stamps anything that moves fast while the eye is open. Slow right down.
 - **The Night Guard** (level 8) sweeps a torch along the floor. Duck behind a crate.

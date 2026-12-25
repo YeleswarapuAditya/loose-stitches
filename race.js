@@ -2,7 +2,7 @@
 // The player who opened the race (seat 0) is in charge of the start, the clock and the result, and passes everyone's position on.
 {
 const { RIDERS, LEVELS } = Sim;
-const VERSION = 5, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
+const VERSION = 6, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so a code never spells anything
 const PLAYERS = [{ name: 'Blue', col: '#2f6fe4' }, { name: 'Purple', col: '#8b4fd0' }, { name: 'Orange', col: '#e8701a' }, { name: 'Pink', col: '#d9488f' }];
 const PARTS = ['torso', 'head', 'uaF', 'laF', 'ulF', 'llF', 'uaB', 'laB', 'ulB', 'llB'];

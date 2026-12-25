@@ -1,4 +1,4 @@
-// Loose Stitches: how the four later villains are painted. Draw hands over its pens; what the villains do is in sim.js.
+// Loose Stitches: how the factory's staff are painted. Draw hands over its pens; what the villains do is in sim.js.
 const Villains = pen => {
   const TAU = Math.PI * 2, { INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, fill, line, dash, circ, rr, poly, seg, now } = pen, SKIN = '#d9a27c', BAND = '#c9d6e6';
   let c;
@@ -81,6 +81,46 @@ const Villains = pen => {
     poly([[gx, h + .2], [gx, h - .2], [u.spot - u.r, y], [u.spot + u.r, y]]); fill(k); c.beginPath(); c.ellipse(u.spot, y + .02, u.r, .2, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.8)' : 'rgba(255,244,196,.75)'); circ(gx, h, .26); fill('#fffbe6');
     for (const q of g.crates) { c.globalAlpha = .5; rr(q.x - 1.1, q.y + 1.45, 2.2, .06, .03); fill(GREEN); c.globalAlpha = 1; }
   }
+  // The Chief Toy: ninety-nine per cent finished, and very proud of the ninety-nine. One seam is left open on purpose, with the needle still in it.
+  function chief(u, g, t) {
+    if (!u.met) return; const y = pen.ground(g.L, u.x), still = g.t - u.froze < 1, x = u.px + (u.x - u.px) * pen.alpha; u.stiff = (u.stiff || 0) + ((still ? 1 : 0) - (u.stiff || 0)) * .35;
+    const k = u.stiff, a = x * .95 * (1 - k), run = Math.sin(a) * (1 - k), bob = Math.abs(Math.cos(a)) * .16 * (1 - k), FUR = '#f7efe2', SHADE = '#d9cbb8', NAVY = '#2c3f78', DEEP = '#1c2a55', SATIN = '#e9ecfb';
+    const out = (col, w = .11) => { c.save(); c.lineJoin = 'round'; line(INK, w * 2); c.restore(); fill(col); };
+    const leg = (px, s, col, boot) => { c.save(); c.translate(px, 1.25 + bob); c.rotate(s * .7); rr(-.27, -1.05, .54, 1.2, .24); out(col); rr(-.3, -1.22, .92, .46, .2); out(boot); c.restore(); };
+    const arm = (px, py, th, col) => { c.save(); c.translate(px, py); c.rotate(th); rr(-.22, -1.25, .44, 1.4, .22); out(col); rr(-.24, -1.02, .48, .2, .06); fill(SATIN); circ(0, -1.3, .27); out('#fff'); c.restore(); };
+    c.save(); c.translate(x, y); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
+    if (k > .05) { // for sale: the card it would have been sold on
+      c.save(); c.globalAlpha = k; c.translate(0, 0); rr(-1.75, .02, 3.5, 5.35 * k, .18); fill('rgba(255,255,255,.3)'); line('rgba(255,255,255,.95)', .07); c.restore();
+    }
+    leg(-.28, -run, SHADE, DEEP); arm(-.5, 2.75 + bob, -.35 - run * .5 - k * 1.65, NAVY);
+    c.save(); c.translate(0, bob); c.rotate(-.1 * (1 - k));
+    c.beginPath(); c.moveTo(-.62, 1.05); c.quadraticCurveTo(-.95, 2, -.6, 3.05); c.lineTo(.6, 3.05); c.quadraticCurveTo(.95, 2, .62, 1.05); c.closePath(); out(NAVY); c.save(); c.clip();
+    c.fillStyle = SATIN; c.fillRect(-.16, 1, .9, 2.2); c.fillStyle = NAVY; c.fillRect(.5, 1, .5, 2.2); poly([[-.95, 2.75], [-.6, 3.15], [1, 1.75], [.8, 1.35]]); fill('#8fa6e8'); poly([[-.95, 2.75], [.8, 1.35]], false); dash('#fff', .035, .1, .08); c.restore();
+    for (const yy of [1.45, 1.8]) { circ(.2, yy, .075); fill(DEEP); }
+    c.lineCap = 'round'; for (let i = 0; i < 4; i++) seg(-.74, 1.55 + i * .22, -.52, 1.62 + i * .22, '#fff', .045); c.beginPath(); c.moveTo(-.63, 2.4); c.quadraticCurveTo(-1.15, 2.2, -1.12, 1.75 + Math.sin(t * 6) * .06); line('#fff', .045); seg(-1.12, 1.78, -1.04, 1.38, INK, .1); seg(-1.12, 1.78, -1.04, 1.38, STEEL2, .05); // the last seam
+    // The head: a show rabbit, ears pressed, smile fixed
+    c.translate(.08, 3.72);
+    for (const [ex, er, col] of [[-.3, .2, SHADE], [.14, .06, FUR]]) { c.save(); c.translate(ex, .55); c.rotate(er * (1 - k) + (1 - k) * .3 + Math.sin(a * 2) * .06); rr(-.21, -.2, .42, 1.5, .21); out(col); rr(-.1, .05, .2, 1.08, .1); fill('#e9b9bd'); c.restore(); }
+    c.beginPath(); c.ellipse(0, 0, .86, .78, 0, 0, TAU); out(FUR); circ(.62, -.24, .2); fill('#f0b9b5'); circ(-.3, -.24, .17); fill('#f0b9b5');
+    for (const [ex, er] of [[-.02, .19], [.5, .17]]) { circ(ex, .12, er); fill(INK); circ(ex + .06, .19, er * .36); fill('#fff'); circ(ex - .05, .04, er * .18); fill('#fff'); seg(ex - .13, .42, ex + .13, .45, SHADE, .07); }
+    c.beginPath(); c.ellipse(.36, -.12, .1, .07, 0, 0, TAU); fill('#d98a92'); c.beginPath(); c.moveTo(-.12, -.27); c.quadraticCurveTo(.3, -.72, .68, -.25); c.closePath(); fill(INK); c.beginPath(); c.moveTo(-.04, -.3); c.quadraticCurveTo(.3, -.46, .6, -.29); c.closePath(); fill('#fff');
+    poly([[-.02, -.74], [-.42, -.55], [-.42, -.98]]); out('#8fa6e8', .06); poly([[.02, -.74], [.42, -.55], [.42, -.98]]); out('#8fa6e8', .06); circ(0, -.76, .12); out(SATIN, .05);
+    c.restore();
+    leg(.22, run, FUR, DEEP); arm(.5, 2.75 + bob, .75 + run * .45 + k * 1.3, NAVY); c.lineCap = 'butt';
+    if (u.done || k > .6) { c.save(); c.translate(1.05, 3.05); c.rotate(Math.sin(t * 3) * .12); seg(0, .5, 0, 0, '#fff', .04); rr(-.5, -.75, 1, .75, .1); fill(INK); rr(-.43, -.68, .86, .61, .07); fill('#fff7ea'); tag(0, -.37, u.done ? 'SOLD' : 'NEW', .3, NAVY); c.restore(); }
+    c.restore();
+  }
+  // The lights go down behind everything while it hunts, and the guard's torch looks in from somewhere above
+  function dusk(u, g, x0, x1) {
+    u.dim = (u.dim || 0) + ((u.met && (!u.done || g.t - u.done < 2.5) ? 1 : 0) - (u.dim || 0)) * .06; if (u.dim < .01) return;
+    c.globalAlpha = .52 * u.dim; c.fillStyle = '#0a1024'; c.fillRect(x0 - 3, g.parts.torso.getPosition().y - 40, x1 - x0 + 6, 80); c.globalAlpha = 1;
+  }
+  function torch(u, g) {
+    if (u.spot === null || !(u.dim > .01)) return; c.globalAlpha = u.dim;
+    const y = pen.ground(g.L, u.spot), hx = u.spot + 7, hy = y + 15, hot = u.seen > 0, k = c.createLinearGradient(hx, hy, u.spot, y);
+    k.addColorStop(0, hot ? 'rgba(255,120,90,.7)' : 'rgba(255,240,180,.6)'); k.addColorStop(1, hot ? 'rgba(255,80,60,.5)' : 'rgba(255,240,175,.46)'); poly([[hx - .4, hy], [hx + .4, hy], [u.spot + u.r, y], [u.spot - u.r, y]]); fill(k);
+    c.beginPath(); c.ellipse(u.spot, y + .02, u.r, .2, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.85)' : 'rgba(255,246,205,.85)'); c.globalAlpha = 1;
+  }
   // Packing crates stand in front of the rider, who ducks down behind them
   function crate(q, hid) {
     c.save(); c.translate(q.x, q.y); c.globalAlpha = hid ? .72 : 1; rr(-1.25, -.05, 2.5, 1.5, .08); fill(INK); for (let i = 0; i < 3; i++) { rr(-1.16, .03 + i * .46, 2.32, .4, .04); fill(i % 2 ? '#a8713f' : '#bb8450'); } rr(-1.16, .03, .3, 1.32, .04); fill('#8a5a30'); rr(.86, .03, .3, 1.32, .04); fill('#8a5a30');
@@ -125,8 +165,9 @@ const Villains = pen => {
 
   const each = (g, x0, x1, f) => { for (const u of g.villains) if (u.x0 < x1 + 6 && u.x0 + u.w > x0 - 6) f(u); }, body = (g, u) => g.traps.find(b => b.u === u);
   return {
-    behind(ctx, g, t, x0, x1) { c = ctx; each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
+    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief') dusk(u, g, x0, x1); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'chief') chief(u, g, t); if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
     front(ctx, g, t, x0, x1) { c = ctx; each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
+    torch(ctx, g) { c = ctx; for (const u of g.villains) if (u.k === 'chief') torch(u, g); },
     light(ctx, g, t, x0, x1) { c = ctx; each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } }); },
   };
 };
