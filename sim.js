@@ -203,7 +203,7 @@ const SHIFTS = {
   start: [[0, .3], [-1, 1.1], [1, .5], [0, .3]], // a light sleeper: wakes once when somebody comes near, with the torch down low
 };
 // The torch: where it's held, how far it shines, and the angles of its lower and upper edge. Then the light around the guard's boots.
-const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: 1, len: 2.6, down: -1.2, up: .05 };
+const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: .8, len: 3.3, down: -.45, up: .12 };
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
 const FLATTENS = { press: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
@@ -326,7 +326,7 @@ class Game {
   // The Night Guard sweeps a torch along the floor, and doubles back. Duck behind a crate, or dodge through the light.
   add_guard(i) { this.villains.push({ k: 'guard', x0: i.x, y0: i.y, w: i.w, sp: i.sp, r: 2.2, spot: i.x + i.w, seen: 0 }); }
   // Security guards nod off, or turn this way and that. Go past while it's dark, or dodge through the light. A light sleeper's torch lies low enough to jump.
-  add_watch(i) { const beats = SHIFTS[i.as], low = i.as === 'start'; this.watches.push({ x: i.x, y: i.y, beats, len: beats.reduce((n, b) => n + b[1], 0), near: low ? 9.2 : 0, reach: low ? 3.5 : 4.1, low, cone: low ? LOW : TALL, hatch: i.hatch, ph: i.ph || 0, t0: -99, f: 0, tilt: 0, seen: 0 }); }
+  add_watch(i) { const beats = SHIFTS[i.as], low = i.as === 'start'; this.watches.push({ x: i.x, y: i.y, beats, len: beats.reduce((n, b) => n + b[1], 0), near: low ? 10 : 0, reach: low ? 4 : 4.1, low, cone: low ? LOW : TALL, hatch: i.hatch, ph: i.ph || 0, t0: -99, f: 0, tilt: 0, seen: 0 }); }
   // Where a guard's torch points at time t, from -1 to 1. Turning takes a moment, and the light is shortest halfway round.
   gaze(u, t = this.t) {
     let s = u.near ? t - u.t0 : (t + u.ph) % u.len, was = u.near ? 0 : u.beats[u.beats.length - 1][0]; if (s >= u.len) return 0;

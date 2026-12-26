@@ -85,7 +85,7 @@ const Villains = pen => {
     circ(0, 0, .44); fill(INK); circ(0, 0, .37); fill(SKIN); circ(.38, -.05, .12); fill(INK); circ(.37, -.05, .08); fill('#c98566');
     if (nod > .5) { seg(.08, .02, .28, .02, INK, .05); } else { circ(.18, .05, .09); fill('#fff'); circ(.21, .05, .05); fill(INK); }
     c.beginPath(); c.arc(-.02, .14, .46, 0, Math.PI); c.closePath(); line(INK, .1); fill(DEEP); rr(-.06, .1, .74, .12, .05); fill(INK); circ(.14, .38, .08); fill('#d8b04a'); c.restore();
-    const tip = up > .5 && u.tilt || 0, hy = u.low ? 1 : 1.75 - nod * .75 + Math.sin(tip) * .44, hx = u.low ? .5 : .62 - nod * .15 + (1 - Math.cos(tip)) * .44; // the torch turns about its lamp, where the light starts
+    const tip = up > .5 && u.tilt || 0, hy = u.low ? u.cone.y : 1.75 - nod * .75 + Math.sin(tip) * .44, hx = u.low ? .5 : .62 - nod * .15 + (1 - Math.cos(tip)) * .44; // the torch turns about its lamp, where the light starts
     seg(-.1, 1.85, hx - .1, hy, INK, .34); seg(-.1, 1.85, hx - .1, hy, BLUE, .22);
     c.save(); c.translate(hx, hy); c.rotate(-nod * 1.1 - tip); rr(-.16, -.1, .46, .2, .05); fill(INK); poly([[.28, -.1], [.46, -.18], [.46, .18], [.28, .1]]); fill(up > .5 ? '#fff3b8' : STEEL2); c.restore(); circ(hx - .04, hy, .14); fill(INK); circ(hx - .04, hy, .09); fill(SKIN);
     c.restore(); if (u.hatch) { rr(u.x - .8, u.y - .05, 1.6, .95, .06); fill(INK); for (let i = 0; i < 3; i++) { rr(u.x - .7, u.y + .06 + i * .27, 1.4, .17, .04); fill(i % 2 ? '#5d7f82' : '#6d9194'); } }
