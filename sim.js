@@ -203,7 +203,7 @@ const SHIFTS = {
   start: [[0, .3], [-1, 1.1], [1, .5], [0, .3]], // a light sleeper: wakes once when somebody comes near, with the torch down low
 };
 // The torch: where it's held, how far it shines, and the angles of its lower and upper edge. Then the light around the guard's boots.
-const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: 1, len: 2.4, down: -.8, up: .05 }, POOL = { x: 1.15, w: 1.1, h: .95 };
+const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: 1, len: 2.6, down: -1.2, up: .05 };
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
 const FLATTENS = { press: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
@@ -326,17 +326,22 @@ class Game {
   // The Night Guard sweeps a torch along the floor, and doubles back. Duck behind a crate, or dodge through the light.
   add_guard(i) { this.villains.push({ k: 'guard', x0: i.x, y0: i.y, w: i.w, sp: i.sp, r: 2.2, spot: i.x + i.w, seen: 0 }); }
   // Security guards nod off, or turn this way and that. Go past while it's dark, or dodge through the light. A light sleeper's torch lies low enough to jump.
-  add_watch(i) { const beats = SHIFTS[i.as], low = i.as === 'start'; this.watches.push({ x: i.x, y: i.y, beats, len: beats.reduce((n, b) => n + b[1], 0), near: low ? 8 : 0, reach: low ? 3.2 : 4.1, low, cone: low ? LOW : TALL, hatch: i.hatch, ph: i.ph || 0, t0: -99, f: 0, seen: 0 }); }
+  add_watch(i) { const beats = SHIFTS[i.as], low = i.as === 'start'; this.watches.push({ x: i.x, y: i.y, beats, len: beats.reduce((n, b) => n + b[1], 0), near: low ? 9.2 : 0, reach: low ? 3.5 : 4.1, low, cone: low ? LOW : TALL, hatch: i.hatch, ph: i.ph || 0, t0: -99, f: 0, tilt: 0, seen: 0 }); }
   // Where a guard's torch points at time t, from -1 to 1. Turning takes a moment, and the light is shortest halfway round.
   gaze(u, t = this.t) {
     let s = u.near ? t - u.t0 : (t + u.ph) % u.len, was = u.near ? 0 : u.beats[u.beats.length - 1][0]; if (s >= u.len) return 0;
     for (const [f, d] of u.beats) { if (s < d) { const k = Math.min(1, s / .3); return was + (f - was) * k * k * (3 - 2 * k); } s -= d; was = f; } return was;
   }
-  // The cone of light: narrow at the torch, wide and round at the far end, cut off by the floor. A little light also spills around the guard's own boots.
+  // How far a guard has to tip his torch to point it at a toy right by his boots, under the beam. The low torches already shine along the floor.
+  stoop(u, x, y) {
+    const d = (x - u.x) * Math.sign(u.f), q = u.cone; if (u.low || Math.abs(u.f) <= .12 || d < -.3 || d > 2.2 || Math.abs(y - u.y) > 1.1) return 0;
+    return Math.max(0, (q.down + q.up) / 2 - Math.atan2(.4 - q.y, d - q.x));
+  }
+  // The cone of light: narrow at the torch, wide and round at the far end, cut off by the floor. Nobody can hide at a guard's boots: tilt is how far he has tipped the torch down to look there.
   // f is where the torch points. While it swings round, the cone is seen end-on and looks shorter. villains.js draws exactly this shape.
   inBeam(u, x, y, f = u.f) {
-    const k = Math.abs(f), d = (x - u.x) * Math.sign(f) / k, h = y - u.y, q = u.low ? LOW : TALL, a = Math.atan2(h - q.y, d - q.x); if (k <= .12 || h < -1) return false;
-    return d > q.x && Math.hypot(d - q.x, h - q.y) < q.len && a > q.down && a < q.up || Math.hypot((d - POOL.x) / POOL.w, Math.max(0, h) / POOL.h) < 1;
+    const k = Math.abs(f), d = (x - u.x) * Math.sign(f) / k, h = y - u.y, q = u.cone, a = Math.atan2(h - q.y, d - q.x) + u.tilt; if (k <= .12 || h < -1) return false;
+    return Math.hypot(d - q.x, h - q.y) < q.len && a > q.down && a < q.up;
   }
   // The Chief Toy runs you down, and it is always a little quicker than you. But no toy may be seen moving, so when the guard's torch passes it has to stand still and look for sale. The torch is no friend of yours either.
   add_chief(i) { this.villains.push({ k: 'chief', pace: i.v, grab: i.grab, x0: i.x, y0: i.y, w: i.w, r: 2, x: i.x - 10, px: i.x - 10, v: 0, spot: null, wait: 0, n: 0, next: 0, froze: -9, seen: 0, done: 0 }); }
@@ -393,7 +398,7 @@ class Game {
     for (const u of this.watches) {
       const d = x - u.x; if (u.near && Math.abs(d) < u.near && t - u.t0 > u.len + 1.5) u.t0 = t;
       const f = this.gaze(u); if (Math.abs(d) < 14 && Math.abs(f) < .01 && Math.abs(this.gaze(u, t + .45)) > .01 && t - (u.stir ?? -9) > .6) { u.stir = t; this.emit('stir', u.x, u.y); }
-      u.f = f; lit(u, this.inBeam(u, x, y), 'watch');
+      u.f = f; u.tilt += Math.max(-DT * 7, Math.min(DT * 7, this.stoop(u, x, y) - u.tilt)); lit(u, this.inBeam(u, x, y), 'watch');
     }
     const caught = u => this.watches.some(q => this.inBeam(q, u.x, groundAt(this.L.top, u.x) + .5)); // no toy may be seen moving, and Chief Toys least of all
     for (const u of this.villains) {
@@ -867,5 +872,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { PIECES, RIDERS, LEVELS, LEN, TALL, Game, groundAt, DT, POOL, GRAB, GONE };
+root.Sim = { PIECES, RIDERS, LEVELS, LEN, TALL, Game, groundAt, DT, GRAB, GONE };
 })(typeof window !== 'undefined' ? window : globalThis);
