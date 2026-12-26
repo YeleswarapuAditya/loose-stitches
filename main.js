@@ -92,6 +92,8 @@ const react = {
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
   lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.theme(g.L).edge] }); shake = Math.max(shake, .25); },
+  slip(e) { tone(120, 210, .3, 'sawtooth', .2); hiss(.3, 700, .45); Draw.spray('dust', e.x, e.y, 8, { v: 2.5, vy: 1, r: .13, life: .6, cols: [Draw.theme(g.L).edge] }); shake = Math.max(shake, .2); },
+  flop(e) { hiss(.2, 900, .4); tone(150, 70, .16, 'triangle', .22); },
   flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); },
   // The villains
   meet(e) { if (mode === 'title') return; const [line, f] = { stitcher: ['Hold still!', 190], guard: ['Who\'s there?', 120], stamp: ['Hmm...', 150], sealer: ['Deep breath!', 70], chief: ['Let us finish you, dear.', 260], castoff: ['Spare parts...', 80], shredder: ['Bin day!', 60], head: ['Kneel, scraps.', 130] }[e.who]; Draw.shout(e.x + 3, e.y + 3.4, line); tone(f, f * .7, .5, 'sawtooth', .16); },
@@ -146,6 +148,9 @@ function help() { save.help = !save.help; keep(); teach(); labels(); }
 const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One stray toy, returned.', 'Your spot on the shelf was still warm.'];
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
+// When a trick got you, own up to it, so that it never looks like a bug
+const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], home: ['The exit went back without you.', 'You had already passed it.'] };
+const fooled = () => { const q = g.trick; return q && (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat') && g.endT - q.t < 4 ? q.k : null; };
 const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
@@ -226,7 +231,7 @@ function chalk(i, { all, whole, t }) {
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   return { all, whole, t, old, record, shut };
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded', swat: 'Took the bait' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
@@ -238,7 +243,7 @@ function finish() {
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
-    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (g.why === 'caught' ? BACK : JEERS)[(tries() - 1) % (g.why === 'caught' ? BACK : JEERS).length] + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
+    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (q => q[(tries() - 1) % q.length])(g.why === 'caught' ? BACK : OWN[fooled()] || JEERS) + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   if (Race.room) return; // a race win is saved when the race ends
   const i = save.level, { all, whole, t, old, record, shut } = chalk(i, finished());
@@ -446,6 +451,7 @@ function snap(now, dt = 0) {
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
   else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !caught && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
   const hunter = g.villains.find(u => (u.k === 'chief' || u.k === 'head') && u.met && !u.done); if (hunter && mode !== 'menu' && g.state === 'play') x -= 2.4; // room to see who is behind you
+  if (g.turned && mode !== 'menu') x -= 6; // the exit is behind you now
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
 }

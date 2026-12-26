@@ -547,7 +547,12 @@ function props(g, T, x0, x1, t) {
       i = g.L.top.findIndex(p => Math.abs(p[p.length - 1][0] - a) < .01), d = runs(g.L)[i], low = y - 44;
     c.save(); c.globalAlpha = back; c.translate(0, fall); earth(g.L, T, l, r, level0, low, e => { c.moveTo(l - 1, y - e); c.lineTo(r + 1, y - e); }, () => { c.lineTo(r, y); c.lineTo(r, low); c.lineTo(l, low); c.lineTo(l, y); c.closePath(); }, d[d.length - 1] + l - a - 1); c.restore();
   }
-  for (const b of g.shelves) { const w = b.u.w; if (b.u.k === 'lid' || !see(b.getPosition().x, w / 2 + 1)) continue; at(b, () => {
+  for (const b of g.slips) if (see(b.u.gx + b.u.hole, b.u.w / 2 + b.u.hole)) { // the same, except that it slides
+    const u = b.u, w = u.w, y = u.y0 + .2, a = now(b).x - w / 2, m = c.getTransform(), snap = x => (Math.round(m.a * x + m.e) - m.e) / m.a;
+    const l = snap(a - (a < u.gx + .02 ? .5 : 0)), q = snap(a + w + (a > u.gx + u.hole - .02 ? .5 : 0)), i = g.L.top.findIndex(p => Math.abs(p[p.length - 1][0] - u.gx) < .01), d = runs(g.L)[i], low = y - 44;
+    c.save(); c.globalAlpha = g.regrow && t - u.grown < .3 ? (t - u.grown) / .3 : 1; earth(g.L, T, l, q, level0, low, e => { c.moveTo(l - 1, y - e); c.lineTo(q + 1, y - e); }, () => { c.lineTo(q, y); c.lineTo(q, low); c.lineTo(l, low); c.lineTo(l, y); c.closePath(); }, d[d.length - 1] + l - u.gx - 1); c.restore();
+  }
+  for (const b of g.shelves) { const w = b.u.w; if (b.u.k === 'lid' || b.u.k === 'slip' || !see(b.getPosition().x, w / 2 + 1)) continue; at(b, () => {
     if (b.u.k === 'tile') { if (t - b.u.grown < .25) { const k = (t - b.u.grown) / .25; c.scale(k * (1.6 - .6 * k), k * (1.6 - .6 * k)); } const q = b.u.hit && t - b.u.hit < .45 ? Math.sin(t * 90) * .035 : 0; c.translate(q, 0); if (!b.u.hit) for (const x of [-w * .36, w * .36]) seg(x, .2, x, 16, T.near, .035); rr(-w / 2, -.24, w, .44, .12); fill(RED2); rr(-w / 2, -.12, w, .32, .1); fill(b.u.hit ? '#ff9a8c' : RED); c.beginPath(); c.moveTo(-w / 2 + .12, .04); c.lineTo(w / 2 - .12, .04); dash('#fff', .05, .14, .12); return; }
     if (b.u.k === 'lift') { seg(-w * .35, .2, -w * .35, 16, T.near, .05); seg(w * .35, .2, w * .35, 16, T.near, .05); }
     rr(-w / 2, -.24, w, .44, .14); fill(b.u.k === 'lift' ? GREEN2 : dark(T.edge, .6)); rr(-w / 2, -.12, w, .32, .12); fill(b.u.k === 'lift' ? GREEN : T.edge); c.beginPath(); c.moveTo(-w / 2 + .15, .04); c.lineTo(w / 2 - .15, .04); dash(b.u.k === 'lift' ? '#d6f7e9' : T.stitch, .05, .2, .16);
@@ -564,6 +569,7 @@ function props(g, T, x0, x1, t) {
     if (u.per && !b.isActive()) { const left = u.per - (g.t + u.ph) % u.per, warn = left < .45; rr(p.x - .3, p.y + 6.2, .6, 14, .1); fill(RED2); circ(p.x, p.y + 6.2, .2); fill(warn ? '#fff' : RED); c.globalAlpha = warn ? .8 : .3; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y + 6); dash(RED, warn ? .1 : .05, .18, .22); c.globalAlpha = 1; rr(p.x - .4, p.y - .05, .8, .13, .05); fill(warn ? RED : STEEL2); continue; }
     if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
     if (u.k === 'press') { const h = u.top || 14, y = p.y + 1.7; if (!u.top) { rr(p.x - .16, y + 8.9, .32, h - 8, .05); fill(STEEL); hotStack(p.x, y, u.w); } else { rr(p.x - u.w / 2 + .12, y + .25, u.w - .24, h - .25, .12); fill('#36405a'); rr(p.x - u.w / 2 + .22, y + .42, u.w - .44, .3, .08); fill(INK); } rr(p.x - u.w / 2, y, u.w, .3, .06); fill(STEEL); rr(p.x - u.w / 2, y, u.w, .13, .05); fill(RED); for (let i = 0; i < 3; i++) { const o = (t * .9 + i / 3) % 1; c.globalAlpha = (1 - o) * .6; circ(p.x + (i - 1) * u.w * .3, y - .1 - o * .5, .07 + o * .1); fill('#fff'); } c.globalAlpha = 1; }
+    if (u.k === 'swat') { const y = now(b).y; if (g.t - u.t0 < 1.7) { seg(p.x, y + .5, p.x, y + 18, STEEL, .26); seg(p.x - .05, y + .5, p.x - .05, y + 18, STEEL2, .07); rr(p.x - 1.3, y + .1, 2.6, .55, .16); fill('#36405a'); rr(p.x - 1.35, y, 2.7, .22, .08); fill(RED); } }
     if (u.k === 'slam') { const y = now(b).y; seg(p.x, y + 1, p.x, y + 18, STEEL, .3); seg(p.x - .05, y + 1, p.x - .05, y + 18, STEEL2, .08); rr(p.x - u.w / 2, y + .1, u.w, .95, .14); fill('#36405a'); rr(p.x - u.w / 2 + .14, y + .4, u.w - .28, .34, .08); fill(INK); rr(p.x - u.w / 2 - .06, y, u.w + .12, .24, .06); fill(RED); c.globalAlpha = .18; rr(p.x - u.w / 2, u.y0 - .03, u.w, .1, .04); fill(RED); c.globalAlpha = 1; }
     if (u.k === 'cutter') { if (u.ay) { let y = solid(g.L, u.x0, .1) ? ground(g.L, u.x0) : u.y0 - u.ay - u.r; for (const s of g.shelves) { const q = s.getPosition(); if (Math.abs(q.x - u.x0) < s.u.w / 2 && q.y < u.y0) y = Math.max(y, q.y + .2); } seg(u.x0, y, u.x0, u.y0 + u.ay + 14, STEEL, .1); rr(u.x0 - .3, y - .03, .6, .16, .06); fill(STEEL); } at(b, () => blade(u.r)); }
     if (u.k === 'shears') at(b, () => {
@@ -589,13 +595,25 @@ function props(g, T, x0, x1, t) {
       if (u.k === 'spool') { const r = u.r; circ(0, 0, r); fill('#7a4a22'); circ(0, 0, r * .93); fill('#c98a48'); circ(0, 0, r * .76); fill('#2b6fd0'); for (let i = 1; i < 6; i++) { circ(0, 0, r * (.2 + i * .1)); line('#1d4f9c', .035); } circ(0, 0, r * .22); fill('#5c3414'); for (let i = 0; i < 5; i++) { circ(Math.cos(i * 1.257) * r * .84, Math.sin(i * 1.257) * r * .84, .05); fill('#7a4a22'); } }
     });
   }
-  for (const [i, b] of g.buttons.entries()) if (!b.got && see(b.x)) { const y = b.y + Math.sin(t * 3 + i) * .07; circ(b.x, y, .42); fill('rgba(255,255,255,.35)'); button(b.x, y, .3, GOLD, Math.sin(t * 1.4 + i) * .5); }
-  const f = g.flag; if (see(f, 6)) {
-    const y = ground(g.L, f) + (g.fled ? Math.abs(Math.sin(Math.min(1, (t - g.fled) / .7) * Math.PI * 3)) * 1.1 : 0); c.save(); c.translate(f, y); 
-    for (const x of [-1.9, 1.9]) { rr(x - .14, 0, .28, 4, .1); fill(INK); circ(x, 4.05, .26); fill(GREEN); }
-    c.beginPath(); c.moveTo(-1.9, 3.75); c.quadraticCurveTo(0, 3.2, 1.9, 3.75); c.lineTo(1.9, 2.75); c.quadraticCurveTo(0, 2.2, -1.9, 2.75); c.closePath(); fill('#fff'); c.save(); c.clip(); c.fillStyle = INK; for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) c.fillRect(-1.95 + i * .33, 2.2 + j * .33, .33, .33); c.restore();
-    c.beginPath(); c.moveTo(-1.9, 3.75); c.quadraticCurveTo(0, 3.2, 1.9, 3.75); line(INK, .08);
-    rr(-.8, 4.15, 1.6, .72, .14); fill(INK); rr(-.72, 4.23, 1.44, .56, .1); fill(GREEN); seg(-.5, 3.55, -.5, 4.2, INK, .06); seg(.5, 3.55, .5, 4.2, INK, .06); c.scale(1, -1); c.font = '800 .42px Lexend, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('EXIT', 0, -4.5); c.restore();
+  for (const [i, b] of g.buttons.entries()) if (!b.got && see(b.x)) { const y = b.y + Math.sin(t * 3 + i) * .07; circ(b.x, y, .42); fill('rgba(255,255,255,.35)'); if (b.string) { seg(b.x, y + .1, b.x, y + 16, '#fff', .035); circ(b.x, y + .36, .07); fill(RED); } button(b.x, y, .3, GOLD, Math.sin(t * 1.4 + i) * .5); }
+  const f = g.flag, hop = g.fled ? Math.min(1, (t - g.fled) / .7) : 1; if (see(f, 6)) exit(f, ground(g.L, f) + (g.turned ? Math.sin(hop * Math.PI) * 4.6 : Math.abs(Math.sin(hop * Math.PI * 3)) * 1.1));
+  for (const d of g.decoys) if (see(d.x, 7)) { // cardboard, which shows once it falls over
+    const k = d.t0 ? Math.min(1, (t - d.t0) / .35) : 0; if (!k) { exit(d.x, d.y); continue; }
+    c.save(); c.translate(d.x, d.y); c.rotate(k * k * 1.5); rr(-2.1, 0, 4.2, 4.9, .14); fill('#8f6a3f'); rr(-2, .1, 4, 4.7, .1); fill('#c39a66'); for (let x = -1.7; x < 2; x += .42) seg(x, .3, x, 4.6, 'rgba(110,76,38,.35)', .05); seg(-1.2, .2, .9, 3.4, '#8f6a3f', .16); c.restore();
+  }
+}
+function exit(x, y) {
+  c.save(); c.translate(x, y);
+  for (const q of [-1.9, 1.9]) { rr(q - .14, 0, .28, 4, .1); fill(INK); circ(q, 4.05, .26); fill(GREEN); }
+  c.beginPath(); c.moveTo(-1.9, 3.75); c.quadraticCurveTo(0, 3.2, 1.9, 3.75); c.lineTo(1.9, 2.75); c.quadraticCurveTo(0, 2.2, -1.9, 2.75); c.closePath(); fill('#fff'); c.save(); c.clip(); c.fillStyle = INK; for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) c.fillRect(-1.95 + i * .33, 2.2 + j * .33, .33, .33); c.restore();
+  c.beginPath(); c.moveTo(-1.9, 3.75); c.quadraticCurveTo(0, 3.2, 1.9, 3.75); line(INK, .08);
+  rr(-.8, 4.15, 1.6, .72, .14); fill(INK); rr(-.72, 4.23, 1.44, .56, .1); fill(GREEN); seg(-.5, 3.55, -.5, 4.2, INK, .06); seg(.5, 3.55, .5, 4.2, INK, .06); c.scale(1, -1); c.font = '800 .42px Lexend, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('EXIT', 0, -4.5); c.restore();
+}
+// Factory notices: printed plates hung on the wall, part of the place rather than the game talking
+function notices(g) {
+  for (const i of g.L.items) if (i.type === 'notice' && Math.abs(i.x - g.ch.getPosition().x) < 40) {
+    c.save(); c.translate(i.x, i.y + 4.1); seg(-.9, .5, -.9, 14, STEEL, .04); seg(.9, .5, .9, 14, STEEL, .04); const fs = .36; c.font = `700 ${fs}px Lexend, sans-serif`; const w = Math.max(...i.text.map(q => c.measureText(q).width)) + .7, h = i.text.length * .48 + .36;
+    rr(-w / 2, -h / 2, w, h, .1); fill(INK); rr(-w / 2 + .06, -h / 2 + .06, w - .12, h - .12, .07); fill('#e9e2cf'); c.scale(1, -1); c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; i.text.forEach((q, k) => c.fillText(q, 0, (k - (i.text.length - 1) / 2) * .48 + .02)); c.restore();
   }
 }
 function signs(g, T, text) {
@@ -667,7 +685,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam, t);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
