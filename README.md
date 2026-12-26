@@ -75,6 +75,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `main.js`: controls, sound and menus
 - `race.js`: online races
 - `replay.js`: records and replays runs
+- `update.js`: moves an open page to a newer version at the start of a try. It goes by the `?v=` number on the script tags in `index.html`, so raise that number on all of them with every change
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
 - `sim.js`: physics and levels
 - `draw.js`: art
