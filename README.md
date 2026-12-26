@@ -2,7 +2,7 @@
 
 Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a felt and thread style. It runs in the browser on a computer or a phone.
 
-**Play:** https://yeleswarapuaditya.github.io/loose-stitches/
+**Play:** https://loosestitches.app/
 
 ## Controls
 
