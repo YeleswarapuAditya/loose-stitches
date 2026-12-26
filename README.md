@@ -51,9 +51,15 @@ Level 10 is the way out. Levels 11 to 13 go back in for everybody else:
 - **The shredder** (level 12) pulls the belt back into its teeth, harder on every siren. Slow down beside the three bins to free the toys inside, and the way out opens.
 - **The Head Chief** (level 13) herds you towards locked gates. A gate only gives while the guard's torch holds the Head Chief still.
 
-A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in.
+A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in, and can be matched across devices (see below).
 
 To look at every level and rider without earning them, add `?preview` to the address.
+
+## The same progress on every device
+
+**Sync devices** on the title screen gives a private ten-character code. Enter it on another device, or open the link there, and the two saves are combined: levels, best times, coins and riders from both. After that they stay matched. The game still saves on the device first, so it works offline and catches up later. There are no accounts. Sound, the chosen rider and level, and which controls are still named on screen stay separate on each device.
+
+`sync.js` combines the saves. Anything new in the save that should be shared has to be listed in `SHARED` there, with a rule for making one value out of two. Coins are worked out from what each device has earned and what was paid for each rider. The server that keeps the shared copy is in `sync-server/`. Syncing is only offered on loosestitches.app, unless `window.SYNC_SERVER` is set before `sync.js` loads.
 
 ## Replays
 
@@ -72,6 +78,8 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `index.html`: page, menus and styles
 - `main.js`: controls, sound and menus
 - `race.js`: online races
+- `sync.js`: the same progress on every device
+- `sync-server/`: the small server and database behind it
 - `replay.js`: records and replays runs
 - `update.js`: moves an open page to a newer version at the start of a try. It goes by the `?v=` number on the script tags in `index.html`, so raise that number on all of them with every change
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
