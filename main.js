@@ -13,7 +13,7 @@ const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i]
 const beaten = i => Object.keys(save.best).some(k => k.replace(/-\d+$/, '') === LEVELS[i].key), openTo = i => peek || !i || beaten(i - 1) || beaten(i); // beating an older layout of a level still counts
 const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = LEVELS.findLastIndex((l, i) => openTo(i)); };
 settleSave();
-const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
+const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} Sync.touch(); };
 
 let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1; // look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
@@ -155,7 +155,7 @@ const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; const seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
-const SCREENS = ['title', 'how', 'join', 'menu', 'hud', 'band', 'replay', 'skip'];
+const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
 // How far this try got. Saved even when the player skips the losing strip.
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
@@ -187,7 +187,7 @@ function play() {
   Update.look();
   if (!save.intro && !save.level && !calm) return intro();
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
-function menu() { over = false; look = -1; asked = null; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
+function menu() { over = false; look = -1; asked = null; if (!Race.room) settleSave(); Sync.look(); show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
 function resume() { mode = 'play'; show('hud'); }
 let seen = 0, coinsTill = 0; // the coin count shows for a moment after each coin
@@ -305,10 +305,45 @@ function raceTick() {
   Race.pose(g, life, bestAt);
 }
 
+/* ---------- The same progress on every device ---------- */
+let found = null, asking = false; // found: a code that was looked up and is waiting for a yes
+const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+const LATE = 'Couldn\u2019t reach the sync service. Check your internet and try again.';
+function devices(note = '') {
+  const code = Sync.code, f = found; $('stitle').textContent = f ? 'Found it' : code ? 'Your sync code' : 'Same progress on every device';
+  $('ssay').textContent = f ? `That code has ${many(f.beaten, 'level', 'levels')} beaten and ${many(f.coins, 'coin', 'coins')}. Combining keeps everything from there and from this device, and can\u2019t be undone.${code ? ' This device then stops using its old code.' : ''}`
+    : code ? 'Enter this code on your other devices. Keep it to yourself: anyone who has it can change your progress.' : 'Get a code here, then enter it on your other devices. No account needed.';
+  $('smine').hidden = !code || !!f; $('scode').textContent = Sync.pretty(code); $('slink').textContent = touch && navigator.share ? 'Send link' : 'Copy link';
+  $('smain').hidden = !!code && !f; $('smain').textContent = f ? 'Combine' : 'Get my code'; $('senter').hidden = !!code || !!f; $('soff').hidden = !code || !!f;
+  $('sstat').textContent = note || (code && !f ? { ok: 'Up to date.', busy: 'Matching\u2026', late: 'Couldn\u2019t reach the sync service. The game keeps trying, and your progress is safe here.', gone: 'This code no longer works. Stop here, then get a new one.' }[Sync.state] || '' : '');
+  for (const b of $('sync').querySelectorAll('button,input')) b.disabled = asking && b.id !== 'sback';
+}
+function openDevices(note) { if (mode !== 'title') title(); show('title', 'sync'); devices(note); }
+async function wait(note, job) { asking = true; devices(note); try { return await job; } finally { asking = false; } }
+async function find(code) {
+  code = Sync.clean(code); found = null; if (code.length !== Sync.LONG) return devices(`A code has ${Sync.LONG} letters and numbers.`);
+  if (code === Sync.code) return devices(); const f = await wait('Looking for your progress\u2026', Sync.find(code));
+  if (f.status === 200) found = { ...f, code }; devices(f.status === 200 ? '' : f.status === 404 ? 'No progress has that code. Check it on your other device.' : LATE);
+}
+const furthest = () => { save.level = LEVELS.findLastIndex((l, i) => openTo(i)); keep(); };
+$('devices').hidden = !Sync.on; $('devices').onclick = () => { wake(); found = null; $('sin').value = ''; openDevices(); };
+$('sback').onclick = () => { if (found) { found = null; return devices(); } title(); $('devices').focus({ preventScroll: true }); };
+$('sform').onsubmit = e => { e.preventDefault(); $('sin').blur(); find($('sin').value); };
+$('smain').onclick = async () => {
+  if (found) { const f = found; found = null; await wait('Combining\u2026', Sync.join(f.code, f)); furthest(); return devices(); }
+  const s = await wait('Making your code\u2026', Sync.create()); devices(s === 200 ? '' : s === 429 ? 'Too many new codes today. Please try again tomorrow.' : LATE);
+};
+$('soff').onclick = () => { Sync.stop(); devices('Stopped. Your progress stays on this device.'); };
+$('slink').onclick = async () => {
+  const url = location.href.split(/[?#]/)[0] + '#sync=' + Sync.code;
+  if (touch && navigator.share) { try { await navigator.share({ title: 'Loose Stitches', url }); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); devices('Copied. Open the link on your other device.'); } catch { devices('Couldn\u2019t copy. Type the code on your other device instead.'); }
+};
+
 /* ---------- Menu ---------- */
 function drawMenu() {
   const at = look >= 0 ? look : save.rider;
-  $('purse').lastElementChild.textContent = save.coins; $('purse').setAttribute('aria-label', `${save.coins} coins`);
+  const coins = Math.max(0, save.coins); $('purse').lastElementChild.textContent = coins; $('purse').setAttribute('aria-label', `${coins} coins`); // below 0 only if two devices bought different riders with the same coins
   $('riders').innerHTML = RIDERS.map((r, i) => { const own = mineToRide(i); return `<button data-r="${i}" class="${own ? '' : 'shut'}" aria-label="${r.name}${own ? '' : `, ${r.cost} coins`}" aria-pressed="${i === at}"><canvas width="140" height="140"></canvas>${own ? '' : `<small><i class="coin"></i>${r.cost}</small>`}</button>`; }).join('');
   document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
   $('levels').innerHTML = LEVELS.map((l, i) => { const open = opened(i), { sky, edge, soil } = Draw.theme(l); return `<button data-l="${i}" class="${open ? '' : 'shut'}" aria-label="Level ${i + 1}${open ? '' : ', locked'}" aria-pressed="${i === (peeking() ? asked : save.level)}" style="background:linear-gradient(${sky[0]},${sky[2]} 66%,${edge} 66% 74%,${soil[0]} 74%)">${open ? i + 1 : LOCK}</button>`; }).join('');
@@ -335,7 +370,7 @@ $('riders').onclick = e => {
 };
 function buy() {
   const r = RIDERS[look]; if (mineToRide(look) || save.coins < r.cost) return;
-  save.coins -= r.cost; save.owned.push(r.id); save.rider = look; look = -1; keep(); load(); drawMenu(); Race.rider(save.rider);
+  Sync.count(save); save.coins -= r.cost; save.paid[r.id] = r.cost; save.owned.push(r.id); save.rider = look; look = -1; keep(); load(); drawMenu(); Race.rider(save.rider);
   [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .2, i * .08)); const p = g.ch.getPosition(); Draw.spray('scrap', p.x, p.y + 2.4, 40, { v: 5, vy: 3, r: .1, life: 2.4, cols: SCRAPS });
 }
 $('levels').onclick = e => {
@@ -369,7 +404,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') $('jback').click(); return; }
   const plain = e.target.tagName !== 'BUTTON' && !e.repeat, yes = plain && (e.code === 'Enter' || e.code === 'Space');
-  if (mode === 'title') { if (!$('join').hidden) { if (e.code === 'Escape') $('jback').click(); } else if (!$('how').hidden) { if (e.code === 'Escape') $('howok').click(); } else if (yes) { e.preventDefault(); $('start').click(); } return; }
+  if (mode === 'title') { if (!$('sync').hidden) { if (e.code === 'Escape') $('sback').click(); } else if (!$('join').hidden) { if (e.code === 'Escape') $('jback').click(); } else if (!$('how').hidden) { if (e.code === 'Escape') $('howok').click(); } else if (yes) { e.preventDefault(); $('start').click(); } return; }
   if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
   if (mode === 'intro') { if (!e.repeat && e.code !== 'Tab') { e.preventDefault(); cut(); } return; }
   if (e.code === 'KeyR') return play();
@@ -403,7 +438,7 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 for (const e of [cv, $('pad')]) e.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.value = 0; };
-addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden ? away() : Update.look());
+addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); Sync.leave(); } else { Update.look(); Sync.look(); } });
 
 const SIGNS = {
   jump: () => [touch ? 'Tap \u2191 to jump' : 'Space to jump', 'Hold to go higher'],
@@ -445,7 +480,7 @@ function size() {
 // Android can fill the screen and hold it in landscape. iPhones can't, so there this does nothing.
 async function landscape() { if (!touch || Math.min(innerWidth, innerHeight) >= 600 || !screen.orientation?.lock) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch {} }
 $('wont').onclick = async () => { await landscape(); if (innerHeight > innerWidth) { save.side = true; keep(); } size(); snap(true); };
-$('jcode').onfocus = () => { typing = true; size(); snap(true); };
+$('jcode').onfocus = $('sin').onfocus = () => { typing = true; size(); snap(true); };
 addEventListener('resize', () => { size(); snap(true); });
 function snap(now, dt = 0) {
   let v; const b = g.state === 'dead' && g.why === 'head' ? g.parts.torso : g.attached ? g.ch : g.parts.torso, q0 = b.getPosition(), a = Math.min(1, acc / DT), p = { x: b.px + (q0.x - b.px) * a, y: b.py + (q0.y - b.py) * a }, tall = H > W, caught = g.nabbed >= 0; v = b.getLinearVelocity(); if (caught) { Object.assign(p, g.spot); v = { x: 0, y: 0, length: () => 0 }; } // the claw leaves, the camera stays
@@ -529,6 +564,8 @@ function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k 
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
-{ const m = location.hash.match(/^#race=([a-z]{5})$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } else if (Update.back) { play(); addEventListener('pointerup', () => { wake(); landscape(); }, { once: true }); } }
+// Progress from another device can turn up at any moment. A run carries on as it was, and an open menu is drawn again.
+Sync.start(save, () => { keep(); if (mode === 'menu') { if (look >= 0 && mineToRide(look)) look = -1; drawMenu(); } }, () => { if (!$('sync').hidden && !asking && !found) devices(); });
+{ const m = location.hash.match(/^#race=([a-z]{5})$/i), sync = location.hash.match(/^#sync=([a-z0-9-]+)$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } else if (sync && Sync.on) { history.replaceState(null, '', location.pathname + location.search); openDevices(); find(sync[1]); } else if (Update.back) { play(); addEventListener('pointerup', () => { wake(); landscape(); }, { once: true }); } }
 window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; }, get life() { return life; } };
 }
