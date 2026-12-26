@@ -27,7 +27,7 @@ const WHY = {
   'peer-unavailable': 'No race has that code. Check the letters, or ask for a new code.',
   'browser-incompatible': 'This browser can\'t do online races. Try Chrome, Safari, Edge or Firefox.',
 };
-const OFFLINE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? 'Couldn\'t reach the race service. Check your internet and try again.' : 'Races only work on the game\'s own page: yeleswarapuaditya.github.io/loose-stitches';
+const OFFLINE = /^loosestitches\.app$|github\.io$|^localhost$|^127\./.test(location.hostname) ? 'Couldn\'t reach the race service. Check your internet and try again.' : 'Races only work on the game\'s own page: loosestitches.app';
 
 async function connect(id, ready, retaken) {
   shut(); const mine = {}; connect.now = mine;

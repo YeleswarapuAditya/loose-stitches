@@ -83,7 +83,7 @@ const react = {
   knock(e) { tone(260 + Math.random() * 160, 140, .07, 'square', .08); },
   dodge(e) { for (let i = 0; i < 7; i++) Draw.streak(e.x - Math.random() * 1.5, e.y - .7 + i * .24, -3); hiss(.35, 900, .4, .7); tone(900, 300, .25, 'sine', .15); Draw.spray('scrap', e.x, e.y, 8, { v: 3, r: .07, life: .6, cols: SCRAPS }); },
   armour(e) { [1900, 1240, 2500].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .16, i * .015)); hiss(.1, 5000, .4); Draw.ring(e.x, e.y, '#a9b4cd'); Draw.spray('scrap', e.x, e.y, 14, { v: 6, r: .1, life: 1.4, cols: ['#a9b4cd', '#56607c', '#eef2f9'] }); shake = .5; },
-  shot() { tone(900, 260, .1, 'square', .22); hiss(.06, 2500, .3); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.shout(e.x, e.y + 1, 'Gate open!'); },
+  shot() { tone(900, 260, .1, 'square', .22); hiss(.06, 2500, .3); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.ring(e.x, e.y, '#16a870'); },
   hop(e) { spring -= 1.6; hiss(.1, 1100, .14); tone(240, 520, .13, 'triangle', .22); Draw.spray('dust', e.x, e.y, 6, { v: 2, r: .1, life: .5 }); },
   spring(e) { spring -= 2.4; Draw.ring(e.x, e.y + .4, '#16a870'); tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); },
   zip(e) { hiss(.08, 3000, .15); Draw.streak(e.x - 1, e.y + Math.random() * 1.8, 2, '#d6f7e9'); },
@@ -131,7 +131,7 @@ const bump = e => calm || e.animate?.([{ transform: 'scale(1)' }, { transform: '
 const MOVES = ['go', 'jump', 'duck', 'dodge'], OFTEN = 3;
 if (!save.used) { const seen = Object.values(save.tries).reduce((a, n) => a + n, 0) >= 10; save.used = Object.fromEntries(MOVES.map(k => [k, seen ? OFTEN : 0])); }
 const knows = k => (save.used[k] || 0) >= OFTEN, novice = () => save.help || !MOVES.every(knows);
-// Signs about traps and villains go once the player has ridden up to them on three tries. Counting tries of the level instead would hide a villain's sign before most players ever got that far.
+// Which key opens a gate is an instruction, not a hint, so that sign always stands. Signs about traps and villains go once the player has ridden up to them on three tries. Counting tries of the level instead would hide a villain's sign before most players ever got that far.
 const signKey = k => `${LEVELS[save.level].key}:${k}`;
 if (!save.signs) { save.signs = {}; LEVELS.forEach((l, i) => { if (beaten(i)) for (const s of l.items) if (s.type === 'sign') save.signs[`${l.key}:${s.key}`] = OFTEN; }); }
 let met = new Set(); // signs reached on this try
@@ -141,7 +141,7 @@ function notice() {
 }
 let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you ride past.
 function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
-function teach() { met = new Set(); lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
+function teach() { met = new Set(); lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || k === 'key' || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
 function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
@@ -196,7 +196,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[5, 'cgggkgggggggggcgggejjjgggdjgjjdjgggggggcgbggjcgggggggbgdddgggggxjgjggjggggjggggbcbbgggggggcgggjggggggdxbgggddjdggbjgggdxbbbbbebbgbggggeggjbdbgbegjbbggbbgxkbgggggggggjjjggggggg'], [1, 'ggggcggbgggggggggggjjgggddjjjbbbxbgggjdddddedggggggggxbgjgggbgggdjgjgcgjjggjgjgggjjjjjbbjgggggggjjegjjggggxbgkgddjgggjjggjxcgcgbgbgbbgggcxgbbbbdgbbgggbggggggejbgggggbbggxggbbbbeggggggggjgjegjjjjjjgj']];
+const RUNS = [[5, 'cgggkgggggggggcgggejjjgggdjgjjdjgggggggcgbggjcgggggggbgdddgggggxjgjggjggggjggggbcbbgggggggcgggjggggggdxbgggddjdggbjgggdxbbbbbebbgbggggeggjbdbgbjjdjjgjjgdddddgjggggggjjggjjgxbcgggggjkgcgggggjjggggggg'], [1, 'ggggcggbgggggggggggjjgggddjjjbbbxbgggjdddddedggggggggxbgjgggbgggdjgjgcgjjggjgjjggbjggggbjggjjggggggggjggjjgjxdgdgggjejgggjdjjjbdjjjddgkdeggggggggggggggggggggggggggggggggdjjgggcgegggggjjggjjgxbggcgdjjcgjjddcjjejgg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -427,7 +427,7 @@ const SIGNS = {
   belt: () => ['Belts pull.', 'Mind the teeth'],
   bins: () => ['Slow down beside a bin to free it.', 'Free all three'],
   head: () => ['Gates only open while', 'the light holds the Head Chief'],
-  key: () => ['The gate ahead is locked.', 'The thimble is up high.'],
+  key: () => ['Grab the gold key up high', 'to open the gate ahead'],
 };
 
 /* ---------- Camera and loop ---------- */
