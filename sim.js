@@ -513,7 +513,7 @@ class Game {
       if (d.leap && this.state === 'play' && front > d.x - d.reach && front < d.x + d.w && this.t - d.t0 > 2.6) { d.t0 = this.t; this.emit('surge', d.x + d.w / 2, d.y); }
       const top = this.dyeTop(d), wet = b => { const p = b.getPosition(); return p.x > d.x && p.x < d.x + d.w && p.y < top - .05 && p.y > d.y - 12; };
       if (this.state === 'play') { const b = this.connected.find(wet); if (b) { const p = b.getPosition(); this.killer = 'dye'; this.emit('dyed', p.x, top); this.die('dye'); } }
-      if (this.state === 'dead') for (const b of [...this.all, ...(this.pieces || []).map(p => p.b)]) if (wet(b)) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .9, v.y * .86)); } // dye is thick, so things sink slowly
+      if (this.state === 'dead') for (const b of [...this.all, ...(this.pieces || []).map(p => p.b)]) if (wet(b)) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .9, this.melted >= 0 ? v.y + (-.55 - v.y) * .25 : v.y * .86)); } // dye is thick, so things sink slowly
     }
     for (const q of this.pipes) {
       if (Math.abs(front - q.x) > 26) continue;
@@ -620,7 +620,7 @@ class Game {
   limbs() { return ['uaF', 'uaB', 'ulF', 'ulB'].filter(k => this.parts[k].u.on && this.parts[k.replace('u', 'l').replace('ll', 'll')].u.on).length; }
 
   letGo(jump, why) {
-    if (!this.attached || this.why === 'caught') return;
+    if (!this.attached || this.whole) return;
     this.unhook(); this.attached = false; this.offT = this.t;
     for (const j of [...this.grips, this.seat]) this.w.destroyJoint(j);
     this.grips = [];
@@ -631,27 +631,33 @@ class Game {
   }
   eject() { if (this.alive()) this.letGo(true); }
   sever(b) {
-    const u = b.u; if (!u.on || !b.j || this.why === 'caught') return;
+    const u = b.u; if (!u.on || !b.j || this.whole) return;
     const p = b.getWorldPoint(V(0, u.kind === 'head' ? -.24 : .18));
     this.threads.push({ a: b.j.getBodyA(), b, p: b.j.getLocalAnchorA().clone(), q: b.j.getLocalAnchorB().clone(), t: this.t, snap: 0 });
     this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true; u.tornT = this.t;
     const kid = { ua: 'la', ul: 'll' }[u.kind]; if (kid) this.parts[kid + u.id.slice(-1)].u.on = false;
     b.applyAngularImpulse(Math.sin(this.t * 91) * .06);
-    this.emit('rip', p.x, p.y, { part: u.kind });
+    this.emit('rip', p.x, p.y, { part: u.kind, dyed: u.dyed });
     if (u.kind === 'head') this.die('head');
   }
   hurt(b, d, why) {
-    const u = b.u; if (u.hp <= 0 || this.why === 'caught') return;
+    const u = b.u; if (u.hp <= 0 || this.whole) return;
     u.hp -= d; const p = b.getPosition();
     if (d > 6) this.emit('ouch', p.x, p.y, { d });
     if (u.hp > 0) return;
     if (u.kind === 'torso') { u.burst = true; this.emit('burst', p.x, p.y); this.die('torso'); } else this.sever(b);
   }
-  die(why) { if (this.state !== 'play') return; if (why === 'caught') return this.seize(); const riding = this.attached || this.t - this.offT < .4; this.letGo(false); this.state = 'dead'; if (why !== 'fell') this.wreck(why, riding); this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
+  die(why) { if (this.state !== 'play') return; if (why === 'caught') return this.seize(); if (why === 'dye') return this.melt(); const riding = this.attached || this.t - this.offT < .4; this.letGo(false); this.state = 'dead'; if (why !== 'fell') this.wreck(why, riding); this.why = why; this.endT = this.t; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why }); }
   // Caught by the light. Nothing breaks: a claw comes down, takes hold of the toy and carries it back into the factory. The try is over the moment the light has you.
   seize() {
     this.unhook(); this.state = 'dead'; this.why = 'caught'; this.endT = this.t; this.dodge = 0; const p = this.parts.torso.getPosition(), q = (this.attached ? this.ch : this.parts.torso).getPosition(); this.spot = { x: q.x, y: q.y }; this.emit('dead', p.x, p.y, { why: 'caught' });
   }
+  // Hot dye doesn't break a toy, it eats it. Nothing comes apart: rider and ride stay together and dissolve where they are (draw.js), sinking a little if they are in a pool.
+  melt() {
+    this.unhook(); this.state = 'dead'; this.why = 'dye'; this.endT = this.t; this.dodge = 0; const p = this.parts.torso.getPosition(); this.emit('dead', p.x, p.y, { why: 'dye' });
+  }
+  get melted() { return this.why === 'dye' ? this.t - this.endT : -1; } // seconds since the dye got you, or -1
+  get whole() { return this.why === 'caught' || this.why === 'dye'; } // these ends leave the toy in one piece
   get nabbed() { return this.why === 'caught' ? this.t - this.endT : -1; } // seconds since the light caught you, or -1
   hoist() { // in a race you are riding again in under a second, so there the claw pulls straight up
     const s = this.nabbed, list = this.connected, hang = this.regrow ? GRAB : HANG; if (s < GRAB) { for (const b of list) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .8, Math.min(v.y, 1))); } return; }
@@ -691,7 +697,7 @@ class Game {
     }
     this.threads = this.threads.filter(h => !h.snap || this.t - h.snap < .3);
   }
-  popWheel(b) { if (!b.j || this.why === 'caught') return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
+  popWheel(b) { if (!b.j || this.whole) return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
 
   save() { for (let b = this.w.getBodyList(); b; b = b.getNext()) { const p = b.getPosition(); b.px = p.x; b.py = p.y; b.pa = b.getAngle(); } }
 
@@ -840,6 +846,12 @@ class Game {
       const v = b.getLinearVelocity(); b.setPosition(V(p.x, y + .1)); b.setLinearVelocity(V(v.x * .8, Math.max(0, v.y)));
     }
   }
+  // A falling drop of dye. On the head or body it dissolves the whole toy, on an arm or a leg only that.
+  scald(b) {
+    const u = b.u, p = b.getPosition(); if (u.hp <= 0 || this.whole) return;
+    if (u.on && this.state === 'play' && (u.kind === 'head' || u.kind === 'torso')) { this.emit('dyed', p.x, p.y, { drip: true }); return this.die('dye'); }
+    u.dyed = this.t; const kid = this.parts[{ ua: 'la', ul: 'll' }[u.kind] + u.id.slice(-1)]; if (kid?.u.on) kid.u.dyed = this.t; this.hurt(b, 200);
+  }
   // Armour takes one hit, then the rider slips through whatever it was.
   shield() {
     if (this.shieldT && this.t - this.shieldT < .7) return true; if (!this.armour || this.state !== 'play') return false;
@@ -855,7 +867,7 @@ class Game {
     if (u.k === 'block' && n > 1.2) { const p = a.getPosition(); this.emit('knock', p.x, p.y); return; }
     if (u.k !== 'part' || this.state === 'won') return;
     const major = u.kind === 'head' || u.kind === 'torso';
-    if (o.k === 'cutter' || o.k === 'swing' || o.k === 'curtain' || o.k === 'bolt' || o.k === 'drip') { if (o.k === 'drip') o.spent = true; if (this.dodge <= 0) this.hurt(a, 200); return; }
+    if (o.k === 'cutter' || o.k === 'swing' || o.k === 'curtain' || o.k === 'bolt' || o.k === 'drip') { if (o.k === 'drip') o.spent = true; if (this.dodge <= 0) o.k === 'drip' ? this.scald(a) : this.hurt(a, 200); return; }
     if (FLATTENS[o.k]) { if (!n) { this.hurt(a, u.kind === 'head' ? 100 : major ? 70 : 60); if (this.attached) this.letGo(false, 'press'); } return; }
     if (o.k === 'pins' && !n) { this.hurt(a, major ? 60 : 80); if (this.attached) this.letGo(false); return; }
     if (o.k === 'shears' && !n) { if (b.getAngularVelocity() ** 2 > .2) this.hurt(a, major ? 75 : 200); return; }
