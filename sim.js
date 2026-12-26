@@ -202,8 +202,8 @@ const SHIFTS = {
   feint: [[-1, 1.2], [-.2, .35], [-1, .8], [1, 1.4]], // starts to turn, then thinks better of it
   start: [[0, .3], [-1, 1.1], [1, .5], [0, .3]], // a light sleeper: wakes once when somebody comes near, with the torch down low
 };
-// The torch: where it's held, how far it shines, and the angles of its lower and upper edge.
-const TALL = { x: 1.05, y: 1.75, len: 3.3, down: -.95, up: .22 }, LOW = { x: .95, y: .8, len: 3.3, down: -.45, up: .12 };
+// The torch, a big one held low so the light starts close to the guard's feet. The cone's point is inside it at x, y. Light leaves the glass at mouth, reaches len from the point, and spreads between the angles down and up.
+const TALL = { x: .45, y: .7, mouth: .8, len: 3.9, down: -.5, up: .48 }, LOW = { x: .45, y: .7, mouth: .8, len: 3.8, down: -.5, up: .13 };
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
 const FLATTENS = { press: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
@@ -332,11 +332,11 @@ class Game {
     let s = u.near ? t - u.t0 : (t + u.ph) % u.len, was = u.near ? 0 : u.beats[u.beats.length - 1][0]; if (s >= u.len) return 0;
     for (const [f, d] of u.beats) { if (s < d) { const k = Math.min(1, s / .3); return was + (f - was) * k * k * (3 - 2 * k); } s -= d; was = f; } return was;
   }
-  // The cone of light: narrow at the torch, wide and round at the far end, cut off by the floor. It shines past the guard's own boots, but sweeps over them when he turns.
+  // The cone of light: narrow at the torch, wide and round at the far end, cut off by the floor.
   // f is where the torch points. While it swings round, the cone is seen end-on and looks shorter. villains.js draws exactly this shape.
   inBeam(u, x, y, f = u.f) {
     const k = Math.abs(f), d = (x - u.x) * Math.sign(f) / k, h = y - u.y, q = u.cone, a = Math.atan2(h - q.y, d - q.x); if (k <= .12 || h < -1) return false;
-    return Math.hypot(d - q.x, h - q.y) < q.len && a > q.down && a < q.up;
+    return d > q.mouth && Math.hypot(d - q.x, h - q.y) < q.len && a > q.down && a < q.up;
   }
   // The Chief Toy runs you down, and it is always a little quicker than you. But no toy may be seen moving, so when the guard's torch passes it has to stand still and look for sale. The torch is no friend of yours either.
   add_chief(i) { this.villains.push({ k: 'chief', pace: i.v, grab: i.grab, x0: i.x, y0: i.y, w: i.w, r: 2, x: i.x - 10, px: i.x - 10, v: 0, spot: null, wait: 0, n: 0, next: 0, froze: -9, seen: 0, done: 0 }); }
