@@ -21,7 +21,19 @@ On a phone, use the on-screen arrows and the Dodge button. On a computer, the co
 
 ## Levels, coins and riders
 
-Beating a level opens the next one, thirteen in all. Expect ground that isn't there, presses with no warning, guards who wake up too soon, pins that move to where you land, and a finish that runs away. Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
+Beating a level opens the next one, thirteen in all. Expect ground that isn't there, presses with no warning, guards who wake up too soon, pins that move to where you land, and a finish that runs away.
+
+The factory also cheats. Each of these tricks waits for the thing you would normally do:
+
+- **Holes that move** (`slip`): the floor past a hole slides over to fill it, so the hole ends up where you were going to land.
+- **Bad landings** (`lid` with a small `at`): the ground gives way just where a jump over the pins comes down.
+- **Waiting areas** (`rest`): ground that holds anyone riding over it, but not anyone who stops there to wait for a guard. The notices beside them lie.
+- **Coins on strings** (`bait`): jump for one and the arm holding it comes down. Ride underneath and it leaves you alone.
+- **Exits** (`end`, `fake`, `back`): they run away up to three times, turn out to be cardboard, or jump back over your head.
+
+When a trick gets you, the line after the crash owns up to it.
+
+ Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 
