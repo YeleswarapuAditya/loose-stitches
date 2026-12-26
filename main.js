@@ -152,7 +152,7 @@ const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.
 const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], home: ['The exit went back without you.', 'You had already passed it.'] };
 const fooled = () => { const q = g.trick; return q && (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && g.endT - q.t < 1.5) && g.endT - q.t < 4 ? q.k : null; };
 const best = i => save.best[LEVELS[i].id];
-function load() { earned = 0; g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
+function load() { earned = 0; const seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];

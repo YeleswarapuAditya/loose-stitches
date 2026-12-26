@@ -2,7 +2,7 @@
 // The player who opened the race (seat 0) is in charge of the start, the clock and the result, and passes everyone's position on.
 {
 const { RIDERS, LEVELS } = Sim;
-const VERSION = 12, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
+const VERSION = 13, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so a code never spells anything
 const PLAYERS = [{ name: 'Blue', col: '#2f6fe4' }, { name: 'Purple', col: '#8b4fd0' }, { name: 'Orange', col: '#e8701a' }, { name: 'Pink', col: '#d9488f' }];
 const PARTS = ['torso', 'head', 'uaF', 'laF', 'ulF', 'llF', 'uaB', 'laB', 'ulB', 'llB'];
@@ -176,6 +176,8 @@ addEventListener('pagehide', e => { if (peer && !e.persisted) leave(); });
 
 window.Race = {
   PLAYERS, on, host, join, start, leave, pose, won, cleanCode,
+  // Everyone's first try is dealt the same tricks, everyone's second try the same, and so on
+  seed: life => [...room.code].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1999999973, room.round * 7919 + life * 104729) + 1,
   get room() { return room; }, get ghosts() { return Object.values(ghosts); },
   rider(i) { if (!room) return; if (room.host) { seats[0].rider = i; tell(); } else send(up, { k: 'rider', rider: i }); },
   level(i) { if (room?.host) { room.level = i; tell(); } },
