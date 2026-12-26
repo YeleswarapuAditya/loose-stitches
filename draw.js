@@ -74,7 +74,7 @@ const seed = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s 
 const dark = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
 // Same answer as Sim.groundAt, found by halving, because the scenery asks for hundreds of heights a frame.
-const flat = new Map();
+const flat = new WeakMap(); // by level, and every try has its own
 function ground(L, x) {
   let p = flat.get(L); if (!p) flat.set(L, p = L.top.flat()); let a = 0, b = p.length - 1; if (x < p[0][0] || x > p[b][0]) return 0;
   while (b - a > 1) { const m = a + b >> 1; if (p[m][0] < x) a = m; else b = m; }
@@ -409,7 +409,7 @@ function backdrop(W, H, T, cam, t) {
   }
 }
 // Distance along the drawn ground, so that seams never crawl as the view moves
-const cut = new Map();
+const cut = new WeakMap();
 function runs(L) { let r = cut.get(L); if (!r) { let d = 0, z = null; cut.set(L, r = L.top.map(p => p.map(q => { if (z) d += Math.abs(q[0] - z[0]) + Math.abs(q[1] - z[1]) < .001 ? 0 : Math.hypot(q[0] - z[0], q[1] - z[1]); z = q; return d; }))); } return r; }
 // The inside and the surface of a stretch of ground from l to r. The path of its outline comes from edge(depth).
 // Patches of false ground use this too, so nothing gives them away.

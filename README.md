@@ -31,6 +31,8 @@ The factory also cheats. Each of these tricks waits for the thing you would norm
 - **Coins on strings** (`bait`): jump for one and the arm holding it comes down. Ride underneath and it leaves you alone.
 - **Exits** (`end`, `fake`, `back`): they run away up to three times, turn out to be cardboard, or jump back over your head.
 
+No two tries are the same. Each one deals its own hand (`deal` in `sim.js`): which tricks are armed, when they spring, which ordinary traps change places with others you get past the same way, and two to four surprises on bare stretches (`DECK` lists the ten kinds, no two alike in one try). Everything dealt can be reacted to or jumped, and gaps are only cut where there is room to land. A coin on a string is now and then just a coin, and the exit sometimes stays put. The course itself keeps its shape. In a race, everyone's first try gets the same hand, everyone's second try the same, and so on.
+
 When a trick gets you, the line after the crash owns up to it.
 
  Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.

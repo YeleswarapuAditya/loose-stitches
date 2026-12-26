@@ -4,7 +4,7 @@ const Replay = (() => {
   const KEYS = ['go', 'back', 'jump', 'duck', 'dodge'], SEC = Math.round(1 / Sim.DT), LONGEST = 300 * SEC; // runs over five minutes aren't replayed
 
   class Tape {
-    constructor(level, rider) { this.level = level; this.rider = rider; this.keys = []; this.bails = []; this.end = 0; }
+    constructor(level, rider, seed = 0) { this.level = level; this.rider = rider; this.seed = seed; this.keys = []; this.bails = []; this.end = 0; }
     // Call just before each step of the real run, and bail() when the rider jumps off between steps.
     note(g) { if (g.state === 'play' && this.keys.length <= LONGEST) this.keys.push(KEYS.reduce((n, k, i) => n | (g.input[k] ? 1 << i : 0), 0)); }
     bail() { this.bails.push(this.keys.length); }
@@ -16,7 +16,7 @@ const Replay = (() => {
 
   // One showing of a tape: the whole run, or only its last few seconds.
   class Reel {
-    constructor(tape, secs) { this.tape = tape; this.g = new Sim.Game(tape.level, tape.rider); this.i = 0; this.from = secs ? Math.max(tape.start, tape.end - secs * SEC) : tape.start; }
+    constructor(tape, secs) { this.tape = tape; this.g = new Sim.Game(tape.level, tape.rider, tape.seed); this.i = 0; this.from = secs ? Math.max(tape.start, tape.end - secs * SEC) : tape.start; }
     // Plays unseen up to the starting point, a few milliseconds at a time so the screen never stutters. True once it's there.
     wind(ms) { const stop = performance.now() + ms; while (this.i < this.from && performance.now() < stop) { this.feed(); this.g.step(); this.g.events.length = 0; } return this.i >= this.from; }
     feed() { const n = this.tape.keys[this.i] || 0; if (this.tape.bails.includes(this.i)) this.g.eject(); KEYS.forEach((k, j) => { this.g.input[k] = n >> j & 1; }); this.i++; }
