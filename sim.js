@@ -512,7 +512,7 @@ class Game {
     for (const d of this.dyes) {
       if (d.leap && this.state === 'play' && front > d.x - d.reach && front < d.x + d.w && this.t - d.t0 > 2.6) { d.t0 = this.t; this.emit('surge', d.x + d.w / 2, d.y); }
       const top = this.dyeTop(d), wet = b => { const p = b.getPosition(); return p.x > d.x && p.x < d.x + d.w && p.y < top - .05 && p.y > d.y - 12; };
-      if (this.state === 'play') { const b = this.connected.find(wet); if (b) { const p = b.getPosition(); this.killer = 'dye'; this.emit('dyed', p.x, top); this.die('dye'); } }
+      if (this.state === 'play') { const b = this.connected.find(b => this.own(b) && wet(b)); if (b) { const p = b.getPosition(); this.killer = 'dye'; this.emit('dyed', p.x, top); this.die('dye'); } }
       if (this.state === 'dead') for (const b of [...this.all, ...(this.pieces || []).map(p => p.b)]) if (wet(b)) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x * .9, this.melted >= 0 ? v.y + (-.55 - v.y) * .25 : v.y * .86)); } // dye is thick, so things sink slowly
     }
     for (const q of this.pipes) {
@@ -616,6 +616,8 @@ class Game {
     this.ch.destroyFixture(this.back); this.back = this.ch.createFixture({ shape: new pl.Polygon(p.map(q => V(q[0], q[1]))), density: 1, friction: .35, restitution: .1, filterGroupIndex: -1, filterMaskBits: this.dodge > 0 ? 0xffff & ~HAZ : 0xffff }); this.weigh();
   }
   get connected() { return this.attached ? this.all : Object.values(this.parts).filter(b => b.u.on); }
+  // A wheel or a limb that has come off can roll, burn or be crushed anywhere without that touching the rider.
+  own(b) { return b.u.k === 'part' ? b.u.on : b.u.k !== 'wheel' || !!b.j; }
   alive() { return this.state === 'play'; }
   limbs() { return ['uaF', 'uaB', 'ulF', 'ulB'].filter(k => this.parts[k].u.on && this.parts[k.replace('u', 'l').replace('ll', 'll')].u.on).length; }
 
@@ -860,7 +862,8 @@ class Game {
   }
   touch(a, b, n) {
     const u = a.u, o = b.u; if (u.k === 'tile' && !u.hit && (o.k === 'part' || o.k === 'wheel' || o.k === 'ride')) { u.hit = this.t; const p = a.getPosition(); this.emit('knock', p.x, p.y); }
-    if (HAZARDS[o.k] && (u.k === 'part' || u.k === 'wheel') && this.attached && this.shield()) return;
+    const lost = this.state === 'play' && !this.own(a); if (lost && u.k === 'part') { if (o.k === 'drip') o.spent = true; return; }
+    if (!lost && HAZARDS[o.k] && (u.k === 'part' || u.k === 'wheel') && this.attached && this.shield()) return;
     if (u.k === 'part' && this.state === 'play') this.killer = o.k;
     if (u.k === 'plank' && u.cr && !u.hit && o.k !== 'plank' && o.k !== 'ground') { u.hit = this.t; const p = a.getPosition(); u.x = p.x; u.y = p.y; }
     if (u.k === 'wheel') { if (((HAZARDS[o.k] && o.k !== 'needle' && o.k !== 'shears' && !FLATTENS[o.k] && o.k !== 'drip')) && this.state !== 'won') this.popWheel(a); else if (n / a.getMass() > 42) this.popWheel(a); else if (n > 6) { const p = a.getPosition(); this.emit('thud', p.x, p.y - u.r, { n }); } return; }
