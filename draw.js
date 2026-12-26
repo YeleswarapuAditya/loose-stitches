@@ -3,25 +3,25 @@
 const TAU = Math.PI * 2;
 // Colour rules, kept in every level: red hurts, yellow is for collecting, green helps. Scenery stays in one quiet hue.
 const RED = '#e5342f', RED2 = '#a81e1e', GOLD = '#ffc21a', GREEN = '#16a870', GREEN2 = '#0b7550', INK = '#1b2333', STEEL = '#56607c', STEEL2 = '#a4aec6', SHINE = '#eef2f9';
-// The riders are tiny dolls breaking out of the toy factory. Each level is another corner of its sewing rooms, at another hour.
+// The riders are tiny dolls breaking out of the toy factory. Each level is another corner of its sewing rooms, on the same night.
 // sky: the wall, top to bottom. window: the light outside it. soil, band, edge and light: what the track is made of. threads: the colours of everything on the shelves,
 // all softened by the veil so that red things, coins and green helpers stay the brightest on screen.
 const base = { cap: .22, near: '#8a5a4a' };
 const shelf = (far, near, foot, a, b, o = {}) => [{ base: .5, par: 6, col: far, foot, stand: a, gap: 125, size: 74, skip: .15, lip: near }, { base: .8, par: 14, col: near, foot: far, stand: b, gap: 235, size: 122, skip: .2, lip: far, ...o }];
 const THEMES = {
-  // Hem Lane: the work table in the morning
+  // Hem Lane: the work table
   hem: { ...base, sky: ['#2f7f86', '#4b9b9c', '#6fb3ad'], paper: 'dots', window: ['#ffe9b0', '#fff7de'], soil: ['#b5713f', '#6d3c22'], band: '#8c5230', stone: '#d99c62', edge: '#f0c27e', light: '#ffe6b4', stitch: '#fff1d2', wood: ['#c98a50', '#a8673a'], metal: '#24454f', threads: ['#e08a6a', '#e3bd72', '#3f7fb8', '#f4ecd8', '#8b5a9e', '#5f9f98'],
     land: shelf('#b87443', '#a2602f', '#56a19f', ['books', 'jar', 'spool', 'crate'], ['machine', 'spool', 'crate', 'jar']) },
-  // Pincushion Pass: lilac felt at sundown
+  // Pincushion Pass: lilac felt
   pins: { ...base, sky: ['#7a4a86', '#a4659c', '#cf8fae'], paper: 'stripes', window: ['#ffb27d', '#ffe3b0'], soil: ['#5b4a94', '#2f2758'], band: '#41356f', stone: '#8677c4', edge: '#a893e6', light: '#d9ccff', seam: true, stitch: '#efe8ff', wood: ['#d79a63', '#8d4f4a'], metal: '#f1e3ee', threads: ['#efc98a', '#5bb8b0', '#f4ecf6', '#e79a80', '#6f7fd6'],
     land: shelf('#8d4f4a', '#7a413f', '#b06f9c', ['cushion', 'jar', 'books', 'spool'], ['cushion', 'spool', 'jar', 'cushion']) },
   // Rotary Club: the cutting mat, squared off for measuring
   rotary: { ...base, sky: ['#c79a5b', '#dcb679', '#ecd3a2'], paper: 'stripes', window: ['#bfe0e6', '#f3faf5'], soil: ['#2f5a62', '#16323a'], band: '#23474f', stone: '#5b8a90', edge: '#4f8a90', light: '#c8e8e2', grid: true, stitch: '#e6f6f2', wood: ['#8f5a3c', '#6f4330'], metal: '#3a4a5c', threads: ['#f2e6cd', '#5d8f97', '#b9785a', '#7c6a9c', '#4a6d8c'],
     land: shelf('#8a5638', '#734430', '#d9b57c', ['books', 'iron', 'jar', 'crate'], ['form', 'spool', 'machine', 'crate']) },
-  // Bobbin Works: denim, long after closing
+  // Bobbin Works: denim
   bobbin: { ...base, sky: ['#14213f', '#203459', '#2f4a73'], window: ['#16264d', '#3f6399'], moon: true, soil: ['#3a5a86', '#182846'], band: '#263f66', stone: '#5d82b5', edge: '#7fa8dc', light: '#cfe4ff', seam: true, stitch: '#e9f3ff', wood: ['#7d5a4d', '#4d3a45'], metal: '#0f1a30', threads: ['#b08a68', '#5f86b8', '#a9b7cf', '#8a6fa8', '#4f7f8f'],
     land: shelf('#4d3a45', '#3a2c39', '#263c62', ['spool', 'jar', 'crate', 'books'], ['machine', 'spool', 'crate', 'jar']) },
-  // The Long Unravel: the knitting corner by lamplight
+  // The Long Unravel: the knitting corner
   unravel: { ...base, sky: ['#4f4a7c', '#86709a', '#d9a99c'], paper: 'dots', window: ['#6a4a8c', '#f0a08a'], soil: ['#54456f', '#261d3a'], band: '#3b2f54', stone: '#8a76a6', edge: '#c3a4c9', light: '#ffe9e0', seam: true, stitch: '#fff0ea', wood: ['#a9694c', '#6e3f42'], metal: '#4a2c42', threads: ['#f0dcc4', '#8a6aa4', '#d9a07c', '#5a7fa0', '#c77f96'],
     land: shelf('#6b4650', '#573846', '#a5809c', ['yarn', 'books', 'yarn', 'crate'], ['yarn', 'yarn', 'spool', 'yarn']) },
   // Laundry Day: fresh towels and a line of washing
@@ -49,6 +49,15 @@ const THEMES = {
   uprising: { ...base, sky: ['#27345f', '#4b5c94', '#8f9fcb'], paper: 'dots', window: ['#c7d2f2', '#ffffff'], soil: ['#d9d2c6', '#8d8597'], band: '#bcb4b4', stone: '#fffaf0', edge: '#ffffff', light: '#ffffff', shiny: true, stitch: '#8b93b8', wood: ['#e7dccb', '#b9a894'], metal: '#3c4774', threads: ['#e9d8c0', '#8ba3d8', '#c9a5b8', '#9fb7a8', '#b7a5d6'],
     land: shelf('#5d6aa0', '#4a568a', '#8290c2', ['boxed', 'boxed', 'books'], ['boxed', 'form', 'boxed']) },
 };
+// The whole escape happens on the night shift, so every room is lit by the moon and whatever the guards carry. Morning only comes to the windows of the last level. Rooms are picked in their daytime colours above and turned to night here.
+// Walls and shelves sink the most. The track stays lighter than what's behind it, and its edge hardly changes, so the way ahead is always clear.
+const mix = (hex, to, k, dim = 1) => '#' + [1, 3, 5].map(i => Math.round((parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k) * dim).toString(16).padStart(2, '0')).join('');
+const NIGHT = '#1d2f66', tint = (v, ...a) => Array.isArray(v) ? v.map(q => mix(q, NIGHT, ...a)) : mix(v, NIGHT, ...a);
+for (const [key, T] of Object.entries(THEMES)) if (!['bobbin', 'blackout', 'vents'].includes(key)) Object.assign(T, {
+  sky: T.sky.map((q, i) => mix(q, NIGHT, .42, [.46, .6, .74][i])), window: T.window && ['#0f1a40', key === 'uprising' ? '#c98a8a' : '#3f5f9c'], moon: !!T.window && key !== 'uprising', soil: [tint(T.soil[0], .2, .72), tint(T.soil[1], .25, .6)], band: tint(T.band, .2, .65), stone: tint(T.stone, .25, .7), edge: tint(T.edge, .16, .88), light: tint(T.light, .12, .95),
+  wood: tint(T.wood, .25, .62), metal: tint(T.metal, .35, .62), threads: tint(T.threads, .24, .72), near: tint(T.near, .3, .6), stitch: tint(T.stitch, .1, .92),
+  land: T.land.map((l, i) => ({ ...l, col: tint(l.col, .28, i ? .5 : .58), foot: tint(l.foot, .32, .5), ...(l.lip && { lip: tint(l.lip, .28, .62) }) })),
+});
 const theme = L => THEMES[L.key] || THEMES.hem;
 const LOOK = {
   pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
@@ -365,7 +374,7 @@ function backdrop(W, H, T, cam, t) {
     const w = 230, h = 290, st = 640; for (let k = Math.floor(far(-w * z * 2, 4) / st); near(k * st, 4) < W + 60; k++) {
       const x = near(k * st + 180, 4), y = H * .5 - (h + 28) * z + cam.y * 2.2, a = w * z, b = h * z, f = 11 * z; if (x > W + 60) continue; glow(x + a / 2, y + b / 2, b * 1.15, T.window[1], T.moon ? .18 : .3);
       rr(x - f, y - f, a + f * 2, b + f * 2, 8 * z); fill(T.wood[1]); c.fillStyle = fade(y, y + b, T.window); c.fillRect(x, y, a, b);
-      if (T.moon) { circ(x + a * .72, y + b * .22, 17 * z); fill('#f3efd9'); }
+      if (T.moon) { for (let i = 0; i < 9; i++) { circ(x + a * seed(k * 9 + i), y + b * seed(k * 7 + i + 50) * .9, (1 + seed(i + k) * 1.2) * z); fill('rgba(255,250,225,.6)'); } if (k % 2 === 0) { const X = x + a * .74, Y = y + b * .64; glow(X, Y, 60 * z, '#f3efd9', .25); circ(X, Y, 19 * z); fill('#f3efd9'); } }
       seg(x + a / 2, y, x + a / 2, y + b, T.wood[1], f * .8); seg(x, y + b * .5, x + a, y + b * .5, T.wood[1], f * .8); rr(x - f * 2, y + b, a + f * 4, f * 1.5, 4 * z); fill(T.wood[0]);
     }
   }
@@ -495,7 +504,7 @@ function props(g, T, x0, x1, t) {
     for (let i = 0; i < n; i++) {
       const o = (t * sp * (.8 + seed(i) * .5) + seed(i + 40)) % 1; c.globalAlpha = .75 * Math.sin(o * Math.PI) * f.show;
       if (f.ay) {
-        const d = Math.sign(f.ay), x = f.x + seed(i + 9) * f.w, y = f.y + (d > 0 ? o : 1 - o) * f.h; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + .16, y + .35 * d, x, y + .7 * d); c.quadraticCurveTo(x - .16, y + 1.05 * d, x, y + 1.4 * d); line(d > 0 ? GREEN : INK, T.fluffy ? .1 : .07);
+        const d = Math.sign(f.ay), x = f.x + seed(i + 9) * f.w, y = f.y + (d > 0 ? o : 1 - o) * f.h; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + .16, y + .35 * d, x, y + .7 * d); c.quadraticCurveTo(x - .16, y + 1.05 * d, x, y + 1.4 * d); line(d > 0 ? GREEN : '#c6cee6', T.fluffy ? .1 : .07);
         if (T.fluffy && i % 2) { const q = .1 + .1 * seed(i + 5); circ(x + .3, y, q); fill('#fff'); circ(x + .3 + q, y + q * .4, q * .7); fill('#fff'); }
       }
       else { const d = Math.sign(f.ax), x = f.x + (d > 0 ? o : 1 - o) * f.w, y = f.y + .3 + seed(i + 9) * (f.h - .6), w = d * (1 + Math.abs(f.ax) * .06); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w * .5, y + .16, x + w, y); line('#fff', .06); }

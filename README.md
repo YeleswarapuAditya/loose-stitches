@@ -25,7 +25,7 @@ Beating a level opens the next one, thirteen in all. Expect ground that isn't th
 
 The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 
-- **Security guards** (every level) are there to stop toys escaping, but they nod off, or turn this way and that. Go past while it's dark, or dodge through the light. Anyone caught in a torch stays in one piece: a claw carries them back to the factory. In a chase they're light sleepers: they wake as you come near, with the torch low enough to jump. A Chief Toy freezes in their light too. Light that can catch you has a red edge.
+- **Security guards** (every level) work the night shift. They are there to stop toys escaping, but they nod off, or turn this way and that. Go past while it's dark, or dodge through the light. Anyone caught in a torch stays in one piece: a claw carries them back to the factory. In a chase they're light sleepers: they wake as you come near, with the torch low enough to jump. A Chief Toy freezes in their light too. Light that can catch you has a red edge.
 - **Patchwork Elder** (level 2) chases you.
 - **The Chief Toy** (level 3) runs faster than you do, but has to freeze whenever the guard's torch passes. Stay out of the torch yourself: dodge, or duck behind a crate.
 - **The Stitcher** (level 4) aims its needles where you're heading. Change speed or dodge.
