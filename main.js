@@ -183,6 +183,8 @@ function premiere(on) {
 function play() {
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
+  keep(); if (Update.swap()) return; // a newer version is out: the page reloads and starts this try there
+  Update.look();
   if (!save.intro && !save.level && !calm) return intro();
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
 function menu() { over = false; look = -1; asked = null; if (!Race.room) settleSave(); show('menu'); mode = 'menu'; load(); drawMenu(); }
@@ -401,7 +403,7 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 for (const e of [cv, $('pad')]) e.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 const away = () => { release(); if (!Race.room) pause(); if (rollG) rollG.gain.value = 0; };
-addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden && away());
+addEventListener('blur', away); document.addEventListener('visibilitychange', () => document.hidden ? away() : Update.look());
 
 const SIGNS = {
   jump: () => [touch ? 'Tap \u2191 to jump' : 'Space to jump', 'Hold to go higher'],
@@ -527,6 +529,6 @@ function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k 
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
-{ const m = location.hash.match(/^#race=([a-z]{5})$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } }
+{ const m = location.hash.match(/^#race=([a-z]{5})$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } else if (Update.back) { play(); addEventListener('pointerup', () => { wake(); landscape(); }, { once: true }); } }
 window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; }, get life() { return life; } };
 }
