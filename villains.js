@@ -85,9 +85,9 @@ const Villains = pen => {
     circ(0, 0, .44); fill(INK); circ(0, 0, .37); fill(SKIN); circ(.38, -.05, .12); fill(INK); circ(.37, -.05, .08); fill('#c98566');
     if (nod > .5) { seg(.08, .02, .28, .02, INK, .05); } else { circ(.18, .05, .09); fill('#fff'); circ(.21, .05, .05); fill(INK); }
     c.beginPath(); c.arc(-.02, .14, .46, 0, Math.PI); c.closePath(); line(INK, .1); fill(DEEP); rr(-.06, .1, .74, .12, .05); fill(INK); circ(.14, .38, .08); fill('#d8b04a'); c.restore();
-    const tip = up > .5 && u.tilt || 0, hy = u.low ? u.cone.y : 1.75 - nod * .75 + Math.sin(tip) * .44, hx = u.low ? .5 : .62 - nod * .15 + (1 - Math.cos(tip)) * .44; // the torch turns about its lamp, where the light starts
+    const hy = u.low ? u.cone.y : 1.75 - nod * .75, hx = u.low ? .5 : .62 - nod * .15;
     seg(-.1, 1.85, hx - .1, hy, INK, .34); seg(-.1, 1.85, hx - .1, hy, BLUE, .22);
-    c.save(); c.translate(hx, hy); c.rotate(-nod * 1.1 - tip); rr(-.16, -.1, .46, .2, .05); fill(INK); poly([[.28, -.1], [.46, -.18], [.46, .18], [.28, .1]]); fill(up > .5 ? '#fff3b8' : STEEL2); c.restore(); circ(hx - .04, hy, .14); fill(INK); circ(hx - .04, hy, .09); fill(SKIN);
+    c.save(); c.translate(hx, hy); c.rotate(-nod * 1.1); rr(-.16, -.1, .46, .2, .05); fill(INK); poly([[.28, -.1], [.46, -.18], [.46, .18], [.28, .1]]); fill(up > .5 ? '#fff3b8' : STEEL2); c.restore(); circ(hx - .04, hy, .14); fill(INK); circ(hx - .04, hy, .09); fill(SKIN);
     c.restore(); if (u.hatch) { rr(u.x - .8, u.y - .05, 1.6, .95, .06); fill(INK); for (let i = 0; i < 3; i++) { rr(u.x - .7, u.y + .06 + i * .27, 1.4, .17, .04); fill(i % 2 ? '#5d7f82' : '#6d9194'); } }
     if (soon) { circ(u.x, u.y + 3.5, .46); fill('#fff'); tag(u.x, u.y + 3.46, '!', .8, RED); } else if (nod > .9) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); for (const [o, col] of [[.04, INK], [0, '#fff']]) tag(u.x + .5 + k * .9 + o, u.y + 2.8 + k * 1.1 - o, 'z', .4 + k * .4, col); c.globalAlpha = 1; }
   }
@@ -95,11 +95,11 @@ const Villains = pen => {
   // Light that gives the toy away has a red edge from the start, because red means it hurts. Drawn just inside the shape, so it never looks bigger than it is.
   const edge = () => { c.save(); c.clip(); line('rgba(229,52,47,.85)', .15); c.restore(); };
   function cone(u) {
-    const a = Math.abs(u.f), q = u.cone, lo = q.down - (u.tilt || 0), hi = q.up - (u.tilt || 0); if (a <= .12) return; const hot = u.seen > 0, col = k => hot ? `rgba(255,86,62,${k})` : `rgba(255,230,120,${k})`;
+    const a = Math.abs(u.f), q = u.cone; if (a <= .12) return; const hot = u.seen > 0, col = k => hot ? `rgba(255,86,62,${k})` : `rgba(255,230,120,${k})`;
     c.save(); c.beginPath(); c.rect(u.x - 6, u.y, 12, 8); c.clip(); c.translate(u.x, u.y); c.scale(Math.sign(u.f) * a, 1);
     const k = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.len); k.addColorStop(0, hot ? 'rgba(255,170,150,.8)' : 'rgba(255,250,215,.95)'); k.addColorStop(.25, col(hot ? .5 : .74)); k.addColorStop(1, col(hot ? .3 : .42));
-    c.beginPath(); c.moveTo(q.x, q.y); c.arc(q.x, q.y, q.len, lo, hi); c.closePath(); fill(k); edge(); circ(q.x, q.y, .13); fill('#fffbe6');
-    const rim = Math.sqrt(q.len ** 2 - q.y ** 2), floor = e => q.x + (e >= 0 ? rim : Math.max(-rim, Math.min(rim, -q.y / Math.tan(e)))), far = floor(hi), near = floor(lo); c.beginPath(); c.ellipse((far + near) / 2, .02, (far - near) / 2, .09, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)'); c.restore();
+    c.beginPath(); c.moveTo(q.x, q.y); c.arc(q.x, q.y, q.len, q.down, q.up); c.closePath(); fill(k); edge(); circ(q.x, q.y, .13); fill('#fffbe6');
+    const far = q.x + Math.sqrt(q.len ** 2 - q.y ** 2), near = q.x - q.y / Math.tan(q.down); c.beginPath(); c.ellipse((far + near) / 2, .02, (far - near) / 2, .09, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)'); c.restore();
   }
   // The factory's claw. It takes stray toys back in one piece. Unfinished toys don't get a box, only a label.
   function claw(o, t) {
