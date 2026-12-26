@@ -192,7 +192,7 @@ for (const L of LEVELS) {
 const LEN = { ua: .34, la: .34, ul: .4, ll: .42 };
 const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 
-const CLEAR = 1.7, HAZ = 2, HAZARDS = { pins: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1, drip: 1 };
+const CLEAR = 1.7, DIP = .13, QUICK = .19, ELBOW = .15, HAZ = 2, HAZARDS = { pins: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1, drip: 1 };
 // What a guard on duty does, over and over: [where the torch points, for how long]. -1 is back the way you came, 1 is ahead, 0 is asleep.
 const SHIFTS = {
   doze: [[0, 1.9], [-1, 1.2], [1, 1]],
@@ -212,7 +212,7 @@ class Game {
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
-    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9; this.rush = V(0, 0);
+    this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.dip = 0; this.since = 9; this.low = this.brisker = false; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9; this.rush = V(0, 0);
     this.bridges = []; this.lids = []; this.flag = this.L.flag; this.fled = 0; this.looms = []; this.fans = []; this.villains = []; this.watches = []; this.crates = []; this.bins = []; this.belts = []; this.jaws = []; this.plugs = []; this.dyes = []; this.pipes = []; this.drops = []; this.ropes = []; this.hang = null; this.hangCool = 0; this.armour = !!this.R.armour;
     this.regrow = 0; // seconds before a crumbled bridge or fallen patch comes back. 0 is never. Races turn it on.
     this.w = new pl.World({ gravity: V(0, -(this.L.g || G)) });
@@ -608,8 +608,16 @@ class Game {
   }
   weigh() { const R = this.R; this.ch.setMassData({ mass: R.mass, center: V(...R.com), I: R.mass * (.42 + R.com[0] ** 2 + R.com[1] ** 2) }); }
   // Folding at the hip; Nan's chair back drops flat with her.
+  // Quick taps: even the shortest goes all the way down (DIP), and changes closer together than QUICK fold faster on a slightly stiffer seat, so the body keeps up instead of hanging halfway. Much stiffer than 13 tears arms off.
   crouch(on) {
-    this.fold = Math.max(0, Math.min(1, (this.fold || 0) + (on ? 1 : -1) * DT / .07));
+    if (on && !this.ducked) this.dip = DIP; this.ducked = !!on; if (this.input.jump) this.dip = 0;
+    on = !!on || this.dip > 0; this.dip -= DT; this.since += DT;
+    if (on !== this.low) { this.low = on; this.brisker = this.since < QUICK; this.since = 0; }
+    if (this.since > .2) this.brisker = false;
+    // Bouncing back up can snap the elbows straight, and straight arms prop the rider up so the next duck does nothing. Bend them first.
+    for (const k of ['laF', 'laB']) { const b = this.parts[k], j = b.u.on && b.j; if (!j) continue; const stuck = on && j.getJointAngle() < ELBOW; if (stuck || b.u.bent) { b.u.bent = stuck; j.setMotorSpeed(stuck ? 14 : 0); j.setMaxMotorTorque(stuck ? 9 : .18); } }
+    if (this.seat) this.seat.m_frequencyHz = this.brisker ? 13 : 11;
+    this.fold = Math.max(0, Math.min(1, (this.fold || 0) + (on ? 1 : -1) * DT / (this.brisker ? .05 : .07)));
     if (this.seat) this.seat.m_referenceAngle = -this.R.lean - (this.R.duck - this.R.lean) * this.fold;
     const flat = this.fold > .5; if (this.R.shapes.length < 2 || flat === !!this.flat) return;
     this.flat = flat; const p = flat ? [[-1.1, .3], [-.5, .1], [-.5, .5], [-1.1, .7]] : this.R.shapes[1];
@@ -628,6 +636,7 @@ class Game {
     this.grips = [];
     for (const b of this.wheels) b.j?.enableMotor(false);
     if (this.crank) this.crank.j.enableMotor(false);
+    for (const k of ['laF', 'laB']) { const { u, j } = this.parts[k]; if (u.bent && j) { u.bent = false; j.setMotorSpeed(0); j.setMaxMotorTorque(.18); } }
     if (jump) for (const b of Object.values(this.parts)) if (b.u.on) { const v = b.getLinearVelocity(), [x, y] = rot(1.5, 7.5, this.ch.getAngle() * .5); b.setLinearVelocity(V(v.x + x, v.y + y)); }
     const p = this.parts.torso.getPosition(); this.emit(jump ? 'eject' : 'thrown', p.x, p.y, { why });
   }
