@@ -276,8 +276,8 @@ function rideArt(g, id) {
 }
 function armrest(g) { at(g.ch, () => { rr(-.42, .5, .74, .2, .1); fill('#3c2d78'); rr(-.4, .54, .72, .15, .08); fill('#8a76dd'); circ(.25, .61, .1); fill('#6a55c2'); circ(.25, .61, .05); line('#fff', .018); }); }
 
-let alpha = 1, S = 1, tilt = null, whole = false;
-function at(b, f, pose) { if (whole) return f(); c.save(); if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
+let alpha = 1, clock = 0, S = 1, tilt = null, whole = false;
+function at(b, f, pose) { if (whole) return f(); if (b.u?.dyed) { const k = 1 - (clock - b.u.dyed) / .7; if (k <= 0) return; const g = f; f = () => { c.globalAlpha *= Math.min(1, k * 1.6); c.scale(.4 + .6 * k, .4 + .6 * k); g(); }; } c.save(); if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
 const now = b => { const p = b.getPosition(); return { x: b.px + (p.x - b.px) * alpha, y: b.py + (p.y - b.py) * alpha }; };
 // A soft shadow on whatever is underneath: ground, shelf, lift or bridge. It fades with height, so jumps are easier to judge.
 function shadow(o, g) {
@@ -287,8 +287,25 @@ function shadow(o, g) {
   const h = Math.max(0, q.y - y), k = 1 - h / 7; if (k <= 0) return;
   c.save(); c.globalAlpha = .3 * k; c.beginPath(); c.ellipse(q.x, y - .05, 1.05 * (.55 + .45 * k), .1, Math.atan2(ground(g.L, q.x + .5) - ground(g.L, q.x - .5), 1) * (h < 1.5 && Math.abs(y - ground(g.L, q.x)) < .1 ? 1 : 0), 0, TAU); fill('#0b1020'); c.restore();
 }
-function doll(g) {
-  const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
+// Hot dye eats a toy away in small bites, from the bottom up. What is left glows red along the edge, and the bites float off as crumbs.
+const MELT = 1.15, BITE = .11, HALF = 2.3, TALL = 3.9; let vat;
+function dissolve(g) {
+  const s = Math.min(1.2, g.melted / MELT), q = now(g.attached ? g.ch : g.parts.torso), x0 = q.x - HALF, y0 = q.y - 1.1, m = c.getTransform(), k = Math.hypot(m.a, m.b), w = Math.ceil(HALF * 2 * k), h = Math.ceil(TALL * k), out = c;
+  // Anything lying further off, like a ride already left behind, stays as it is
+  c.save(); c.beginPath(); c.rect(x0 - 60, y0 - 60, 120 + HALF * 2, 120 + TALL); c.rect(x0, y0, HALF * 2, TALL); c.clip('evenodd'); figure(g); c.restore(); if (s >= 1.2) return;
+  vat ||= document.createElement('canvas'); if (vat.width < w || vat.height < h) { vat.width = w; vat.height = h; } c = vat.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, vat.width, vat.height);
+  c.setTransform(k, 0, 0, -k, -x0 * k, (y0 + TALL) * k); figure(g); c.lineCap = 'butt'; const edge = new Path2D(), gone = new Path2D(), spots = g.connected.map(b => [now(b), b === g.ch ? .8 : .3]), was = g.eaten ?? 0; g.eaten = s;
+  for (let i = 0; i * BITE < HALF * 2; i++) for (let j = 0; j * BITE < TALL; j++) {
+    const n = seed(i * 57 + j * 131 + 7), at = .08 + .5 * Math.max(0, Math.min(1, (j * BITE - .5) / 2.3)) + .42 * n, x = x0 + (i + .5) * BITE, y = y0 + (j + .5) * BITE; if (s < at - .14) continue;
+    const r = BITE * (.72 + .5 * seed(i * 13 + j * 71)), a = n * 6, bite = s < at ? edge : gone; bite.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); for (let e = 1; e < 5; e++) bite.lineTo(x + Math.cos(a + e * 1.257) * r, y + Math.sin(a + e * 1.257) * r); bite.closePath();
+    if (was < at && s >= at && seed(i * 5 + j * 3) < .6 && spots.some(([p, d]) => Math.hypot(p.x - x, p.y + (d > .5 ? .4 : 0) - y) < d)) { const L = LOOK[g.R.id]; bits.push({ kind: 'crumb', x, y, vx: (x - q.x) * 1.1 + (seed(i + j * 9) - .5) * 1.6, vy: .5 + seed(i * 3 + j) * 1.6, r: .035 + .045 * n, a: n * 9, t: 0, life: .7 + n * .7, col: [L.top, L.skin, L.low, RED, '#ff8a7a', '#fff'][(i * 7 + j * 3) % 6] }); }
+  }
+  c.globalCompositeOperation = 'source-atop'; c.fillStyle = s < .5 ? `rgba(229,52,47,${s * .5})` : 'rgba(229,52,47,.25)'; c.fillRect(x0, y0, HALF * 2, TALL); c.fillStyle = '#ff6a5c'; c.fill(edge); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(gone); c.globalCompositeOperation = 'source-over';
+  c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
+}
+const doll = g => g.melted >= 0 ? dissolve(g) : figure(g);
+function figure(g) {
+  const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
   c.save(); if (away) { c.translate(q.x, q.y + .35 * away); c.scale(1 - .22 * away, 1 - .22 * away); c.translate(-q.x, -q.y); c.globalAlpha = 1 - .45 * away; }
   tilt = g.tilt && g.attached ? { x: q.x, y: q.y, a: g.tilt } : null;
@@ -590,14 +607,14 @@ function signs(g, T, text) {
 let bits = [];
 function spray(kind, x, y, n, o = {}) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = (o.v || 3) * (.3 + Math.random()); bits.push({ kind, x, y, vx: Math.cos(a) * v + (o.vx || 0), vy: Math.sin(a) * v + (o.vy || 0), r: (o.r || .12) * (.6 + Math.random() * .8), a, t: 0, life: (o.life || 2) * (.6 + Math.random() * .7), col: o.cols ? o.cols[i % o.cols.length] : '#fff' }); }
-  if (bits.length > 220) bits.splice(0, bits.length - 220);
+  if (bits.length > 320) bits.splice(0, bits.length - 320);
 }
 const ring = (x, y, col) => bits.push({ kind: 'ring', x, y, vx: 0, vy: 0, r: .35, a: 0, t: 0, life: .35, col });
 const streak = (x, y, vx, col = '#fff') => bits.push({ kind: 'streak', x, y, vx, vy: 0, r: .5 + Math.random() * .7, a: 0, t: 0, life: .3, col });
 function shout(x, y, s) { const l = bits.find(b => b.kind === 'text'); if (l && l.t < .45) return; bits = bits.filter(b => b.kind !== 'text'); bits.push({ kind: 'text', s, x, y, vx: 0, vy: 1.6, t: 0, life: .9, a: (Math.random() - .5) * .3 }); }
 function tick(dt, g) {
   for (const b of bits) {
-    b.t += dt; if (b.rest) continue; const gr = { fluff: -5, scrap: -9, dust: -1, bubble: 1.2, steam: 2.5 }[b.kind] || 0, dr = { fluff: 1.6, bubble: 1.5, steam: 1.5, dust: 2 }[b.kind] || .2;
+    b.t += dt; if (b.rest) continue; const gr = { fluff: -5, scrap: -9, crumb: 1.4, dust: -1, bubble: 1.2, steam: 2.5 }[b.kind] || 0, dr = { fluff: 1.6, crumb: 1.6, bubble: 1.5, steam: 1.5, dust: 2 }[b.kind] || .2;
     b.vy += gr * dt; b.vx *= 1 - dr * dt; b.vy *= 1 - dr * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt;
     if ((b.kind === 'fluff' || b.kind === 'scrap') && b.vy < 0) { const y = ground(g.L, b.x); if (b.y < y + b.r * .5 && b.y > y - .6 && solid(g.L, b.x, 0)) { b.y = y + b.r * .5; b.rest = true; } }
   }
@@ -608,6 +625,7 @@ function drawBits() {
     const k = b.t / b.life; c.globalAlpha = Math.min(1, (1 - k) * 3);
     if (b.kind === 'fluff') { circ(b.x - b.r * .4, b.y, b.r * .8); fill('#e9dfe6'); circ(b.x + b.r * .3, b.y + b.r * .2, b.r * .85); fill('#fff'); }
     else if (b.kind === 'scrap') { c.save(); c.translate(b.x, b.y); c.rotate(b.a * 3); c.fillStyle = b.col; c.fillRect(-b.r, -b.r * .4, b.r * 2, b.r * .8); c.restore(); }
+    else if (b.kind === 'crumb') { const r = b.r * (1 - k * .6); c.save(); c.translate(b.x, b.y); c.rotate(b.a + b.t * 5); c.fillStyle = b.col; c.fillRect(-r, -r * .8, r * 2, r * 1.6); c.restore(); }
     else if (b.kind === 'bubble') { circ(b.x, b.y, b.r); fill('rgba(255,255,255,.55)'); line('#fff', .03); }
     else if (b.kind === 'text') { c.save(); c.translate(b.x, b.y); c.rotate(b.a); const e = Math.min(1, b.t / .16) - 1, pop = 1 + 2.9 * e ** 3 + 1.9 * e ** 2; c.scale(Math.max(.01, pop), -Math.max(.01, pop)); c.font = `800 ${Math.max(.6, 20 / S)}px Lexend, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = .16; c.strokeText(b.s, 0, 0); c.fillStyle = '#fff'; c.fillText(b.s, 0, 0); c.restore(); }
     else if (b.kind === 'ring') { c.globalAlpha = 1 - k; circ(b.x, b.y, b.r + .7 * (1 - (1 - k) ** 2)); line(b.col, .12 * (1 - k)); }
@@ -640,7 +658,7 @@ const scene = Intro({ foes, get c() { return c; }, INK, STEEL2, fill, line, circ
 window.Draw = {
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
   frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
-    c = ctx; alpha = a; S = cam.z; const T = theme(g.L), t = g.t;
+    c = ctx; alpha = a; clock = g.t; S = cam.z; const T = theme(g.L), t = g.t;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam, t);
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;

@@ -55,7 +55,7 @@ const Dye = B => {
       for (const r of g.ropes) if (r.x > x0 - r.len - 2 && r.x < x1 + r.len + 2) thread(g, r, t);
     },
     // Whatever has fallen in is seen through the dye
-    front(g, x0, x1, t) { if (g.state !== 'dead') return; const { c } = B; for (const d of g.dyes) if (d.x < x1 && d.x + d.w > x0 && open(g, d)) { const y = g.dyeTop(d); c.globalAlpha = .72; c.beginPath(); surface(d, y, t); c.lineTo(d.x + d.w, y - 14); c.lineTo(d.x, y - 14); c.closePath(); fill(RED2); c.globalAlpha = 1; c.beginPath(); surface(d, y, t); line(RED, .1); } },
+    front(g, x0, x1, t) { if (g.state !== 'dead') return; const { c } = B; for (const d of g.dyes) if (d.x < x1 && d.x + d.w > x0 && open(g, d)) { const y = g.dyeTop(d); c.globalAlpha = g.melted >= 0 ? .4 : .72; c.beginPath(); surface(d, y, t); c.lineTo(d.x + d.w, y - 14); c.lineTo(d.x, y - 14); c.closePath(); fill(RED2); c.globalAlpha = 1; c.beginPath(); surface(d, y, t); line(RED, .1); } },
     // Both hands go up to the thread. Two bones bent at the elbow, eased in and out.
     arm(g, side) {
       if (g.hang) g.reachT = Math.min(1, (g.t - g.hang.t) / .09); else return [];

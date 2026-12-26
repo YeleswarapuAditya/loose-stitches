@@ -76,23 +76,23 @@ const react = {
   button(e) {
     if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
-  rip(e) { hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); if (g.state !== 'dead' || g.t - (quiet.yell ?? -9) > .4 || g.t < quiet.yell) { quiet.yell = g.t; Draw.shout(e.x, e.y + 1.2, { head: 'Boing!', ua: 'Rip!', la: 'Snip!', ul: 'Rrrip!', ll: 'Pop!' }[e.part]); } shake = Math.max(shake, .5); },
-  burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); Draw.shout(e.x, e.y + 1.3, 'Poof!'); shake = .8; },
+  rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
+  burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
   thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
   knock(e) { tone(260 + Math.random() * 160, 140, .07, 'square', .08); },
   dodge(e) { for (let i = 0; i < 7; i++) Draw.streak(e.x - Math.random() * 1.5, e.y - .7 + i * .24, -3); hiss(.35, 900, .4, .7); tone(900, 300, .25, 'sine', .15); Draw.spray('scrap', e.x, e.y, 8, { v: 3, r: .07, life: .6, cols: SCRAPS }); },
-  armour(e) { [1900, 1240, 2500].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .16, i * .015)); hiss(.1, 5000, .4); Draw.ring(e.x, e.y, '#a9b4cd'); Draw.spray('scrap', e.x, e.y, 14, { v: 6, r: .1, life: 1.4, cols: ['#a9b4cd', '#56607c', '#eef2f9'] }); Draw.shout(e.x, e.y + 1.3, 'Clang!'); shake = .5; },
+  armour(e) { [1900, 1240, 2500].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .16, i * .015)); hiss(.1, 5000, .4); Draw.ring(e.x, e.y, '#a9b4cd'); Draw.spray('scrap', e.x, e.y, 14, { v: 6, r: .1, life: 1.4, cols: ['#a9b4cd', '#56607c', '#eef2f9'] }); shake = .5; },
   shot() { tone(900, 260, .1, 'square', .22); hiss(.06, 2500, .3); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.shout(e.x, e.y + 1, 'Gate open!'); },
   hop(e) { spring -= 1.6; hiss(.1, 1100, .14); tone(240, 520, .13, 'triangle', .22); Draw.spray('dust', e.x, e.y, 6, { v: 2, r: .1, life: .5 }); },
-  spring(e) { spring -= 2.4; Draw.ring(e.x, e.y + .4, '#16a870'); tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); Draw.shout(e.x - 1.2, e.y + 1.2, 'Sproing!'); },
+  spring(e) { spring -= 2.4; Draw.ring(e.x, e.y + .4, '#16a870'); tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); },
   zip(e) { hiss(.08, 3000, .15); Draw.streak(e.x - 1, e.y + Math.random() * 1.8, 2, '#d6f7e9'); },
   wheel(e) { tone(500, 120, .2, 'square', .14); Draw.spray('scrap', e.x, e.y, 8, { v: 5, r: .08, life: 1.5, cols: SCRAPS }); },
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
   thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
   lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.theme(g.L).edge] }); shake = Math.max(shake, .25); },
-  flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.6, 'Nope!'); },
+  flee(e) { [520, 660, 830].forEach((f, i) => tone(f, f * 1.25, .11, 'square', .13, i * .1)); },
   // The villains
   meet(e) { if (mode === 'title') return; const [line, f] = { stitcher: ['Hold still!', 190], guard: ['Who\'s there?', 120], stamp: ['Hmm...', 150], sealer: ['Deep breath!', 70], chief: ['Let us finish you, dear.', 260], castoff: ['Spare parts...', 80], shredder: ['Bin day!', 60], head: ['Kneel, scraps.', 130] }[e.who]; Draw.shout(e.x + 3, e.y + 3.4, line); tone(f, f * .7, .5, 'sawtooth', .16); },
   aim() { tone(980, 980, .06, 'square', .16); tone(980, 980, .06, 'square', .16, .16); }, stitch(e) { tone(1500, 300, .07, 'square', .26); hiss(.08, 3800, .5); Draw.spray('scrap', e.x, e.y + .2, 5, { v: 3, vy: 2, r: .06, life: .5, cols: ['#fff'] }); shake = Math.max(shake, .22); },
@@ -111,11 +111,11 @@ const react = {
   plug(e) { [520, 780].forEach((f, i) => tone(f, f, .14, 'square', .16, i * .08)); Draw.ring(e.x, e.y, '#16a870'); Draw.shout(e.x, e.y + 1.4, e.left ? `${e.left} to go!` : 'Unplugged!'); }, beaten(e) { tone(300, 30, 1.4, 'sawtooth', .22); for (let i = 0; i < 3; i++) Draw.spray('steam', e.x + i - 1, e.y, 9, { v: 4, r: .22, life: 1.4 }); shake = .8; },
   catch(e) { tone(330, 520, .12, 'triangle', .26); hiss(.12, 2600, .25); Draw.ring(e.x, e.y, '#16a870'); spring -= 1; },
   fling(e) { tone(300, 760, .2, 'triangle', .28); hiss(.16, 1300, .2); for (let i = 0; i < 4; i++) Draw.streak(e.x - .6, e.y + i * .4, -2, '#d6f7e9'); },
-  fray(e) { hiss(.12, 2800, .6); tone(700, 160, .16, 'square', .14); Draw.shout(e.x, e.y + .6, 'Snap!'); Draw.spray('fluff', e.x, e.y, 7, { v: 2.5, r: .08, life: 1.5 }); },
+  fray(e) { hiss(.12, 2800, .6); tone(700, 160, .16, 'square', .14); Draw.spray('fluff', e.x, e.y, 7, { v: 2.5, r: .08, life: 1.5 }); },
   surge() { tone(70, 190, .3, 'sawtooth', .2); hiss(.45, 700, .5); }, plip(e) { if (Math.abs(e.x - g.ch.getPosition().x) < 12) tone(520, 210, .07, 'sine', .1); Draw.spray('scrap', e.x, e.y + .05, 4, { v: 1.6, vy: 1.4, r: .05, life: .4, cols: ['#e5342f', '#ff8a7a'] }); },
-  dyed(e) { hiss(.7, 1800, .7, .6); tone(210, 60, .35, 'sine', .4); Draw.shout(e.x, e.y + 1.6, 'Sploosh!'); Draw.spray('scrap', e.x, e.y + .1, 26, { v: 4, vy: 6, r: .1, life: 1.2, cols: ['#e5342f', '#ff8a7a', '#a81e1e'] }); Draw.spray('steam', e.x, e.y + .3, 10, { v: 1.5, vy: 1.5, r: .16, life: .9 }); },
+  dyed(e) { hiss(.7, 1800, .7, .6); tone(210, 60, .35, 'sine', .4); Draw.spray('scrap', e.x, e.y + .1, 26, { v: 4, vy: 6, r: .1, life: 1.2, cols: ['#e5342f', '#ff8a7a', '#a81e1e'] }); Draw.spray('steam', e.x, e.y + .3, 5, { v: 2.4, vy: 1.5, r: .1, life: .8 }); },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
-  dead(e) { diedAt = performance.now(); if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
+  dead(e) { diedAt = performance.now(); if (e.why === 'dye') { cardAt = 1; hiss(1.2, 4200, .5, .5); tone(300, 60, 1, 'sine', .22); shake = Math.max(shake, .2); return; } if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   clamp() { tone(210, 90, .12, 'square', .3); hiss(.1, 3200, .5); tone(110, 150, 1.4, 'sawtooth', .05); tone(150, 330, .9, 'sawtooth', .06, 1.4); shake = Math.max(shake, .25); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
@@ -226,7 +226,7 @@ function chalk(i, { all, whole, t }) {
   save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   return { all, whole, t, old, record, shut };
 }
-const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dyed in the wool', drip: 'Scalded', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
+const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
   if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
