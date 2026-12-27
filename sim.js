@@ -205,7 +205,7 @@ for (const L of LEVELS) {
 // false floors are all come from the seed, so the same seed always gives the same level. Seed 0 is the level as written above.
 // 'sore' is where the last try ended. The trick that did it often goes quiet, and something new waits just beyond it.
 const hands = {};
-const DECK = { floor: 3.4, exit: 8, slip: 11, hole: 4, coin: 2, slam: 0, drop: 0, pins: 5.6, loom: 0, wind: 8, again: 8.4, twice: 0, leap: 1.6, cross: 1, purse: 3.4 }; // what can turn up on a bare stretch, and the room it takes
+const DECK = { floor: 3.4, exit: 8, slip: 11, hole: 4, coin: 2, slam: 0, drop: 0, pins: 5.6, loom: 0, wind: 8, again: 8.4, twice: 0, leap: 1.6, cross: 1, purse: 5 }; // what can turn up on a bare stretch, and the room it takes
 const MEAN = ['again', 'twice', 'leap', 'cross', 'purse', 'exit', 'slip', 'coin']; // these use what the player has learned against them, so they come up twice as often
 const SAYS = ['SOLID FLOOR', 'ALL CLEAR', 'NO JUMPING', 'PLEASE JUMP', 'SLOW DOWN', 'HURRY UP', 'NOTHING TO SEE HERE'];
 function deal(level, seed, sore = 0) {
@@ -259,7 +259,7 @@ function deal(level, seed, sore = 0) {
     if (kind === 'hole') hole(x, 4);
     if (kind === 'coin') { put('bait', 1, 3.4, { off: !odds(.6) }); put('button', 1, 3.4, { string: true }); }
     if (kind === 'again') { hole(x, 8.4); put('lid', 0, 0, { w: 3.4, at: from(3, 4.6) }); put('lid', 3.4, 0, { w: 5, land: .26, as: 'again' }); }
-    if (kind === 'purse') { hole(x, 3.4); put('lid', 0, 0, { w: 3.4, at: -.4, lag: .22, as: 'purse' }); put('button', 1.7, .8); }
+    if (kind === 'purse') { hole(x, 5); put('lid', 0, 0, { w: 5, at: -.4, lag: .18, as: 'purse' }); put('button', 2.2, .8); }
     if (kind === 'leap') put('leap', 0, 0, { w: 1.6 });
     if (kind === 'cross') put('cross', .5, 0);
     if (kind === 'twice') put('slam', 0, 0, { w: 2, twice: true });
