@@ -35,7 +35,7 @@ No two tries are the same. Each one deals its own hand (`deal` in `sim.js`): whi
 
 When a trick gets you, the line after the crash owns up to it.
 
-Losing both wheels isn't the end. The ride scrapes along slowly on its belly, every hop makes it faster, and flying still reloads whenever it rests on the ground.
+Losing both wheels leaves the ride lying on its belly, almost helpless. Flying still reloads there, slowly, and a feeble hop is enough to take off.
 
  Hold jump to reach a loose thread, grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 

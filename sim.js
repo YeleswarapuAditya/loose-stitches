@@ -302,7 +302,7 @@ const SHIFTS = {
 const TALL = { x: .45, y: .7, mouth: .8, len: 3.9, down: -.5, up: .48 }, LOW = { x: .45, y: .7, mouth: .8, len: 3.8, down: -.5, up: .13 };
 const AGAIN = 1.15, CROSSED = 1.6; // seconds until a press slams again, and how long threads stay crossed
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
-const SCRAPE = 5, HOPS = 9.5; // without wheels: how fast a ride drags itself along, and how fast it gets by hopping
+const STUMP = 3.6, REFILL = 2.4; // with no wheels left: how weak a hop is, and how many seconds flying takes to reload
 const FLATTENS = { press: 1, slam: 1, swat: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
   constructor(level, rider, seed = 0, sore = 0) {
@@ -804,7 +804,6 @@ class Game {
     }
     return false;
   }
-  shove(d) { const v = this.ch.getLinearVelocity().x * d, up = Math.min(d > 0 ? HOPS : HOPS * .65, Math.max(v, 0) + 4) - v; if (up > 0) for (const b of this.connected) { const q = b.getLinearVelocity(); b.setLinearVelocity(V(q.x + up * d, q.y)); } }
   weigh() { const R = this.R; this.ch.setMassData({ mass: R.mass, center: V(...R.com), I: R.mass * (.42 + R.com[0] ** 2 + R.com[1] ** 2) }); }
   // Folding at the hip; Nan's chair back drops flat with her.
   // Quick taps: even the shortest goes all the way down (DIP), and changes closer together than QUICK fold faster on a slightly stiffer seat, so the body keeps up instead of hanging halfway. Much stiffer than 13 tears arms off.
@@ -908,12 +907,12 @@ class Game {
     this.threads = this.threads.filter(h => !h.snap || this.t - h.snap < .3);
   }
   popWheel(b) {
-    if (!b.j || this.whole) return; this.w.destroyJoint(b.j); b.j = null; if (this.keel === undefined) this.skid(); const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y);
+    if (!b.j || this.whole) return; this.w.destroyJoint(b.j); b.j = null; if (!this.wheels.some(w => w.j)) this.skid(); const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y);
   }
-  // With a wheel gone the ride has to rest on something else: a runner under its belly, low enough to keep its weight off the rider's feet.
+  // With no wheels left the ride has to rest on something else: a runner under its belly, low enough to keep its weight off the rider's feet.
   skid() {
     const pts = this.R.shapes.flat(), xs = pts.map(p => p[0]), feet = this.R.feet || [[0, this.R.crank[1] - this.R.crank[2]]], top = Math.min(...pts.map(p => p[1])), low = this.keel = Math.min(top, ...feet.map(p => p[1] - .1));
-    const a = Math.min(...xs) * .8, b = Math.max(...xs) * .8; this.ch.createFixture({ shape: new pl.Polygon([V(a + .1, low), V(b - .1, low), V(b, top + .12), V(a, top + .12)]), density: 0, friction: .15, restitution: 0, filterGroupIndex: -1 }); this.weigh();
+    const a = Math.min(...xs) * .8, b = Math.max(...xs) * .8; this.ch.createFixture({ shape: new pl.Polygon([V(a + .1, low), V(b - .1, low), V(b, top + .12), V(a, top + .12)]), density: 0, friction: .35, restitution: 0, filterGroupIndex: -1 }); this.weigh();
     if (this.dodge > 0) this.filter(this.ch, -1, 1, 0xffff & ~HAZ);
   }
 
@@ -969,9 +968,8 @@ class Game {
         w.j.setMaxMotorTorque(drive ? ((drive > 0 ? sp < want : sp > want) ? .5 : R.torque * w.u.r * 1.5) : .12);
         if (I.back && ch.getLinearVelocity().x > 1.5) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
       }
-      // With a wheel gone the ride lands on its own belly instead. It still jumps and reloads there, scrapes along slowly, and every hop gains speed.
+      // With both wheels gone the ride lies on its belly, going nowhere. Flying still reloads there, slowly, and a feeble hop is all that is left for taking off.
       const short = this.keel !== undefined, belly = short && this.belly(); if (belly) ground++;
-      if (belly && (I.go || I.back)) { const d = I.go ? 1 : -1, v = ch.getLinearVelocity().x * d, top = I.go ? SCRAPE : SCRAPE * .7; if (v < top) for (const b of this.connected) b.applyForce(V(d * Math.min(22, (top - v) * 14) * b.getMass(), 0), b.getWorldCenter(), true); }
       this.grounded = ground;
       if (this.crank) this.crank.j.setMotorSpeed(I.go ? -9 : I.back ? 5 : 0);
       const w = ch.getAngularVelocity();
@@ -988,7 +986,7 @@ class Game {
         if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
       }
       if (press && !flung) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
-      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift(R.hop || 6.6); if (short && (I.go || I.back)) this.shove(I.go ? 1 : -1); }
+      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift(short ? STUMP : R.hop || 6.6); }
       else if (this.want > 0 && R.id === 'pip' && !this.twice && this.cool <= 0) { this.twice = true; this.cool = .12; this.want = 0; this.rise = false; lift(6); }
       else if (R.jet === 'float') {
         const v = ch.getLinearVelocity();
@@ -1002,7 +1000,7 @@ class Game {
       const vy = ch.getLinearVelocity().y; if (vy <= 0) this.rise = false;
       const pull = !ground && this.air > .02 ? (I.duck ? (vy > -7 ? 34 : 0) : this.rise && !I.jump ? 16 : 0) : 0;
       if (pull && I.duck) this.dove = this.t; if (pull) for (const b of this.all) b.applyForce(V(0, -pull * b.getMass()), b.getWorldCenter(), true);
-      if (R.id === 'pip') this.fuel = this.twice ? 0 : 1; else if (!R.jet) this.fuel = 1; else if (ground) this.fuel = Math.min(1, this.fuel + dt / .8);
+      if (R.id === 'pip') this.fuel = this.twice ? 0 : 1; else if (!R.jet) this.fuel = 1; else if (ground) this.fuel = Math.min(1, this.fuel + dt / (short ? REFILL : .8));
       const f = this.seat.getReactionForce(1 / dt); if (f.length() > 1500) this.letGo(false, 'force');
     } else if (play) {
       // On your own: flop, roll and wriggle toward the finish.
