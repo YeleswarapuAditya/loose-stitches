@@ -1,6 +1,6 @@
 // Loose Stitches: how the factory's staff are painted. Draw hands over its pens; what the villains do is in sim.js.
 const Villains = pen => {
-  const TAU = Math.PI * 2, { INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, fill, line, dash, circ, rr, poly, seg, now } = pen, SKIN = '#d9a27c', BAND = '#c9d6e6';
+  const TAU = Math.PI * 2, { INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, GLOW, fill, line, dash, circ, rr, poly, seg, now } = pen, SKIN = '#d9a27c', BAND = '#c9d6e6';
   let c;
   const eye = (x, y, r, look = 0, lid = 0, iris = INK) => { // lid: 0 wide open, 1 shut
     circ(x, y, r + .07); fill(INK); circ(x, y, r); fill('#fff'); c.save(); c.clip(); circ(x + look * r * .4, y - r * .05, r * .52); fill(iris); circ(x + look * r * .45, y - r * .05, r * .26); fill(INK); circ(x + look * r * .3 - r * .12, y + r * .14, r * .1); fill('#fff');
@@ -57,7 +57,7 @@ const Villains = pen => {
       const z = p.y; if (s < .24) target(u.x, y, 2.1, 1);
       if (s > .22 && s < 1.35) { c.save(); c.globalAlpha = Math.min(1, (1.35 - s) * 3); c.translate(u.x, y); c.scale(1, .35); tag(0, .5, 'REJECT', 1.1, RED); c.restore(); c.globalAlpha = 1; }
       seg(p.x, z + 1.3, p.x, z + 3.4, INK, .8); seg(p.x, z + 1.3, p.x, z + 3.4, '#8a5426', .58); circ(p.x, z + 3.7, .8); fill(INK); circ(p.x, z + 3.7, .69); fill('#a8693a'); circ(p.x - .22, z + 3.95, .18); fill('#cf9560');
-      rr(p.x - 2.2, z, 4.4, 1.5, .2); fill(INK); rr(p.x - 2.08, z + .34, 4.16, 1.04, .14); fill('#8a5426'); rr(p.x - 2.08, z + .06, 4.16, .34, .08); fill(RED); rr(p.x - 1.7, z + .5, 3.4, .76, .1); fill('#fff7ea'); tag(p.x, z + .86, 'REJECT', .68, RED);
+      rr(p.x - 2.2, z, 4.4, 1.5, .2); fill(INK); rr(p.x - 2.08, z + .34, 4.16, 1.04, .14); fill('#8a5426'); rr(p.x - 2.08, z + .06, 4.16, .34, .08); fill(RED); rr(p.x - 2.08, z + .06, 4.16, .1, .05); fill(GLOW); rr(p.x - 1.7, z + .5, 3.4, .76, .1); fill('#fff7ea'); tag(p.x, z + .86, 'REJECT', .68, RED);
     }
   }
 
