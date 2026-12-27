@@ -1,6 +1,6 @@
 // Loose Stitches: hot dye, leaking pipes and the loose threads you swing on. draw.js lends its brushes, so everything here is in the same style.
 const Dye = B => {
-  const { fill, line, dash, circ, rr, poly, seg, seed, dark, now, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2 } = B, HOT = '#ff8a7a', TAU = Math.PI * 2;
+  const { fill, line, dash, circ, rr, poly, seg, seed, dark, now, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2, GLOW } = B, HOT = '#ff8a7a', TAU = Math.PI * 2;
   const open = (g, d) => !d.hid || g.lids.some(b => b.u.hit && Math.abs(b.u.x0 - d.x - d.w / 2) < .1); // dye under false ground stays a secret until it falls in
   const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   // The surface laps gently and lies flat where it meets the walls
@@ -9,7 +9,7 @@ const Dye = B => {
   function pool(g, d, t) {
     const { c } = B, y = g.dyeTop(d), low = d.y - 30, soak = c.createLinearGradient(0, y, 0, y - 7); soak.addColorStop(0, RED); soak.addColorStop(.35, RED2); soak.addColorStop(1, '#4d0d14');
     c.beginPath(); surface(d, y, t); c.lineTo(d.x + d.w, low); c.lineTo(d.x, low); c.closePath(); fill(soak);
-    c.beginPath(); surface(d, y - .05, t); line(HOT, .12);
+    c.beginPath(); surface(d, y - .05, t); line(GLOW, .12);
     c.save(); c.globalAlpha = .3; for (let i = 0; i < d.w / 2.2; i++) { const x = d.x + .8 + seed(i + d.x) * (d.w - 1.6), w = .4 + seed(i + 3) * .5; c.beginPath(); c.ellipse(x + Math.sin(t + i) * .2, y - .5 - seed(i + 7) * 1.4, w, .06, 0, 0, TAU); fill(HOT); } c.restore();
     for (let i = 0, n = Math.ceil(d.w / 1.6); i < n; i++) { // bubbles swell and pop
       const o = (t * (.5 + seed(i + 2) * .5) + seed(i + d.x)) % 1, x = d.x + .5 + seed(i + Math.floor(t * (.5 + seed(i + 2) * .5) + seed(i + d.x)) * 13) * (d.w - 1), r = .05 + .15 * smooth(o * 1.2);
@@ -23,7 +23,7 @@ const Dye = B => {
     for (const [w, col] of [[.62, INK], [.48, STEEL], [.14, STEEL2]]) { const x = q.x - (w === .14 ? .12 : 0); c.beginPath(); c.moveTo(x, y + .1); c.lineTo(x, y + 14); line(col, w); }
     rr(q.x - .46, y + .55, .92, .3, .08); fill(INK); rr(q.x - .4, y + .6, .8, .2, .05); fill(STEEL2); rr(q.x - .46, y - .06, .92, .32, .08); fill(INK); rr(q.x - .4, y - .01, .8, .22, .05); fill(RED);
     const r = .06 + .17 * k * k; c.beginPath(); c.moveTo(q.x - r, y - .02); c.quadraticCurveTo(q.x - r, y - .05 - r * 1.7, q.x, y - .05 - r * 1.8); c.quadraticCurveTo(q.x + r, y - .05 - r * 1.7, q.x + r, y - .02); c.closePath(); fill(RED);
-    c.beginPath(); c.ellipse(q.x, q.y + .01, .62, .07, 0, 0, TAU); fill(RED2); c.beginPath(); c.ellipse(q.x - .08, q.y + .03, .4, .035, 0, 0, TAU); fill(RED); // a stain shows where it lands
+    c.beginPath(); c.ellipse(q.x, q.y + .01, .62, .07, 0, 0, TAU); fill(RED2); c.beginPath(); c.ellipse(q.x - .08, q.y + .03, .4, .035, 0, 0, TAU); fill(HOT); // a stain shows where it lands
   }
   function drop(b) { const { c } = B, p = now(b); c.save(); c.translate(p.x, p.y); const out = m => { c.beginPath(); c.moveTo(0, .55 + m); c.quadraticCurveTo(.07, .2, .22 + m, 0); c.arc(0, -.05, .24 + m, .2, Math.PI - .2, true); c.quadraticCurveTo(-.07, .2, 0, .55 + m); c.closePath(); }; out(.05); fill('#6e1014'); out(0); fill(RED); circ(-.08, .02, .055); fill('#ffd5cd'); c.restore(); }
 

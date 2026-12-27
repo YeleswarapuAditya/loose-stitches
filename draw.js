@@ -2,7 +2,7 @@
 {
 const TAU = Math.PI * 2;
 // Colour rules, kept in every level: red hurts, yellow is for collecting, green helps. Scenery stays in one quiet hue.
-const RED = '#e5342f', RED2 = '#a81e1e', GLOW = '#ffb3a6', GOLD = '#ffc21a', GREEN = '#16a870', GREEN2 = '#0b7550', INK = '#1b2333', STEEL = '#56607c', STEEL2 = '#a4aec6', SHINE = '#eef2f9';
+const RED = '#e5342f', RED2 = '#a81e1e', GOLD = '#ffc21a', GREEN = '#16a870', GREEN2 = '#0b7550', INK = '#1b2333', STEEL = '#56607c', STEEL2 = '#a4aec6', SHINE = '#eef2f9', GLOW = '#ffb3a6'; // GLOW: the edge that hurts. Red is dark, so on its own it sinks into a night-time room and is lost to anyone who can't tell it from brown.
 // The riders are tiny dolls breaking out of the toy factory. Each level is another corner of its sewing rooms, on the same night.
 // sky: the wall, top to bottom. window: the light outside it. soil, band, edge and light: what the track is made of. threads: the colours of everything on the shelves,
 // all softened by the veil so that red things, coins and green helpers stay the brightest on screen.
@@ -25,7 +25,7 @@ const THEMES = {
   unravel: { ...base, sky: ['#4f4a7c', '#86709a', '#d9a99c'], paper: 'dots', window: ['#6a4a8c', '#f0a08a'], soil: ['#54456f', '#261d3a'], band: '#3b2f54', stone: '#8a76a6', edge: '#c3a4c9', light: '#ffe9e0', seam: true, stitch: '#fff0ea', wood: ['#a9694c', '#6e3f42'], metal: '#4a2c42', threads: ['#f0dcc4', '#8a6aa4', '#d9a07c', '#5a7fa0', '#c77f96'],
     land: shelf('#6b4650', '#573846', '#a5809c', ['yarn', 'books', 'yarn', 'crate'], ['yarn', 'yarn', 'spool', 'yarn']) },
   // Laundry Day: fresh towels and a line of washing
-  laundry: { ...base, sky: ['#7fc0dd', '#a9d9ea', '#d8f0f2'], paper: 'tiles', window: ['#d9f3ff', '#ffffff'], line: true, soil: ['#e6eef4', '#8fb2c9'], band: '#b7d0e0', stone: '#ffffff', edge: '#5b9cc4', light: '#d5eefb', seam: true, stitch: '#ffffff', wood: ['#f3f7f8', '#cfdfe6'], metal: '#5d8199', threads: ['#f3b7a6', '#5b9cc4', '#ffffff', '#f0dc9f', '#8f8fc8'],
+  laundry: { ...base, deep: .7, sky: ['#7fc0dd', '#a9d9ea', '#d8f0f2'], paper: 'tiles', window: ['#d9f3ff', '#ffffff'], line: true, soil: ['#e6eef4', '#8fb2c9'], band: '#b7d0e0', stone: '#ffffff', edge: '#5b9cc4', light: '#d5eefb', seam: true, stitch: '#ffffff', wood: ['#f3f7f8', '#cfdfe6'], metal: '#5d8199', threads: ['#f3b7a6', '#5b9cc4', '#ffffff', '#f0dc9f', '#8f8fc8'],
     land: shelf('#c2d6df', '#aec8d4', '#b9e0ea', ['books', 'iron', 'jar', 'iron'], ['crate', 'spool', 'jar', 'spool']) },
   // Satin Slide: a bolt of satin, rolled out
   satin: { ...base, sky: ['#b9b3dc', '#d8cfe9', '#f3e6ef'], paper: 'stripes', window: ['#fbe3ea', '#ffffff'], soil: ['#6b7fd0', '#343f86'], band: '#5162b0', stone: '#93a4ea', edge: '#a9baf6', light: '#ffffff', shiny: true, stitch: '#f1f4ff', wood: ['#e2c9a8', '#b893a0'], metal: '#6a5f94', threads: ['#f4dce6', '#8fa0e0', '#fff8f0', '#c79ac4', '#e6cfa2'],
@@ -54,9 +54,9 @@ const THEMES = {
 const mix = (hex, to, k, dim = 1) => '#' + [1, 3, 5].map(i => Math.round((parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k) * dim).toString(16).padStart(2, '0')).join('');
 const NIGHT = '#1d2f66', tint = (v, ...a) => Array.isArray(v) ? v.map(q => mix(q, NIGHT, ...a)) : mix(v, NIGHT, ...a);
 for (const [key, T] of Object.entries(THEMES)) if (!['bobbin', 'blackout', 'vents'].includes(key)) Object.assign(T, {
-  sky: T.sky.map((q, i) => mix(q, NIGHT, .42, [.46, .6, .74][i])), window: T.window && ['#0f1a40', key === 'uprising' ? '#c98a8a' : '#3f5f9c'], moon: !!T.window && key !== 'uprising', soil: [tint(T.soil[0], .2, .72), tint(T.soil[1], .25, .6)], band: tint(T.band, .2, .65), stone: tint(T.stone, .25, .7), edge: tint(T.edge, .16, .88), light: tint(T.light, .12, .95),
-  wood: tint(T.wood, .25, .62), metal: tint(T.metal, .35, .62), threads: tint(T.threads, .24, .72), near: tint(T.near, .3, .6), stitch: tint(T.stitch, .1, .92),
-  land: T.land.map((l, i) => ({ ...l, col: tint(l.col, .28, i ? .5 : .58), foot: tint(l.foot, .32, .5), ...(l.lip && { lip: tint(l.lip, .28, .62) }) })),
+  sky: T.sky.map((q, i) => mix(q, NIGHT, .42, [.46, .6, .74][i] * (T.deep || 1))), window: T.window && ['#0f1a40', key === 'uprising' ? '#c98a8a' : '#3f5f9c'], moon: !!T.window && key !== 'uprising', soil: [tint(T.soil[0], .2, .72), tint(T.soil[1], .25, .6)], band: tint(T.band, .2, .65), stone: tint(T.stone, .25, .7), edge: tint(T.edge, .16, .88), light: tint(T.light, .12, .95),
+  wood: tint(T.wood, .25, .62 * (T.deep || 1)), metal: tint(T.metal, .35, .62), threads: tint(T.threads, .24, .72 * (T.deep || 1)), near: tint(T.near, .3, .6), stitch: tint(T.stitch, .1, .92),
+  land: T.land.map((l, i) => ({ ...l, col: tint(l.col, .28, (i ? .5 : .58) * (T.deep || 1)), foot: tint(l.foot, .32, .5 * (T.deep || 1)), ...(l.lip && { lip: tint(l.lip, .28, .62 * (T.deep || 1)) }) })),
 });
 const theme = L => THEMES[L.key] || THEMES.hem;
 const LOOK = {
@@ -82,8 +82,10 @@ function ground(L, x) {
 }
 
 let c;
-const fill = f => { c.fillStyle = f; c.fill(); };
-const line = (s, w) => { c.strokeStyle = s; c.lineWidth = w; c.stroke(); };
+let flash = false; // a toy that has just been hit is drawn all in white for a moment
+const ink = f => flash ? '#fff' : f;
+const fill = f => { c.fillStyle = ink(f); c.fill(); };
+const line = (s, w) => { c.strokeStyle = ink(s); c.lineWidth = w; c.stroke(); };
 const dash = (s, w, a = .1, b = .08) => { c.setLineDash([a, b]); line(s, w); c.setLineDash([]); };
 const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); };
 const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
@@ -186,13 +188,13 @@ function torso(g, id) {
   at(g.parts.torso, () => {
     for (const [k, x, y] of [['uaF', .05, .2], ['ulF', .02, -.28], ['uaB', -.05, .2], ['ulB', -.02, -.28], ['head', 0, .32]]) if (g.parts[k].u.torn) tuft(x, y, .13 * swell(g, g.parts[k].u));
     rr(-.21, -.33, .42, .66, .15); fill(dark(L.top, .62)); rr(-.185, -.31, .38, .63, .13); fill(L.top);
-    if (id === 'baron') { c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = '#f4f1e6'; for (let y = -.3; y < .3; y += .16) c.fillRect(-.2, y, .4, .075); c.restore(); }
+    if (id === 'baron') { c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = ink('#f4f1e6'); for (let y = -.3; y < .3; y += .16) c.fillRect(-.2, y, .4, .075); c.restore(); }
     if (id === 'nan') for (const y of [.16, .02, -.12]) button(.13, y, .036, '#ffffff');
     if (id === 'monty') { rr(-.185, -.31, .38, .34, .1); fill(L.skin); for (const y of [.1, .2]) { c.beginPath(); c.moveTo(-.18, y); c.lineTo(.19, y); line('#ff8f3f', .05); } }
     if (id === 'dot') { c.beginPath(); c.arc(.02, .3, .16, Math.PI, 0); c.closePath(); fill('#fff'); for (const [x, y] of [[.08, .06], [-.06, -.02], [.1, -.12], [-.04, -.2]]) { circ(x, y, .03); fill('#fff'); } }
     if (id === 'fluff') { rr(-.13, -.02, .28, .28, .08); fill('#c3cde0'); circ(.01, .12, .075); fill('#2f6fe4'); rr(-.19, -.12, .39, .08, .02); fill('#5c3414'); if (g.R.armour && g.armour === false) { poly([[-.02, .27], [.06, .16], [-.02, .1], [.07, -.03]], false); line(INK, .03); } }
     // The back half is plain cloth, tacked on, with a gap where the stuffing shows.
-    c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = RAW; c.fillRect(-.2, -.32, .19, .66); c.restore();
+    c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = ink(RAW); c.fillRect(-.2, -.32, .19, .66); c.restore();
     if (!g.parts.torso.u.burst) { for (const [y, r] of [[.17, .05], [.1, .065], [.03, .05]]) { circ(-.2, y, r); fill('#fff'); } }
     c.lineCap = 'round'; for (const y of [.19, .1, .01]) seg(-.23, y - .02, -.13, y + .02, L.thread, .02); c.lineCap = 'butt'; tack(-.01, .3, -.01, -.29, L.thread, 6);
     if (id === 'pip') { seg(-.17, .27, .17, -.24, '#7a4a22', .06); rr(-.24, -.3, .24, .22, .04); fill('#9a6230'); rr(-.24, -.18, .24, .1, .03); fill('#7a4a22'); }
@@ -253,7 +255,7 @@ function rideArt(g, id) {
     } else if (id === 'dot') {
       c.beginPath(); c.arc(-.66, .56, .2, 1.2, 5); line('#a9b7d6', .11); c.beginPath(); c.arc(-.66, .56, .2, 1.2, 5); line('#fff', .06);
       const cup = () => { c.beginPath(); c.moveTo(-.72, .92); c.quadraticCurveTo(-.66, .2, -.34, .1); c.lineTo(.34, .1); c.quadraticCurveTo(.66, .2, .72, .92); c.closePath(); };
-      cup(); fill('#a9b7d6'); c.save(); cup(); c.clip(); c.beginPath(); c.moveTo(-.68, 1); c.lineTo(.8, 1); c.lineTo(.6, .26); c.quadraticCurveTo(0, .14, -.5, .3); fill('#fff'); c.fillStyle = '#2d8fc4'; c.fillRect(-1, .72, 2, .07); c.restore();
+      cup(); fill('#a9b7d6'); c.save(); cup(); c.clip(); c.beginPath(); c.moveTo(-.68, 1); c.lineTo(.8, 1); c.lineTo(.6, .26); c.quadraticCurveTo(0, .14, -.5, .3); fill('#fff'); c.fillStyle = ink('#2d8fc4'); c.fillRect(-1, .72, 2, .07); c.restore();
       for (const [x, y] of [[-.34, .5], [.02, .44], [.36, .5]]) { for (let i = 0; i < 5; i++) { circ(x + Math.cos(i * 1.257) * .065, y + Math.sin(i * 1.257) * .065, .042); fill('#e88bb0'); } circ(x, y, .035); fill('#fff'); }
       rr(-.77, .87, 1.54, .09, .045); fill('#fff'); rr(-.77, .865, 1.54, .03, .015); fill('#a9b7d6'); rr(-.6, .04, 1.2, .09, .045); fill('#a9b7d6');
     } else if (id === 'fluff') {
@@ -303,7 +305,7 @@ function dissolve(g) {
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = s < .5 ? `rgba(229,52,47,${s * .5})` : 'rgba(229,52,47,.25)'; c.fillRect(x0, y0, HALF * 2, TALL); c.fillStyle = '#ff6a5c'; c.fill(edge); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(gone); c.globalCompositeOperation = 'source-over';
   c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
 }
-const doll = g => g.melted >= 0 ? dissolve(g) : figure(g);
+const doll = g => { if (g.melted >= 0) return dissolve(g); flash = g.t - (g.flash ?? -9) < .04; figure(g); flash = false; };
 function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
@@ -330,7 +332,7 @@ function figure(g) {
 }
 
 // Dye pools, dripping pipes and loose threads are painted in dye.js, with the brushes from here.
-const hot = Dye({ get c() { return c; }, get alpha() { return alpha; }, fill, line, dash, circ, rr, poly, seg, seed, dark, now, button, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2 });
+const hot = Dye({ get c() { return c; }, get alpha() { return alpha; }, fill, line, dash, circ, rr, poly, seg, seed, dark, now, button, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2, GLOW });
 
 /* ---------- Scenery ---------- */
 // Every line in the scenery is a curve. Points that turn sharply, like the lip of a step, stay as corners.
@@ -570,14 +572,14 @@ function props(g, T, x0, x1, t) {
   if (g.gate && see(g.gate.getPosition().x)) { const p = g.gate.getPosition(), up = g.gate.u.open ? Math.min(1, (g.t - g.gate.u.open) * 1.5) : 0; c.save(); c.translate(p.x, p.y + up * 7); for (let y = .1; y < 16; y += .5) { rr(-.34, y, .4, .2, .05); fill('#c98a1c'); rr(-.06, y + .25, .4, .2, .05); fill(GOLD); } rr(-.5, .9, 1, 1.1, .14); fill('#8a5a00'); rr(-.42, .98, .84, .94, .1); fill(GOLD); circ(0, 1.55, .13); fill(INK); poly([[-.06, 1.5], [.06, 1.5], [.1, 1.15], [-.1, 1.15]]); fill(INK); c.restore(); }
   for (const b of g.traps) {
     const u = b.u, p = b.getPosition(); if (!see(u.k === 'pins' ? p.x + u.w / 2 : p.x, 5)) continue;
-    if (u.k === 'pins') { c.save(); c.translate(now(b).x, p.y); for (let j = 0; j < u.n; j++) { const x = (j + .5) * u.w / u.n; poly([[x - .06, 0], [x + .06, 0], [x, .64]]); fill(STEEL); poly([[x - .06, 0], [x, 0], [x, .64]]); fill('#fff'); } rr(-.15, -.12, u.w + .3, .24, .12); fill(RED2); rr(-.12, -.06, u.w + .24, .17, .08); fill(RED); c.beginPath(); c.moveTo(0, .02); c.lineTo(u.w, .02); dash('#fff', .03, .1, .1); c.restore(); }
+    if (u.k === 'pins') { c.save(); c.translate(now(b).x, p.y); for (let j = 0; j < u.n; j++) { const x = (j + .5) * u.w / u.n; poly([[x - .06, 0], [x + .06, 0], [x, .64]]); fill(STEEL2); poly([[x - .06, 0], [x, 0], [x, .64]]); fill('#fff'); } rr(-.15, -.12, u.w + .3, .24, .12); fill(RED2); rr(-.12, -.06, u.w + .24, .17, .08); fill(RED); c.beginPath(); c.moveTo(0, .04); c.lineTo(u.w, .04); line(GLOW, .08); c.restore(); }
     if (u.k === 'chaser') (u.who === 'elder' ? elder : machine)(b, t);
-    if (u.k === 'swing') { const n = 14; seg(u.x0, u.y0, p.x, p.y, INK, .09); seg(u.x0, u.y0, p.x, p.y, STEEL2, .04); seg(u.x0, u.y0, u.x0, u.y0 + 14, STEEL, .1); circ(u.x0, u.y0, .2); fill(INK); at(b, () => { for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * u.r, y = Math.sin(a) * u.r; seg(x * .8, y * .8, x * 1.18, y * 1.18, STEEL2, .05); circ(x * 1.18, y * 1.18, .07); fill('#fff'); } circ(0, 0, u.r); fill(RED2); circ(0, .03, u.r * .92); fill(RED); for (const s of [-1, 0, 1]) { c.beginPath(); c.ellipse(0, .03, Math.abs(s) * u.r * .5 + .01, u.r * .88, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); dash('#fff', .035, .1, .09); } }); }
+    if (u.k === 'swing') { const n = 14; seg(u.x0, u.y0, p.x, p.y, INK, .09); seg(u.x0, u.y0, p.x, p.y, STEEL2, .04); seg(u.x0, u.y0, u.x0, u.y0 + 14, STEEL, .1); circ(u.x0, u.y0, .2); fill(INK); at(b, () => { for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * u.r, y = Math.sin(a) * u.r; seg(x * .8, y * .8, x * 1.18, y * 1.18, STEEL2, .05); circ(x * 1.18, y * 1.18, .07); fill('#fff'); } circ(0, 0, u.r); fill(RED2); circ(0, .03, u.r * .92); fill(RED); circ(0, 0, u.r - .03); line(GLOW, .06); for (const s of [-1, 0, 1]) { c.beginPath(); c.ellipse(0, .03, Math.abs(s) * u.r * .5 + .01, u.r * .88, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); dash('#fff', .035, .1, .09); } }); }
     if (u.per && !b.isActive()) { const left = u.per - (g.t + u.ph) % u.per, warn = left < .45; rr(p.x - .3, p.y + 6.2, .6, 14, .1); fill(RED2); circ(p.x, p.y + 6.2, .2); fill(warn ? '#fff' : RED); c.globalAlpha = warn ? .8 : .3; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y + 6); dash(RED, warn ? .1 : .05, .18, .22); c.globalAlpha = 1; rr(p.x - .4, p.y - .05, .8, .13, .05); fill(warn ? RED : STEEL2); continue; }
-    if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
+    if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); circ(p.x - .42 * l, p.y + y, .055); fill(GLOW); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
     if (u.k === 'press') hotPress(p.x, p.y + 1.7, u.w, u.top, t);
-    if (u.k === 'swat') { const y = now(b).y; if (g.t - u.t0 < 1.7) { seg(p.x, y + .5, p.x, y + 18, STEEL, .26); seg(p.x - .05, y + .5, p.x - .05, y + 18, STEEL2, .07); rr(p.x - 1.3, y + .1, 2.6, .55, .16); fill('#36405a'); rr(p.x - 1.35, y, 2.7, .22, .08); fill(RED); } }
-    if (u.k === 'slam') { const y = now(b).y; seg(p.x, y + 1, p.x, y + 18, STEEL, .3); seg(p.x - .05, y + 1, p.x - .05, y + 18, STEEL2, .08); rr(p.x - u.w / 2, y + .1, u.w, .95, .14); fill('#36405a'); rr(p.x - u.w / 2 + .14, y + .4, u.w - .28, .34, .08); fill(INK); rr(p.x - u.w / 2 - .06, y, u.w + .12, .24, .06); fill(RED); c.globalAlpha = .18; rr(p.x - u.w / 2, u.y0 - .03, u.w, .1, .04); fill(RED); c.globalAlpha = 1; }
+    if (u.k === 'swat') { const y = now(b).y; if (g.t - u.t0 < 1.7) { seg(p.x, y + .5, p.x, y + 18, STEEL, .26); seg(p.x - .05, y + .5, p.x - .05, y + 18, STEEL2, .07); rr(p.x - 1.3, y + .1, 2.6, .55, .16); fill('#36405a'); rr(p.x - 1.35, y, 2.7, .22, .08); fill(RED); rr(p.x - 1.35, y, 2.7, .09, .04); fill(GLOW); } }
+    if (u.k === 'slam') { const y = now(b).y; seg(p.x, y + 1, p.x, y + 18, STEEL, .3); seg(p.x - .05, y + 1, p.x - .05, y + 18, STEEL2, .08); rr(p.x - u.w / 2, y + .1, u.w, .95, .14); fill('#36405a'); rr(p.x - u.w / 2 + .14, y + .4, u.w - .28, .34, .08); fill(INK); rr(p.x - u.w / 2 - .06, y, u.w + .12, .24, .06); fill(RED); rr(p.x - u.w / 2 - .06, y, u.w + .12, .12, .05); fill(GLOW); c.globalAlpha = .18; rr(p.x - u.w / 2, u.y0 - .03, u.w, .1, .04); fill(RED); c.globalAlpha = 1; }
     if (u.k === 'cutter') { if (u.ay) { let y = solid(g.L, u.x0, .1) ? ground(g.L, u.x0) : u.y0 - u.ay - u.r; for (const s of g.shelves) { const q = s.getPosition(); if (Math.abs(q.x - u.x0) < s.u.w / 2 && q.y < u.y0) y = Math.max(y, q.y + .2); } seg(u.x0, y, u.x0, u.y0 + u.ay + 14, STEEL, .1); rr(u.x0 - .3, y - .03, .6, .16, .06); fill(STEEL); } at(b, () => blade(u.r)); }
     if (u.k === 'shears') at(b, () => {
       circ(0, 0, .16); fill(INK); c.save(); c.translate(0, -u.len); 
@@ -683,7 +685,7 @@ function flag(g, who, mine, taken) {
   c.restore();
 }
 
-const foes = Villains({ get alpha() { return alpha; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, fill, line, dash, circ, rr, poly, seg, seed, now });
+const foes = Villains({ get alpha() { return alpha; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, GLOW, fill, line, dash, circ, rr, poly, seg, seed, now });
 const scene = Intro({ foes, get c() { return c; }, INK, STEEL2, fill, line, circ, rr, seg });
 window.Draw = {
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
