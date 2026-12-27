@@ -17,7 +17,7 @@ const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setIt
 
 let kick = { x: 0, y: 0, by: 0, t: 9 }; // the jolt of the last hit
 let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1; // look: a rider being looked at in the menu but not owned yet
-const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
+const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0, back: 0 };
 
 /* ---------- Sound ---------- */
 let ac, out, roll, rollF, rollG, tuneF, tuneG, noiseBuf;
@@ -522,6 +522,8 @@ function snap(now, dt = 0) {
   if (mode === 'menu') { z = tall ? Math.min(W / 5.4, Math.max(26, $('menu').querySelector('.sheet').getBoundingClientRect().top / 3.4)) : Math.min(W / 8.5, H / 5); x = p.x + .1; y = p.y + .4; ox = tall ? W * .5 : W * .73; oy = tall ? Math.max(120, ($('menu').querySelector('.sheet').getBoundingClientRect().top) * .5 + z * .7) : H * .62; }
   else { z = Math.max(Math.min(W / 18, H / 9.5), Math.min(W, H) / 13.5); z *= 1 - Math.min(.16, Math.max(0, v.length() - 8) * .02); x = p.x + Math.max(-2, Math.min(3, v.x * .22)); y = p.y + Math.max(-2.2, Math.min(.6, v.y * .13)); if (g.state === 'dead' && !caught && !calm) z *= 1.12; if (g.state === 'won') x = Math.min(x, g.L.finish + 2); ox = W * (tall ? .28 : .36); oy = H * (mode === 'title' ? (tall ? .8 : .84) : !$('band').hidden ? Math.min(tall ? .4 : .46, ($('band').offsetTop - z * 1.1) / H) : tall ? .5 : touch ? .64 : .6); if (mode === 'title') ox = W * .42; }
   const hunter = g.villains.find(u => (u.k === 'chief' || u.k === 'head') && u.met && !u.done); if (hunter && mode !== 'menu' && g.state === 'play') x -= 2.4; // room to see who is behind you
+  if (g.state === 'play') { const back = g.chaser && mode !== 'menu' ? g.ch.getPosition().x - g.chaser.getPosition().x : 99, to = back < 18 && back > -3 ? 1 : 0; cam.back = now ? to : (cam.back || 0) + (to - (cam.back || 0)) * (1 - Math.exp(-dt * 1.5)); }
+  if (mode !== 'menu') { x -= 2 * cam.back; z /= 1 + .1 * cam.back; } // a chaser follows close enough to be seen
   if (g.turned && mode !== 'menu') x -= 6; // the exit is behind you now
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;

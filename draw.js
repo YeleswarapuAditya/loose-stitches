@@ -305,6 +305,11 @@ function dissolve(g) {
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = s < .5 ? `rgba(229,52,47,${s * .5})` : 'rgba(229,52,47,.25)'; c.fillRect(x0, y0, HALF * 2, TALL); c.fillStyle = '#ff6a5c'; c.fill(edge); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(gone); c.globalCompositeOperation = 'source-over';
   c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
 }
+// A dive throws Dot's head forward. It stays behind the rim of the cup instead of coming out through the front.
+function inCup(g) {
+  if (!g.attached || g.pieces) return null; const b = g.parts.head, q = now(b), p = now(g.ch), a = g.ch.pa + (g.ch.getAngle() - g.ch.pa) * alpha, s = Math.sin(a), k = Math.cos(a), dx = q.x - p.x, dy = q.y - p.y, x = dx * k + dy * s, y = dy * k - dx * s, most = .26 + Math.max(0, y - 1.1);
+  return x > most ? [q.x - (x - most) * k, q.y - (x - most) * s, b.pa + (b.getAngle() - b.pa) * alpha] : null;
+}
 const doll = g => { if (g.melted >= 0) return dissolve(g); flash = g.t - (g.flash ?? -9) < .04; figure(g); flash = false; };
 function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
@@ -315,7 +320,7 @@ function figure(g) {
   for (const w of g.wheels) if (id !== 'pip') wheel(w, id);
   const paint = {
     armB: () => limb(g, id, 'B', 1), armF: () => limb(g, id, 'F', 1), legB: () => limb(g, id, 'B', 0), legF: () => limb(g, id, 'F', 0),
-    torso: () => torso(g, id), head: () => at(g.parts.head, () => { head(id, mood); if (g.parts.head.u.torn) tuft(0, -.27, .1 * swell(g, g.parts.head.u)); }),
+    torso: () => torso(g, id), head: () => at(g.parts.head, () => { head(id, mood); if (g.parts.head.u.torn) tuft(0, -.27, .1 * swell(g, g.parts.head.u)); }, id === 'dot' ? inCup(g) : null),
     ride: () => { if (id === 'pip') g.wheels.forEach(w => wheel(w, id)); vehicle(g, id); }, over: () => g.pieces || armrest(g), parasol: () => parasol(g),
   };
   // Threads still holding a torn part: they stretch thin, snap, and spring back
@@ -582,8 +587,13 @@ function props(g, T, x0, x1, t) {
   }
   for (const b of g.slips) if (see(b.u.gx + b.u.hole, b.u.w / 2 + b.u.hole)) { // the same, except that it slides
     const u = b.u, w = u.w, y = u.y0 + .2, a = now(b).x - w / 2, m = c.getTransform(), snap = x => (Math.round(m.a * x + m.e) - m.e) / m.a;
-    const l = snap(a - (a < u.gx + .02 ? .5 : 0)), q = snap(a + w + (a > u.gx + u.hole - .02 ? .5 : 0)), i = g.L.top.findIndex(p => Math.abs(p[p.length - 1][0] - u.gx) < .01), d = runs(g.L)[i], low = y - 44;
-    c.save(); c.globalAlpha = g.regrow && t - u.grown < .3 ? (t - u.grown) / .3 : 1; earth(g.L, T, l, q, level0, low, e => { c.moveTo(l - 1, y - e); c.lineTo(q + 1, y - e); }, () => { c.lineTo(q, y); c.lineTo(q, low); c.lineTo(l, low); c.lineTo(l, y); c.closePath(); }, d[d.length - 1] + l - u.gx - 1); c.restore();
+    const l = snap(a - (a < u.gx + .02 ? .5 : 0)), q = snap(a + w + (a > u.gx + u.hole - .02 ? .5 : 0)), i = g.L.top.findIndex(p => Math.abs(p[p.length - 1][0] - u.gx) < .01), d = runs(g.L)[i], low = y - 44, R = .22;
+    // An end that hangs over the hole is turned down like the lip of any other gap, or it would give the trick away
+    const near = a > u.gx + .02, far = a < u.gx + u.hole - .02, edge = (e, side = 40) => {
+      if (near && side) { c.moveTo(l + e, y - side); c.lineTo(l + e, y - R); c.quadraticCurveTo(l + e, y - e, l + R, y - e); } else c.moveTo(near ? l : l - 1, y - e);
+      if (far && side) { c.lineTo(q - R, y - e); c.quadraticCurveTo(q - e, y - e, q - e, y - R); c.lineTo(q - e, y - side); } else c.lineTo(far ? q : q + 1, y - e);
+    };
+    c.save(); c.globalAlpha = g.regrow && t - u.grown < .3 ? (t - u.grown) / .3 : 1; earth(g.L, T, l, q, level0, low, edge, () => { c.lineTo(q, low); c.lineTo(l, low); c.closePath(); }, d[d.length - 1] + l - u.gx - 1); c.restore();
   }
   for (const b of g.shelves) { const w = b.u.w; if (b.u.k === 'lid' || b.u.k === 'slip' || !see(b.getPosition().x, w / 2 + 1)) continue; at(b, () => {
     if (b.u.k === 'tile') { if (t - b.u.grown < .25) { const k = (t - b.u.grown) / .25; c.scale(k * (1.6 - .6 * k), k * (1.6 - .6 * k)); } const q = b.u.hit && t - b.u.hit < .45 ? Math.sin(t * 90) * .035 : 0; c.translate(q, 0); if (!b.u.hit) for (const x of [-w * .36, w * .36]) seg(x, .2, x, 16, T.near, .035); rr(-w / 2, -.24, w, .44, .12); fill(RED2); rr(-w / 2, -.12, w, .32, .1); fill(b.u.hit ? '#ff9a8c' : RED); c.beginPath(); c.moveTo(-w / 2 + .12, .04); c.lineTo(w / 2 - .12, .04); dash('#fff', .05, .14, .12); return; }
