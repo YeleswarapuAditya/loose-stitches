@@ -220,7 +220,7 @@ function deal(level, seed, sore = 0) {
     if (i.type === 'lid') { if (i.turn) i.off = !!stays; else if (i.wait) { i.off = !odds(.65); i.wait = from(.4, 1.3); } else { i.off = !odds(.65); if (i.at > 2.2) i.at = from(2.6, 4.6); } }
     if (i.type === 'slip') i.off = !odds(.65);
     if (i.type === 'bait') i.off = !odds(.6); // now and then a coin on a string is only a coin
-    if (i.type === 'slam' || i.type === 'drop') i.off = !odds(.75);
+    if (i.type === 'slam' || i.type === 'drop') i.late = !odds(.75); // never switched off: one that hangs there and does nothing looks broken
     if (i.type === 'creep' && i.w < 2) [i.dx, i.reach] = [[4, 4], [4, 4], [-3, 7], [0, 4]][rnd() * 4 | 0]; // on, back at you, or not at all
     if (i.type === 'watch') i.ph = from(0, 6);
     if (i.type === 'gun') { const k = rnd() * i.pat.length | 0; i.pat = i.pat.slice(k) + i.pat.slice(0, k); }
@@ -239,12 +239,12 @@ function deal(level, seed, sore = 0) {
   // Presses that come down a second time, and pins that jump when you do
   const shot = i => L.items.some(k => k.type === 'gun' && i.x > k.x - 14 && i.x < k.x + 1);
   for (const i of D.items) {
-    if (i.type === 'slam' && !i.off && !near(i, 4)) i.twice = odds(.5);
+    if (i.type === 'slam' && !i.late && !near(i, 4)) i.twice = odds(.5);
     if (i.type === 'pins' && i.w < 1.9 && !(i.h > 0) && !near(i, 4) && !shot(i) && odds(.4)) i.type = 'leap';
   }
   // One of the stops the flag makes looks exactly like winning
   { const n = D.items.filter(i => i.type === 'flag').length; D.gloat = n && odds(.45) ? rnd() * n | 0 : -1; }
-  if (sore) for (const i of D.items) if (['lid', 'slip', 'bait', 'slam', 'drop'].includes(i.type) && !i.turn && !i.wait && i.x > sore - 9 && i.x < sore + 2 && odds(.7)) { i.off = true; i.twice = false; }
+  if (sore) for (const i of D.items) if (['lid', 'slip', 'bait', 'slam', 'drop'].includes(i.type) && !i.turn && !i.wait && i.x > sore - 9 && i.x < sore + 2 && odds(.7)) { i[i.type === 'slam' || i.type === 'drop' ? 'late' : 'off'] = true; i.twice = false; }
   // Then three to five strays from the deck on bare stretches, no two alike
   D.chains = L.chains.map(c => c.slice()); const bare = spare(L), deck = Object.keys(DECK);
   const hole = (x, w) => { const y = groundAt(L.top, x), c = D.chains.findIndex(c => c[1][0] < x && c[c.length - 2][0] > x + w), pts = D.chains[c]; D.chains.splice(c, 1, [...pts.filter(p => p[0] < x), [x, y], [x, y - 40]], [[x + w, y - 40], [x + w, y], ...pts.filter(p => p[0] > x + w)]); };
@@ -401,7 +401,7 @@ class Game {
   get turned() { return !!this.L.home && this.spot === this.L.spots.length - 1; }
   // A press that hangs out of reach, then slams to the floor. Ducking won't help.
   add_slam(i) {
-    let b; b = this.mover(i, { k: 'slam', w: i.w, x0: i.x, y0: i.y, reach: i.off ? 0 : 2.6, reset: i.twice ? 4.4 : 2.6, twice: i.twice }, t => { const s = t - (b?.u.t0 ?? -9), h = i.twice && s >= AGAIN ? (s < AGAIN + .1 ? (AGAIN - .5) * (1 - ((s - AGAIN) / .1) ** 2) : s < AGAIN + .5 ? 0 : s < AGAIN + 1.5 ? s - AGAIN - .5 : 1) : s < .14 ? 1 - (s / .14) ** 2 : s < .5 ? 0 : s < 1.5 ? s - .5 : 1; return [i.x, i.y + .15 + 4.6 * h, 0]; });
+    let b; b = this.mover(i, { k: 'slam', w: i.w, x0: i.x, y0: i.y, reach: 2.6, late: i.late, reset: i.twice ? 4.4 : 2.6, twice: i.twice }, t => { const s = t - (b?.u.t0 ?? -9), h = i.twice && s >= AGAIN ? (s < AGAIN + .1 ? (AGAIN - .5) * (1 - ((s - AGAIN) / .1) ** 2) : s < AGAIN + .5 ? 0 : s < AGAIN + 1.5 ? s - AGAIN - .5 : 1) : s < .14 ? 1 - (s / .14) ** 2 : s < .5 ? 0 : s < 1.5 ? s - .5 : 1; return [i.x, i.y + .15 + 4.6 * h, 0]; });
     b.createFixture({ shape: new pl.Box(i.w / 2, .5, V(0, .5), 0) });
   }
   // Pins that lie still until someone jumps, then jump too. A hop on the near side sets them off early.
@@ -480,8 +480,13 @@ class Game {
     u.peer = (u.peer || 0) + ((u.hold ? 1 : 0) - (u.peer || 0)) * .12; u.lean = (u.lean || 0) + ((u.eyed ? 1 : u.hold ? .35 : 0) - (u.lean || 0)) * .15; u.air = Math.max(0, Math.min(1, (u.air || 0) + (!(u.fly > .4) && this.footing(x) && this.footing(x + 1.4) ? -5 : 7) * DT)); u.slip = Math.max(0, Math.min(1, (u.slip || 0) + (slip ? 9 : -7) * DT));
   }
   // Ambush traps: they wait until the rider is close, strike, then reset. Bait them, back off, go.
+  // A late one lets you by and strikes just behind you, unless you hang about underneath.
+  lag(u, front) {
+    const past = front - u.x0 - (u.w || .7) / 2; u.under = Math.abs(front - u.x0) < 1.6 ? (u.under || 0) + DT : 0;
+    return u.under > .95 || past > 2 && past < 3.5;
+  }
   add_drop(i) {
-    let b; b = this.mover(i, { k: 'needle', x0: i.x, y0: i.y, reach: i.off ? 0 : 3.6, reset: 2.8, warn: t => t - (b.u.t0 ?? -9) < 1.6 }, t => { const s = t - (b?.u.t0 ?? -9), h = s < .16 ? 1 - (s / .16) ** 2 : s < .5 ? 0 : s < 1.6 ? (s - .5) / 1.1 : 1; return [i.x, i.y + .2 + 4.1 * h, 0]; });
+    let b; b = this.mover(i, { k: 'needle', x0: i.x, y0: i.y, reach: 3.6, late: i.late, reset: 2.8, warn: t => t - (b.u.t0 ?? -9) < 1.6 }, t => { const s = t - (b?.u.t0 ?? -9), h = s < .16 ? 1 - (s / .16) ** 2 : s < .5 ? 0 : s < 1.6 ? (s - .5) / 1.1 : 1; return [i.x, i.y + .2 + 4.1 * h, 0]; });
     b.createFixture({ shape: new pl.Polygon([V(-.34, .5), V(-.1, 0), V(.1, 0), V(.34, .5)]) });
     b.createFixture({ shape: new pl.Box(.34, 2.4, V(0, 2.9), 0) });
   }
@@ -901,7 +906,7 @@ class Game {
     if (this.state === 'play' && this.started) this.time += dt;
 
     const play0 = this.state === 'play', front = (this.attached ? ch : T).getPosition().x;
-    for (const { u } of this.movers) if (u.reach && this.state === 'play' && Math.abs(front - u.x0) < u.reach && this.t - (u.t0 ?? -9) > u.reset) { u.t0 = this.t; this.emit('ambush', u.x0, u.y0); }
+    for (const { u } of this.movers) if (u.reach && this.state === 'play' && (u.late ? this.lag(u, front) : Math.abs(front - u.x0) < u.reach) && this.t - (u.t0 ?? -9) > u.reset) { u.t0 = this.t; this.emit('ambush', u.x0, u.y0); }
     for (const { u } of this.props) if (u.cr && u.hit && this.t - u.hit > .42 && u.js.length) { for (const j of u.js) if (!j.gone) { j.gone = true; this.w.destroyJoint(j); } u.js = []; this.emit('snap', u.x, u.y); }
     if (this.regrow) this.mend();
     if (play0) this.prank(front);
