@@ -444,7 +444,7 @@ class Game {
     b.createFixture({ shape: new pl.Circle(V(0, 0), 2.6), isSensor: true });
   }
   // Where a chaser at x goes next, when the rider is at px. At a gap it waits on the edge to see whether the rider makes it.
-  // Once the rider is across it flies over and wins back the time. Anyone who lingers in the gap gets fetched.
+  // Once the rider is across it flies over, no faster than it runs, and needs a moment to find its feet when it lands. It only wins the lost time back from well behind, so it never surges at anyone. Anyone who lingers in the gap gets fetched.
   stalk(u, x, v, stop, px) {
     const was = u.hold; u.hold = 0; if (this.t - (u.back ?? -9) < .7) return x + Math.max(-30 * DT, Math.min(30 * DT, px - 9 - x)); // thrown off by armour
     if (u.wait) return Math.max(px, x - 10 * DT);
@@ -453,9 +453,10 @@ class Game {
       const a = T[n][T[n].length - 1][0], b = T[n + 1][0][0], edge = a - 1.7; if (u.gap !== n) { u.gap = n; u.watched = 0; }
       if (x <= edge + .3 && x + v * DT >= edge && !this.footing((a + b) / 2) && u.watched < 2.5 + (b - a) * .12) { u.watched += DT; u.lost += v * DT; u.hold = was + DT; return x; }
     }
-    const fast = u.lost > 0 && !this.footing(x) ? Math.min(u.lost, v * .7 * DT) : 0; u.lost -= fast;
-    if (px - 32 > x + v * DT + fast) u.lost = 0; // it never falls further behind than this, so there is nothing left to win back
-    return Math.min(stop, Math.max(x + v * DT + fast, px - 32));
+    if (u.hop < -.6) return x; // coming back up after a swoop
+    const s = this.t - (u.landed ?? -9), step = v * DT * (s < .9 ? .35 + .65 * s / .9 : px - x > 14 && u.lost > 0 ? 1.2 : 1); u.lost += v * DT - step;
+    if (px - 32 > x + step) u.lost = 0; // it never falls further behind than this, so there is nothing left to win back
+    return Math.min(stop, Math.max(x + step, px - 32));
   }
   // How far off the ground a chaser at x is, with y the height it would walk at. It takes off at the edge of a gap, clears every platform in it and lands on the far side.
   soar(u, x, y) {
@@ -463,7 +464,7 @@ class Game {
     if (!u.hold && !(this.footing(x) && this.footing(x + 1.7))) {
       to = 1.6; for (const b of this.shelves) if (b.u.k === 'lift' || b.u.k === 'tile') { const p = b.getPosition(), w = b.u.w / 2; if (p.x + w > x - 2 && p.x - w < x + 5) to = Math.max(to, p.y + .2 - y + .9); }
     }
-    u.fly = up + Math.max(-7 * DT, Math.min(11 * DT, (to - up) * .1)); if (u.fly < .02) u.fly = 0; if (up && !u.fly) this.emit('touchdown', x, y); return u.fly;
+    u.fly = up + Math.max(-7 * DT, Math.min(11 * DT, (to - up) * .1)); if (u.fly < .02) u.fly = 0; if (up && !u.fly) { u.landed = this.t; this.emit('touchdown', x, y); } return u.fly;
   }
   // Is there anything to stand on at x? Gaps, fallen bridges and floors that gave way are open air.
   footing(x) {
@@ -1040,6 +1041,7 @@ class Game {
       const c = this.chaser.getPosition(), u = this.chaser.u, play = this.state === 'play', dx = p.x - c.x, up = p.y - c.y, open = !this.footing(c.x) || dx < 1 && up < -4; this.dodgy(u, c.x, c.y - 2.2); u.hop = u.hop || 0;
       const under = play && open && !u.hold && dx < 2.6 && up < -1.8; if (under && !u.eyed) this.emit('eyed', c.x, c.y); u.eyed = under ? (u.eyed || 0) + DT : 0; // it hangs over you with the scissors out for a moment, which is your chance to get away
       if (under) { if (u.eyed > .5) u.hop = Math.max(u.hop - 14 * DT, up + .6); else u.hop -= u.hop * .1; }
+      else if (play && u.hop < 0) u.hop = Math.min(0, u.hop + 5 * DT);
       else if (play || u.hop > 0) u.hop += Math.max(-.6, Math.min(.6, ((play && dx < 3.6 && up > 2 ? Math.min(6, up - 1) : 0) - u.hop) * .25));
       const off = Math.abs(up - u.hop), near = Math.hypot(dx, up) < 2.7 || dx < .3 && off < 2.4 || u.hop < 0 && Math.hypot(dx, off) < 2.3;
       u.wait = play && dx < .5 && !near; // hangs over (or under) the rider until it can reach
