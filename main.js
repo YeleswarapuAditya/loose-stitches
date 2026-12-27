@@ -89,6 +89,9 @@ const react = {
   shot() { tone(900, 260, .1, 'square', .22); hiss(.06, 2500, .3); }, key(e) { [660, 880, 1320].forEach((f, i) => tone(f, f, .15, 'square', .12, i * .08)); Draw.ring(e.x, e.y, '#16a870'); },
   hop(e) { spring -= 1.6; hiss(.1, 1100, .14); tone(240, 520, .13, 'triangle', .22); Draw.spray('dust', e.x, e.y, 6, { v: 2, r: .1, life: .5 }); },
   spring(e) { spring -= 2.4; Draw.ring(e.x, e.y + .4, '#16a870'); tone(160, 900, .35, 'triangle', .4); tone(200, 1000, .3, 'square', .08, .04); },
+  eyed() { tone(520, 1100, .4, 'sawtooth', .09); hiss(.4, 2600, .22); }, // the chaser has spotted you below it and is about to swoop
+  touchdown(e) { const d = Math.abs(e.x - g.parts.torso.getPosition().x); for (const k of [-1, 1]) Draw.spray('dust', e.x + k, e.y + .1, 6, { v: 1.2, vx: k * 2.6, vy: .6, r: .13, life: .6, cols: [Draw.theme(g.L).stitch] }); if (d < 14 && !calm) { shake = Math.max(shake, .25 * (1 - d / 14)); tone(80, 38, .22, 'sine', .4 * (1 - d / 14)); } }, // the chaser lands
+  sidestep(e) { const d = Math.abs(e.x - g.parts.torso.getPosition().x); if (d < 14) hiss(.3, 700, .3 * (1 - d / 14), .6); }, // a villain slips through something
   zip(e) { hiss(.08, 3000, .15); Draw.streak(e.x - 1, e.y + Math.random() * 1.8, 2, '#d6f7e9'); },
   wheel(e) { tone(500, 120, .2, 'square', .14); Draw.spray('scrap', e.x, e.y, 8, { v: 5, r: .08, life: 1.5, cols: SCRAPS }); },
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },

@@ -460,16 +460,46 @@ function blade(r) {
   circ(0, 0, r * .84); fill('#d5dbe8'); c.beginPath(); c.arc(0, 0, r * .84, .5, 2); c.arc(0, 0, r * .4, 2, .5, true); fill('#fff'); c.beginPath(); c.arc(0, 0, r * .84, 3.6, 5.1); c.arc(0, 0, r * .4, 5.1, 3.6, true); fill(STEEL2);
   circ(0, 0, r * .4); fill(RED); circ(0, 0, r * .16); fill('#fff');
 }
-// The hot press above its plate. The whole stack burns, all 9 m of it, so it is drawn exactly as wide and tall as add_press in sim.js makes it.
-function hotStack(x, y, w) {
-  const l = x - w / 2; rr(l, y + .15, w, 8.85, .12); fill('#36405a'); rr(l, y + .15, .1, 8.85, .05); fill(RED); rr(l + w - .1, y + .15, .1, 8.85, .05); fill(RED);
-  for (let i = 0; i < 8; i++) { const q = y + .42 + i * 1.08; rr(l + .24, q, w - .48, .62, .1); fill(INK); for (const o of [.16, .38]) { rr(l + .34, q + o, w - .68, .08, .04); fill(RED2); } seg(l + .1, q + .85, l + w - .1, q + .85, INK, .05); }
+// The hot press: a head on a rod, drawn exactly where add_press in sim.js burns. The plate stays put, because that is what you duck under,
+// while the block above it pumps down onto it and lets off steam, so it never looks switched off.
+function hotPress(x, y, w, top, t) {
+  const h = top || 1.5, l = x - w / 2, s = (t + x * .37) % 1.5, up = s < .12 ? 1 - s / .12 : s < .5 ? 0 : Math.min(1, (s - .5) / .8), lift = .06 + .2 * up * up * (3 - 2 * up), hit = Math.max(0, 1 - s / .6);
+  if (!top) { seg(x, y + h - .2, x, y + 18, STEEL, .3); seg(x - .05, y + h - .2, x - .05, y + 18, STEEL2, .08); for (let q = 1.9; q < 9; q += .9) seg(x - .15, y + q, x + .15, y + q, RED, .1); }
+  else seg(x, y + h - .1, x, y + 2.15, STEEL, .3); // bolted to the underside of the shelf
+  for (const o of [-1, 1]) seg(x + o * (w / 2 - .2), y + .2, x + o * (w / 2 - .2), y + .6, STEEL2, .1); // guide pins, seen when the block is up
+  const b = y + .22 + lift, k = h - .5; rr(l, b, w, k, .14); fill(GLOW); rr(l + .035, b + .035, w - .07, k - .07, .12); fill(RED); rr(l + .1, b + .1, w - .2, k - .2, .1); fill('#36405a'); rr(l + .2, b + k / 2 - .22, w - .4, .44, .08); fill(INK);
+  for (const o of [-.1, .1]) { rr(l + .3, b + k / 2 + o - .045, w - .6, .09, .04); fill(RED2); c.globalAlpha = .25 + .75 * hit; rr(l + .3, b + k / 2 + o - .045, w - .6, .09, .04); fill('#ffb35c'); c.globalAlpha = 1; } // coils flare as it presses
+  rr(l, y, w, .3, .06); fill(RED); rr(l, y, w, .09, .04); fill(GLOW);
+  if (s > .1 && s < .9) { const o = (s - .1) / .8; for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { c.globalAlpha = (1 - o) * .55; circ(x + e * (w / 2 + .1 + o * (.35 + i * .18)), y + .22 + i * .1 + o * .3, .08 + o * .12); fill('#fff'); } c.globalAlpha = 1; }
+}
+// A villain in the middle of a dodge is painted on a layer of its own, then laid down see-through and a little smaller, like a rider's dodge.
+// The layer keeps overlapping pieces from showing through each other.
+let veil = null;
+function dodging(k, x, y, paint) { // x, y: its feet
+  if (!(k > .02)) return paint();
+  const out = c, m = out.getTransform(), s = m.a, W = Math.ceil(11 * s), H = Math.ceil(10.5 * s), px = Math.round(m.a * (x - 6) + m.e), py = Math.round(m.d * (y + 9) + m.f); if (px > out.canvas.width || px + W < 0 || py > out.canvas.height || py + H < 0) return;
+  veil ??= document.createElement('canvas'); if (veil.width < W || veil.height < H) { veil.width = W; veil.height = H; }
+  c = veil.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, veil.width, veil.height); c.setTransform(m.a, 0, 0, m.d, m.e - px, m.f - py); foes.on(c); paint(); c = out; foes.on(c);
+  const z = 1 - .1 * k; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - .5 * k; c.drawImage(veil, 0, 0, W, H, px + W * (6 / 11) * (1 - z), py + H * (9 / 10.5) * (1 - z), W * z, H * z); c.restore();
+  c.save(); c.globalAlpha = .6 * k; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const q = x - 2.6 - seed(i + 3) * 1.4; seg(q - 1 - seed(i) * 1.4, y + .7 + i * .75, q, y + .7 + i * .75, '#fff', .07); } c.restore();
+}
+// Wings cut from whatever cloth was lying about. They unfold wherever the floor runs out. k: how far, t: time, x, y: where they are sewn on.
+function wings(k, t, x, y, cols) {
+  if (!(k > .02)) return; const flap = Math.sin(t * 13);
+  for (const [far, lag] of [[1, .5], [0, 0]]) {
+    c.save(); c.translate(x + far * .5, y + far * .15); c.rotate(-.2 - flap * .5 * k + far * .22 + (1 - k) * 1.1 + lag * .1); c.scale(k, k * (.8 + .2 * Math.abs(flap)));
+    const rib = [[-1.5, 2.5], [-3.1, 1.75], [-3.7, .35], [-2.9, -.75]]; c.beginPath(); c.moveTo(0, .35); c.quadraticCurveTo(-.4, 1.7, ...rib[0]); for (let i = 1; i < 4; i++) { const [a, b] = rib[i - 1], [d, e] = rib[i]; c.quadraticCurveTo((a + d) * .41, (b + e) * .41, d, e); } c.quadraticCurveTo(-1.3, -.7, 0, -.35); c.closePath();
+    c.lineJoin = 'round'; line(INK, .24); fill(far ? dark(cols[0], .62) : cols[0]); c.save(); c.clip();
+    poly([[0, 0], rib[1], [-4.4, 1.4], rib[2]]); fill(far ? dark(cols[1], .62) : cols[1]); poly([[0, 0], rib[3], [-2.6, -1.6], [0, -1]]); fill(far ? dark(cols[2], .62) : cols[2]); c.restore();
+    for (const r of rib) { c.beginPath(); c.moveTo(0, 0); c.lineTo(r[0] * .93, r[1] * .93); dash('#f4ecd8', .06, .15, .11); } c.restore();
+  }
 }
 // The Machine: the factory's oldest sewing machine, off its table and after its toys. It bites as it rolls.
 function machine(b, t) {
-  const q = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha, bite = Math.abs(Math.sin(a * 2.2)), hop = Math.abs(Math.sin(a * 2.2 + .6)) * .1 + (b.u.hop || 0), DEEP = '#7d1518';
+  const q = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha, bite = Math.abs(Math.sin(a * 2.2 + t * 5 * (b.u.peer || 0))), hop = Math.abs(Math.sin(a * 2.2 + .6)) * .1 + (b.u.hop || 0), DEEP = '#7d1518', air = b.u.air || 0;
   c.save(); c.translate(q.x, q.y - 2.2 + hop); c.lineJoin = 'round';
-  c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04 - hop, 2.7, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
+  c.globalAlpha = .25 * (1 - air); c.beginPath(); c.ellipse(0, .04 - hop, 2.7, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
+  c.translate(0, air * (.45 + Math.sin(t * 5) * .15)); c.translate(0, 2); c.rotate(-.1 * air - .5 * (b.u.lean || 0)); c.translate(0, -2); wings(air, t, -1.5, 3.1, ['#7f8fc4', '#5f8f98', '#b98aa8']);
   c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-1.9, 3.4 - i * .5); c.bezierCurveTo(-2.8, 3.3 + Math.sin(t * 7 + i) * .4, -3.4, 2.8 - i * .3 + Math.sin(t * 6 + i * 2) * .5, -4.3 - i * .3, 2.6 - i * .4 + Math.sin(t * 5 + i) * .5); line(['#f4ecd8', '#5bb8b0', '#efc98a'][i], .07); } c.lineCap = 'butt'; // torn threads trailing behind
   for (const x of [-1.45, 1.35]) { circ(x, .55, .55); fill(INK); circ(x, .55, .43); fill('#c98a50'); circ(x, .55, .15); fill(INK); c.save(); c.translate(x, .55); c.rotate(a * 2.4); for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); seg(.17, 0, .4, 0, '#7a4a22', .08); } c.restore(); } // cotton reels for wheels
   rr(-2.35, .7, 4.85, .85, .28); fill(INK); rr(-2.24, .8, 4.63, .65, .2); fill(RED2); rr(-2.24, 1.2, 4.63, .25, .1); fill(RED);
@@ -489,13 +519,14 @@ function machine(b, t) {
 }
 // The Patchwork Elder: a recalled teddy that never got out. It holds itself together with bits of newer toys, and it has brought scissors.
 function elder(b, t) {
-  const q = now(b), a = (b.pa + (b.getAngle() - b.pa) * alpha) * -1.15, s = Math.sin(a), bob = Math.abs(Math.cos(a)) * .22, snip = .1 + .3 * Math.abs(Math.sin(a * 1.5)), FUR = '#8b6a52', OLD = '#6a4d3e', SKIN = '#cdb08c';
+  const q = now(b), a = (b.pa + (b.getAngle() - b.pa) * alpha) * -1.15, air = b.u.air || 0, s = Math.sin(a) * (1 - air) + (.3 + Math.sin(t * 9) * .28) * air, bob = Math.abs(Math.cos(a)) * .22 * (1 - air), peer = b.u.peer || 0, snip = .1 + .3 * Math.abs(Math.sin(a * 1.5 + t * 5 * peer)), FUR = '#8b6a52', OLD = '#6a4d3e', SKIN = '#cdb08c';
   const out = (col, w = .12) => { c.save(); c.lineJoin = 'round'; line(INK, w * 2); c.restore(); fill(col); };
   const sew = (...p) => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); dash('#f4ecd8', .05, .13, .1); };
   const leg = (x, k, col) => { c.save(); c.translate(x, 1.55 + bob); c.rotate(k * .62); rr(-.45, -1.15, .9, 1.5, .42); out(col); c.translate(.16, -1.12 + Math.max(0, -k) * .1); c.rotate(-k * .4); c.beginPath(); c.ellipse(.1, -.1, .72, .36, 0, 0, TAU); out(col); c.restore(); };
   const tuft = (x, y, r) => { for (const [i, j, k] of [[-.6, 0, .7], [.5, .15, .75], [0, .5, .8], [0, 0, .8]]) { circ(x + i * r, y + j * r, r * k); fill(i || j ? '#e6e0d6' : '#fffaf0'); } };
   c.save(); c.translate(q.x, q.y - 2.2);
-  c.globalAlpha = .25; c.beginPath(); c.ellipse(-.2, .04, 2.3, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, b.u.hop || 0);
+  c.globalAlpha = .25 * (1 - air); c.beginPath(); c.ellipse(-.2, .04, 2.3, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, (b.u.hop || 0) + air * (.45 + Math.sin(t * 5) * .15)); c.translate(0, 2); c.rotate(-.1 * air - .5 * (b.u.lean || 0)); c.translate(0, -2);
+  wings(air, t, -1.35, 3, ['#5f8f98', '#8d7093', '#a9793f']);
   leg(-.35, -s, OLD);
   c.translate(0, bob); c.rotate(-.05 + s * .035);
   c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-1.5, 3.1 - i * .55); c.bezierCurveTo(-2.1, 3.1 - i * .5 + Math.sin(t * 7 + i) * .25, -2.5, 2.6 - i * .4 + Math.sin(t * 6 + i * 2) * .3, -3.1 - i * .25, 2.7 - i * .5 + Math.sin(t * 5 + i) * .35); line(['#f4ecd8', '#5bb8b0', '#efc98a'][i], .07); } // it is coming undone
@@ -566,11 +597,11 @@ function props(g, T, x0, x1, t) {
   for (const b of g.traps) {
     const u = b.u, p = b.getPosition(); if (!see(u.k === 'pins' ? p.x + u.w / 2 : p.x, 5)) continue;
     if (u.k === 'pins') { c.save(); c.translate(now(b).x, now(b).y); for (let j = 0; j < u.n; j++) { const x = (j + .5) * u.w / u.n; poly([[x - .06, 0], [x + .06, 0], [x, .64]]); fill(STEEL2); poly([[x - .06, 0], [x, 0], [x, .64]]); fill('#fff'); } rr(-.15, -.12, u.w + .3, .24, .12); fill(RED2); rr(-.12, -.06, u.w + .24, .17, .08); fill(RED); c.beginPath(); c.moveTo(0, .04); c.lineTo(u.w, .04); line(GLOW, .08); c.restore(); }
-    if (u.k === 'chaser') (u.who === 'elder' ? elder : machine)(b, t);
+    if (u.k === 'chaser') { const q = now(b); dodging(u.slip, q.x, q.y - 2.2 + (u.hop || 0), () => (u.who === 'elder' ? elder : machine)(b, t)); }
     if (u.k === 'swing') { const n = 14; seg(u.x0, u.y0, p.x, p.y, INK, .09); seg(u.x0, u.y0, p.x, p.y, STEEL2, .04); seg(u.x0, u.y0, u.x0, u.y0 + 14, STEEL, .1); circ(u.x0, u.y0, .2); fill(INK); at(b, () => { for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * u.r, y = Math.sin(a) * u.r; seg(x * .8, y * .8, x * 1.18, y * 1.18, STEEL2, .05); circ(x * 1.18, y * 1.18, .07); fill('#fff'); } circ(0, 0, u.r); fill(RED2); circ(0, .03, u.r * .92); fill(RED); circ(0, 0, u.r - .03); line(GLOW, .06); for (const s of [-1, 0, 1]) { c.beginPath(); c.ellipse(0, .03, Math.abs(s) * u.r * .5 + .01, u.r * .88, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); dash('#fff', .035, .1, .09); } }); }
     if (u.per && !b.isActive()) { const left = u.per - (g.t + u.ph) % u.per, warn = left < .45; rr(p.x - .3, p.y + 6.2, .6, 14, .1); fill(RED2); circ(p.x, p.y + 6.2, .2); fill(warn ? '#fff' : RED); c.globalAlpha = warn ? .8 : .3; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y + 6); dash(RED, warn ? .1 : .05, .18, .22); c.globalAlpha = 1; rr(p.x - .4, p.y - .05, .8, .13, .05); fill(warn ? RED : STEEL2); continue; }
     if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); circ(p.x - .42 * l, p.y + y, .055); fill(GLOW); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
-    if (u.k === 'press') { const h = u.top || 14, y = p.y + 1.7; if (!u.top) { rr(p.x - .16, y + 8.9, .32, h - 8, .05); fill(STEEL); hotStack(p.x, y, u.w); } else { rr(p.x - u.w / 2 + .12, y + .25, u.w - .24, h - .25, .12); fill('#36405a'); rr(p.x - u.w / 2 + .22, y + .42, u.w - .44, .3, .08); fill(INK); } rr(p.x - u.w / 2, y, u.w, .3, .06); fill(STEEL); rr(p.x - u.w / 2, y, u.w, .13, .05); fill(RED); for (let i = 0; i < 3; i++) { const o = (t * .9 + i / 3) % 1; c.globalAlpha = (1 - o) * .6; circ(p.x + (i - 1) * u.w * .3, y - .1 - o * .5, .07 + o * .1); fill('#fff'); } c.globalAlpha = 1; }
+    if (u.k === 'press') hotPress(p.x, p.y + 1.7, u.w, u.top, t);
     if (u.k === 'swat') { const y = now(b).y; if (g.t - u.t0 < 1.7) { seg(p.x, y + .5, p.x, y + 18, STEEL, .26); seg(p.x - .05, y + .5, p.x - .05, y + 18, STEEL2, .07); rr(p.x - 1.3, y + .1, 2.6, .55, .16); fill('#36405a'); rr(p.x - 1.35, y, 2.7, .22, .08); fill(RED); rr(p.x - 1.35, y, 2.7, .09, .04); fill(GLOW); } }
     if (u.k === 'slam') { const y = now(b).y; seg(p.x, y + 1, p.x, y + 18, STEEL, .3); seg(p.x - .05, y + 1, p.x - .05, y + 18, STEEL2, .08); rr(p.x - u.w / 2, y + .1, u.w, .95, .14); fill('#36405a'); rr(p.x - u.w / 2 + .14, y + .4, u.w - .28, .34, .08); fill(INK); rr(p.x - u.w / 2 - .06, y, u.w + .12, .24, .06); fill(RED); rr(p.x - u.w / 2 - .06, y, u.w + .12, .12, .05); fill(GLOW); c.globalAlpha = .18; rr(p.x - u.w / 2, u.y0 - .03, u.w, .1, .04); fill(RED); c.globalAlpha = 1; }
     if (u.k === 'cutter') { if (u.ay) { let y = solid(g.L, u.x0, .1) ? ground(g.L, u.x0) : u.y0 - u.ay - u.r; for (const s of g.shelves) { const q = s.getPosition(); if (Math.abs(q.x - u.x0) < s.u.w / 2 && q.y < u.y0) y = Math.max(y, q.y + .2); } seg(u.x0, y, u.x0, u.y0 + u.ay + 14, STEEL, .1); rr(u.x0 - .3, y - .03, .6, .16, .06); fill(STEEL); } at(b, () => blade(u.r)); }
@@ -686,7 +717,7 @@ function flag(g, who, mine, taken) {
   c.restore();
 }
 
-const foes = Villains({ get alpha() { return alpha; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, GLOW, fill, line, dash, circ, rr, poly, seg, seed, now });
+const foes = Villains({ dodging, get alpha() { return alpha; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, GLOW, fill, line, dash, circ, rr, poly, seg, seed, now });
 const scene = Intro({ foes, get c() { return c; }, INK, STEEL2, fill, line, circ, rr, seg });
 window.Draw = {
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
