@@ -203,11 +203,13 @@ for (const L of LEVELS) {
 
 // Every try is dealt a fresh hand of tricks. The course keeps its shape, but which tricks are armed, when they spring and where the extra
 // false floors are all come from the seed, so the same seed always gives the same level. Seed 0 is the level as written above.
+// 'sore' is where the last try ended. The trick that did it often goes quiet, and something new waits just beyond it.
 const hands = {};
-const DECK = { floor: 3.4, exit: 8, slip: 11, hole: 4, coin: 2, slam: 0, drop: 0, pins: 5.6, loom: 0, wind: 8 }; // what can turn up on a bare stretch, and the room it takes
+const DECK = { floor: 3.4, exit: 8, slip: 11, hole: 4, coin: 2, slam: 0, drop: 0, pins: 5.6, loom: 0, wind: 8, again: 8.4, twice: 0, leap: 1.6, cross: 1, purse: 3.4 }; // what can turn up on a bare stretch, and the room it takes
+const MEAN = ['again', 'twice', 'leap', 'cross', 'purse', 'exit', 'slip', 'coin']; // these use what the player has learned against them, so they come up twice as often
 const SAYS = ['SOLID FLOOR', 'ALL CLEAR', 'NO JUMPING', 'PLEASE JUMP', 'SLOW DOWN', 'HURRY UP', 'NOTHING TO SEE HERE'];
-function deal(level, seed) {
-  const L = LEVELS[level]; if (!seed) return L; const id = level + ':' + seed; if (hands.id === id) return hands.L;
+function deal(level, seed, sore = 0) {
+  const L = LEVELS[level]; if (!seed) return L; const id = level + ':' + seed + ':' + sore; if (hands.id === id) return hands.L;
   let z = (seed % 2147483646 + 1) * 48271 % 2147483647; const rnd = () => (z = z * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 5 + level; i++) rnd();
   const odds = p => rnd() < p, from = (a, b) => a + (b - a) * rnd(), D = Object.create(L); D.seed = seed; D.items = L.items.map(i => ({ ...i }));
   const stays = L.home && !odds(.6), flags = D.items.filter(i => i.type === 'flag');
@@ -226,7 +228,7 @@ function deal(level, seed) {
   // Ordinary traps change places with others you get past in the same way
   const near = (i, d) => L.items.some(k => ['stitcher', 'inspector', 'guard', 'sealer', 'castoff', 'chief', 'shredder', 'head', 'fan', 'belt', 'shelf'].includes(k.type) && i.x > k.x - d && i.x < k.x + k.w + d);
   for (const i of D.items) {
-    if (i.h > .6 && i.type !== 'cutter' || near(i, 4) || !odds(.45)) continue; const y = i.y - i.h, at = (type, h, o) => { const x = i.x + (type === 'cutter' ? (i.w || 0) / 2 : type === 'pins' || type === 'creep' ? -.8 : 0); for (const k in i) delete i[k]; Object.assign(i, { type, x, h, y: y + h, ...o }); };
+    if (i.h > .6 && i.type !== 'cutter' || near(i, 4) || !odds(.55)) continue; const y = i.y - i.h, at = (type, h, o) => { const x = i.x + (type === 'cutter' ? (i.w || 0) / 2 : type === 'pins' || type === 'creep' ? -.8 : 0); for (const k in i) delete i[k]; Object.assign(i, { type, x, h, y: y + h, ...o }); };
     if (i.type === 'pins' && i.w < 2.5) at('cutter', .5, { r: .85, ay: 0 });
     else if (i.type === 'cutter' && !i.ay) at('pins', 0, { w: 1.6 });
     else if (i.type === 'slam') odds(.5) ? at('drop', 0) : at('loom', 0, { per: 2, on: .5, ph: from(0, 2) });
@@ -234,31 +236,47 @@ function deal(level, seed) {
     else if (i.type === 'needle') odds(.5) ? at('drop', 0) : at('slam', 0, { w: 2 });
     else if (i.type === 'curtain') at('loom', 0, { per: 2, on: .55, ph: from(0, 2) });
   }
-  // Then two to four strays from the deck on bare stretches, no two alike
+  // Presses that come down a second time, and pins that jump when you do
+  const shot = i => L.items.some(k => k.type === 'gun' && i.x > k.x - 14 && i.x < k.x + 1);
+  for (const i of D.items) {
+    if (i.type === 'slam' && !i.off && !near(i, 4)) i.twice = odds(.5);
+    if (i.type === 'pins' && i.w < 1.9 && !(i.h > 0) && !near(i, 4) && !shot(i) && odds(.4)) i.type = 'leap';
+  }
+  // One of the stops the flag makes looks exactly like winning
+  { const n = D.items.filter(i => i.type === 'flag').length; D.gloat = n && odds(.45) ? rnd() * n | 0 : -1; }
+  if (sore) for (const i of D.items) if (['lid', 'slip', 'bait', 'slam', 'drop'].includes(i.type) && !i.turn && !i.wait && i.x > sore - 9 && i.x < sore + 2 && odds(.7)) { i.off = true; i.twice = false; }
+  // Then three to five strays from the deck on bare stretches, no two alike
   D.chains = L.chains.map(c => c.slice()); const bare = spare(L), deck = Object.keys(DECK);
   const hole = (x, w) => { const y = groundAt(L.top, x), c = D.chains.findIndex(c => c[1][0] < x && c[c.length - 2][0] > x + w), pts = D.chains[c]; D.chains.splice(c, 1, [...pts.filter(p => p[0] < x), [x, y], [x, y - 40]], [[x + w, y - 40], [x + w, y], ...pts.filter(p => p[0] > x + w)]); };
-  for (let n = 2 + (rnd() * 3 | 0); n > 0 && bare.length; n--) {
-    const fits = deck.filter(k => bare.some(([a, b]) => DECK[k] <= b - a)); if (!fits.length) break;
-    const kind = fits[rnd() * fits.length | 0], room = bare.filter(([a, b]) => DECK[kind] <= b - a), spot = room[rnd() * room.length | 0], [a, b] = bare.splice(bare.indexOf(spot), 1)[0], x = from(a, b - DECK[kind]), y = groundAt(L.top, x), put = (type, dx, h, o) => D.items.push({ type, x: x + dx, h, y: y + h, stray: kind, ...o }); deck.splice(deck.indexOf(kind), 1);
+  if (!L.home && odds(.4) && !L.items.some(i => !['button', 'notice', 'finish', 'sign', 'chaser'].includes(i.type) && i.x + (i.w || 0) > L.finish - 10 && i.x < L.finish + 1)) { hole(L.finish - 4.8, 3.4); D.items.push({ type: 'lid', x: L.finish - 4.8, h: 0, y: groundAt(L.top, L.finish - 4.8), w: 3.4, at: from(2, 3.2), as: 'rug' }); } // the very last step
+  let grudge = sore && bare.filter(([a]) => a > sore - 2 && a < sore + 30)[0];
+  for (let n = 3 + (rnd() * 3 | 0); n > 0 && bare.length; n--) {
+    const open = grudge ? [grudge] : bare; let fits = deck.filter(k => open.some(([a, b]) => DECK[k] <= b - a)); if (!fits.length) break; fits = fits.concat(fits.filter(k => MEAN.includes(k)));
+    const kind = fits[rnd() * fits.length | 0], room = open.filter(([a, b]) => DECK[kind] <= b - a), spot = room[rnd() * room.length | 0], [a, b] = bare.splice(bare.indexOf(spot), 1)[0], x = from(a, b - DECK[kind]), y = groundAt(L.top, x), put = (type, dx, h, o) => D.items.push({ type, x: x + dx, h, y: y + h, stray: kind, ...o }); deck.splice(deck.indexOf(kind), 1); grudge = 0;
     if (kind === 'floor') { hole(x, 3.4); put('lid', 0, 0, { w: 3.4, at: from(3, 4.8) }); }
     if (kind === 'exit') { hole(x + 4.5, 3.4); put('decoy', 0, 0); put('lid', 4.5, 0, { w: 3.4, at: from(2.4, 3.5), off: !odds(.7) }); }
     if (kind === 'slip') { hole(x, 11); put('slip', 0, 0, { w: 4, run: 7, off: !odds(.7) }); }
     if (kind === 'hole') hole(x, 4);
     if (kind === 'coin') { put('bait', 1, 3.4, { off: !odds(.6) }); put('button', 1, 3.4, { string: true }); }
+    if (kind === 'again') { hole(x, 8.4); put('lid', 0, 0, { w: 3.4, at: from(3, 4.6) }); put('lid', 3.4, 0, { w: 5, land: .26, as: 'again' }); }
+    if (kind === 'purse') { hole(x, 3.4); put('lid', 0, 0, { w: 3.4, at: -.4, lag: .22, as: 'purse' }); put('button', 1.7, .8); }
+    if (kind === 'leap') put('leap', 0, 0, { w: 1.6 });
+    if (kind === 'cross') put('cross', .5, 0);
+    if (kind === 'twice') put('slam', 0, 0, { w: 2, twice: true });
     if (kind === 'slam') put('slam', 0, 0, { w: 2 });
     if (kind === 'drop') put('drop', 0, 0);
     if (kind === 'pins') odds(.5) ? put('creep', 0, 0, { w: 1.6, dx: 4 }) : put('creep', 4, 0, { w: 1.6, dx: -3, reach: 7 });
     if (kind === 'loom') put('loom', 0, 0, { per: 2, on: .5, ph: from(0, 2) });
     if (kind === 'wind') put('fan', 0, 0, { w: 8, ax: odds(.5) ? -6.5 : 9 });
-    if (kind !== 'exit' && odds(.35)) put('notice', -2, 0, { text: [SAYS[rnd() * SAYS.length | 0]] });
+    if (kind !== 'exit' && odds(.35) && !D.items.some(i => (i.type === 'flag' || i.type === 'decoy') && Math.abs(i.x - x + 2) < 5)) put('notice', -2, 0, { text: [SAYS[rnd() * SAYS.length | 0]] });
   }
   D.top = surface(D.chains); D.spots = D.items.filter(i => i.type === 'flag').map(i => i.x).concat(D.finish, D.home || []); D.nButtons = D.items.filter(i => i.type === 'button').length;
   hands.id = id; return hands.L = D;
 }
-// Stretches of flat, empty ground with room to see something coming, to land after it and to run up to a wide gap, as [start, end]
+// Stretches of flat, empty ground with room to see something coming, to land after it and to run up to a wide gap or into a headwind, as [start, end]
 function spare(L) {
-  const busy = [[-99, 14], [L.finish - 5, 1e9]], out = [];
-  for (const i of L.items) if (!['button', 'sign', 'notice', 'flag', 'home', 'finish', 'chaser', 'boost'].includes(i.type)) { const e = { watch: 4.6, press: 1, cutter: 1, swing: 3, drip: .4, loom: .3, slam: 1, gun: .8, decoy: 9 }[i.type] || 0; if (i.type === 'gun') busy.push([i.x - 12, i.x]); busy.push([i.x - e, i.x + (['press', 'slam', 'tile', 'lift'].includes(i.type) ? 0 : (i.w || 0) + (i.run || 0)) + e + (i.type === 'creep' ? 4 : 0)]); }
+  const busy = [[-99, 5], [L.finish - 5, 1e9]], out = [];
+  for (const i of L.items) if (!['button', 'sign', 'notice', 'flag', 'home', 'finish', 'chaser', 'boost'].includes(i.type)) { const e = { watch: 4.6, press: 1, cutter: 1, swing: 3, drip: .4, loom: .3, slam: 1, gun: .8, decoy: 9 }[i.type] || 0; if (i.type === 'gun') busy.push([i.x - 12, i.x]); if (i.type === 'fan' && i.ax < 0) busy.push([i.x - 12, i.x]); busy.push([i.x - e, i.x + (['press', 'slam', 'tile', 'lift'].includes(i.type) ? 0 : (i.w || 0) + (i.run || 0)) + e + (i.type === 'creep' ? 4 : 0)]); }
   for (const i of L.items) if (i.type === 'boost') busy.push([i.x, i.x + 45]);
   for (const [n, c] of L.top.entries()) { const e = c[c.length - 1][0], to = L.top[n + 1]?.[0][0] ?? 1e9; busy.push([e - (to - e > 20 ? 12 : to - e > 8 ? 5 : 0), to]); for (let k = 0; k < c.length - 1; k++) if (c[k][1] !== c[k + 1][1]) busy.push([c[k][0], c[k + 1][0]]); }
   busy.sort((a, b) => a[0] - b[0]); let end = -99;
@@ -282,16 +300,17 @@ const SHIFTS = {
 };
 // The torch, a big one held low so the light starts close to the guard's feet. The cone's point is inside it at x, y. Light leaves the glass at mouth, reaches len from the point, and spreads between the angles down and up.
 const TALL = { x: .45, y: .7, mouth: .8, len: 3.9, down: -.5, up: .48 }, LOW = { x: .45, y: .7, mouth: .8, len: 3.8, down: -.5, up: .13 };
+const AGAIN = 1.15, CROSSED = 1.6; // seconds until a press slams again, and how long threads stay crossed
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
 const FLATTENS = { press: 1, slam: 1, swat: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
-  constructor(level, rider, seed = 0) {
-    this.L = deal(level, seed); this.R = RIDERS[rider];
+  constructor(level, rider, seed = 0, sore = 0) {
+    this.L = deal(level, seed, sore); this.R = RIDERS[rider];
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
     this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
     this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.dip = 0; this.since = 9; this.low = this.brisker = false; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.pieces = null; this.offT = -9; this.rush = V(0, 0);
-    this.bridges = []; this.lids = []; this.slips = []; this.arms = []; this.decoys = []; this.flag = this.L.flag; this.fled = 0; this.spot = 0; this.trick = null; this.looms = []; this.fans = []; this.villains = []; this.watches = []; this.crates = []; this.bins = []; this.belts = []; this.jaws = []; this.plugs = []; this.dyes = []; this.pipes = []; this.drops = []; this.ropes = []; this.hang = null; this.hangCool = 0; this.armour = !!this.R.armour;
+    this.bridges = []; this.lids = []; this.slips = []; this.arms = []; this.decoys = []; this.knots = []; this.crossed = this.glee = 0; this.flag = this.L.flag; this.fled = 0; this.spot = 0; this.trick = null; this.looms = []; this.fans = []; this.villains = []; this.watches = []; this.crates = []; this.bins = []; this.belts = []; this.jaws = []; this.plugs = []; this.dyes = []; this.pipes = []; this.drops = []; this.ropes = []; this.hang = null; this.hangCool = 0; this.armour = !!this.R.armour;
     this.regrow = 0; // seconds before a crumbled bridge or fallen patch comes back. 0 is never. Races turn it on.
     this.w = new pl.World({ gravity: V(0, -(this.L.g || G)) });
     this.buildLevel(); this.buildRide();
@@ -337,7 +356,7 @@ class Game {
   }
   // Looks like ground, drops like a stone.
   add_lid(i) {
-    let b; b = this.mover(i, { k: 'lid', w: i.w, x0: i.x + i.w / 2, y0: i.y - .2, from: i.wait || i.turn ? 1e9 : i.x - i.at, wait: i.wait, stood: 0, turn: i.turn, off: i.off }, t => { const s = b?.u.hit ? t - b.u.hit : 0; return [i.x + i.w / 2, i.y - .2 - Math.min(60, 34 * s * s), 0]; });
+    let b; b = this.mover(i, { k: 'lid', w: i.w, x0: i.x + i.w / 2, y0: i.y - .2, from: i.wait || i.turn ? 1e9 : i.x - i.at, wait: i.wait, stood: 0, turn: i.turn, off: i.off, land: i.land, lag: i.lag || 0, as: i.as }, t => { const s = b?.u.hit ? Math.max(0, t - b.u.hit) : 0; return [i.x + i.w / 2, i.y - .2 - Math.min(60, 34 * s * s), 0]; });
     this.traps.pop(); b.createFixture({ shape: new pl.Box(i.w / 2, .2), friction: this.L.slick || .95 }); this.shelves.push(b); this.lids.push(b);
   }
   // The floor past a hole. It slides back over the hole as someone gets to it, so the hole is now where they were going to land.
@@ -359,21 +378,36 @@ class Game {
     for (const { u } of this.lids) if (!u.hit && !u.off) {
       if (u.wait) { u.stood = Math.abs(front - u.x0) < u.w / 2 + .4 && Math.abs(v) < 2.2 ? u.stood + DT : 0; if (u.stood < u.wait) continue; fool('rest'); }
       else if (u.turn) { if (this.spot < this.L.spots.length - 1 || front > u.x0 + u.w / 2 + u.turn || front < u.x0 - u.w / 2 - 1) continue; fool('home'); }
-      else { if (front <= u.from || front >= u.x0 + u.w / 2 + 1) continue; fool(this.decoys.some(d => d.t0 && u.x0 - d.x < 9 && u.x0 > d.x) ? 'decoy' : 'lid'); }
-      u.hit = this.t; this.emit('lid', u.x0, u.y0);
+      else if (u.land) { if (!a || !this.grounded || Math.abs(front - u.x0) > u.w / 2) continue; fool(u.as); }
+      else { if (front <= u.from || front >= u.x0 + u.w / 2 + 1) continue; fool(this.decoys.some(d => d.t0 && u.x0 - d.x < 9 && u.x0 > d.x) ? 'decoy' : u.as || 'lid'); }
+      u.hit = this.t + (u.land || u.lag); this.emit('lid', u.x0, u.y0);
     }
     for (const { u } of this.slips) if (!u.hit && !u.off && front > u.from && front < u.gx + u.hole + u.w) { u.hit = this.t; fool('slip'); this.emit('slip', u.gx + u.hole, u.y0); }
     if (a && this.air > .1 && !this.hang) for (const { u } of this.arms) if (!u.off && Math.abs(front + v * .12 - u.x0) < 1.2 && this.t - u.t0 > 2.4) { u.t0 = this.t; fool('bait'); this.emit('ambush', u.x0, u.y0); }
     for (const d of this.decoys) if (!d.t0 && front > d.x - .3) { d.t0 = this.t; this.emit('flop', d.x, d.y); }
-    const S = this.L.spots, n = this.spot; if (n < S.length - 1 && front > S[n] - 4.5) { this.spot++; this.fled = this.t; this.emit('flee', S[n], groundAt(this.L.top, S[n])); }
+    for (const { u } of this.traps) {
+      if (u.leap && a && this.air > .06 && Math.abs(front + v * .2 - u.x0 - u.w / 2) < 1.8 && this.t - u.t1 > 2.2) { u.t1 = this.t; fool('leap'); this.emit('ambush', u.x0 + u.w / 2, u.y0); }
+      if (u.twice && u.t0 > 0 && this.t - u.t0 >= AGAIN && this.t - u.t0 < AGAIN + DT * 1.01) { fool('twice'); this.emit('ambush', u.x0, u.y0); }
+    }
+    for (const d of this.knots) if (!d.t0 && front > d.x) { d.t0 = this.t; this.crossed = this.t + CROSSED; this.emit('cross', d.x, d.y); }
+    const S = this.L.spots, n = this.spot, sham = n === this.L.gloat;
+    if (sham && !this.glee && front > S[n]) { this.glee = this.t; this.emit('gloat', front, this.parts.torso.getPosition().y); }
+    if (n < S.length - 1 && (sham ? this.glee && this.t - this.glee > 1.3 : front > S[n] - 4.5)) { this.spot++; this.fled = this.t; this.emit('flee', S[n], groundAt(this.L.top, S[n])); }
   }
   // Has the flag jumped back behind the rider?
   get turned() { return !!this.L.home && this.spot === this.L.spots.length - 1; }
   // A press that hangs out of reach, then slams to the floor. Ducking won't help.
   add_slam(i) {
-    let b; b = this.mover(i, { k: 'slam', w: i.w, x0: i.x, y0: i.y, reach: i.off ? 0 : 2.6, reset: 2.6 }, t => { const s = t - (b?.u.t0 ?? -9), h = s < .14 ? 1 - (s / .14) ** 2 : s < .5 ? 0 : s < 1.5 ? s - .5 : 1; return [i.x, i.y + .15 + 4.6 * h, 0]; });
+    let b; b = this.mover(i, { k: 'slam', w: i.w, x0: i.x, y0: i.y, reach: i.off ? 0 : 2.6, reset: i.twice ? 4.4 : 2.6, twice: i.twice }, t => { const s = t - (b?.u.t0 ?? -9), h = i.twice && s >= AGAIN ? (s < AGAIN + .1 ? (AGAIN - .5) * (1 - ((s - AGAIN) / .1) ** 2) : s < AGAIN + .5 ? 0 : s < AGAIN + 1.5 ? s - AGAIN - .5 : 1) : s < .14 ? 1 - (s / .14) ** 2 : s < .5 ? 0 : s < 1.5 ? s - .5 : 1; return [i.x, i.y + .15 + 4.6 * h, 0]; });
     b.createFixture({ shape: new pl.Box(i.w / 2, .5, V(0, .5), 0) });
   }
+  // Pins that lie still until someone jumps, then jump too. A hop on the near side sets them off early.
+  add_leap(i) {
+    let b; b = this.mover(i, { k: 'pins', leap: true, w: i.w, x0: i.x, y0: i.y, t1: -9 }, t => { const s = t - (b?.u.t1 ?? -9), h = s < .14 ? 1 - (1 - s / .14) ** 2 : s < .4 ? 1 : s < .8 ? 1 - ((s - .4) / .4) ** 2 : 0; return [i.x, i.y + 1.9 * h, 0]; });
+    const n = b.u.n = Math.round(i.w / .4); for (let j = 0; j < n; j++) { const x = (j + .5) * i.w / n; b.createFixture({ shape: new pl.Polygon([V(x - .12, 0), V(x + .12, 0), V(x, .62)]), friction: .4 }); }
+  }
+  // A tangle over the track. Ride through it and your threads are crossed for a moment: ride is brake and brake is ride.
+  add_cross(i) { this.knots.push({ x: i.x, y: i.y, t0: 0 }); }
   // Pins that shuffle along to where you were going to land.
   add_creep(i) {
     let b; b = this.mover(i, { k: 'pins', creep: true, w: i.w, x0: i.x, y0: i.y, reach: i.reach || 4, reset: 4.5 }, t => { const s = t - (b?.u.t0 ?? -9), k = s < .4 ? s / .4 : s < 2 ? 1 : s < 4 ? 1 - (s - 2) / 2 : 0; return [i.x + i.dx * k * k * (3 - 2 * k), i.y, 0]; });
@@ -821,7 +855,7 @@ class Game {
 
   step() {
     this.save();
-    const I = this.state === 'play' ? this.input : { back: this.state === 'won' }, R = this.R, dt = DT, ch = this.ch, T = this.parts.torso;
+    const K = this.input, I = this.state !== 'play' ? { back: this.state === 'won' } : this.t < this.crossed ? { ...K, go: K.back, back: K.go } : K, R = this.R, dt = DT, ch = this.ch, T = this.parts.torso;
     this.t += dt; this.cool -= dt; this.springCool -= dt; this.wriggle -= dt;
     if (I.go || I.back || I.left || I.right || I.jump || I.duck) this.started = true;
     if (this.state === 'play' && this.started) this.time += dt;

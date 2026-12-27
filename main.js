@@ -72,6 +72,7 @@ function music() {
 /* ---------- What happens when things happen ---------- */
 const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
 const quiet = {}, dread = { n: 0 };
+const cheer = e => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); };
 const react = {
   button(e) {
     if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
@@ -119,7 +120,8 @@ const react = {
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
   dead(e) { diedAt = performance.now(); if (e.why === 'dye') { cardAt = 1; hiss(1.2, 4200, .5, .5); tone(300, 60, 1, 'sine', .22); shake = Math.max(shake, .2); return; } if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   clamp() { tone(210, 90, .12, 'square', .3); hiss(.1, 3200, .5); tone(110, 150, 1.4, 'sawtooth', .05); tone(150, 330, .9, 'sawtooth', .06, 1.4); shake = Math.max(shake, .25); },
-  won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
+  gloat(e) { cheer(e); if (mode === 'play' && !Race.room) hoax(true); }, cross(e) { tone(500, 900, .12, 'square', .16); tone(900, 420, .16, 'square', .16, .12); Draw.spray('scrap', e.x, e.y + 1.6, 10, { v: 3, vy: 1, r: .08, life: 1.2, cols: SCRAPS }); },
+  won(e) { cardAt = 1.1; cheer(e); },
 };
 
 // Time slows and recovers along a curve, never with a jolt. A small tear can't cut short the slow motion of a crash.
@@ -149,10 +151,15 @@ const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One stray toy, returned.', 'Your spot on the shelf was still warm.'];
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 // When a trick got you, own up to it, so that it never looks like a bug
-const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], home: ['The exit went back without you.', 'You had already passed it.'] };
-const fooled = () => { const q = g.trick; return q && (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && g.endT - q.t < 1.5) && g.endT - q.t < 4 ? q.k : null; };
+const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], again: ['There were two of them.', 'You landed exactly where it wanted.'], purse: ['That coin was there for a reason.', 'You paid for that coin.'], rug: ['One step from the exit.', 'It let you see the exit first.'], twice: ['It had one more in it.', 'You went when it told you to.'], leap: ['Pins can jump too.', 'It waited for you to jump.'], cross: ['Your threads were crossed. Ride was brake.', 'Wrong way. Or was it?'], gloat: ['You hadn\'t won yet.', 'You celebrated early.'], home: ['The exit went back without you.', 'You had already passed it.'] };
+const fooled = () => {
+  const q = g.trick, ago = q ? g.endT - q.t : 9; if (g.glee && g.endT - g.glee < 2.6) return 'gloat';
+  if (q && (q.k === 'twice' ? g.killer === 'slam' && ago < .7 : q.k === 'leap' ? g.killer === 'pins' && ago < 1 : (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && ago < 1.5) && ago < 4)) return q.k;
+  return g.crossed && g.endT - g.crossed < .5 ? 'cross' : null;
+};
 const best = i => save.best[LEVELS[i].id];
-function load() { earned = 0; const seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
+let sore = 0; // where the last try ended, if it was on this level. The next hand of tricks takes an interest in it.
+function load() { earned = 0; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed, spot); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed, spot); cue = reel = null; hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];
@@ -181,6 +188,7 @@ function premiere(on) {
   g.scene = scene; scene.g = g; Object.assign(cam, was); open = 1; spring = 3; tone(120, 48, .14, 'sine', .3); Draw.shout(.4, 3.1, 'Go!');
 }
 function play() {
+  sore = g?.state === 'dead' && g.L.id === LEVELS[save.level].id ? Math.max(1, Math.round(g.parts.torso.getPosition().x)) : 0;
   if (g?.state === 'dead' && !Race.room && mode === 'play') bank();
   if (Race.room) { if (Race.room.running && !waiting()) { life++; again(); } return; }
   keep(); if (Update.swap()) return; // a newer version is out: the page reloads and starts this try there
@@ -225,6 +233,13 @@ function band(kind, head, say, main, key, act, extra = {}) {
   }
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
+}
+// The strip for a win that isn't one. It takes no clicks and the ride goes on underneath.
+let sham = false;
+function hoax(on) {
+  if (on === sham) return; sham = on; const b = $('band'); if (!on) { if (b.classList.contains('hoax')) b.hidden = true; return; }
+  b.className = 'win hoax'; $('btitle').textContent = 'You made it'; $('bsay').textContent = `${g.time.toFixed(1)} seconds. Your best yet.`; $('bmain').firstElementChild.textContent = 'Next level'; $('bmain').lastElementChild.textContent = touch ? '' : 'Enter';
+  for (const k of ['bretry', 'more', 'track', 'marks']) $(k).hidden = true; $('blevels').textContent = 'Levels'; $('blevels').hidden = false; b.hidden = false;
 }
 // A finished run, and writing it down as beating the level. shut: the next level was still locked, so this run opened it.
 const finished = () => ({ all: g.got === g.L.nButtons, whole: g.limbs() === 4, t: g.time });
@@ -410,7 +425,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
   if (e.code === 'KeyH' && !e.repeat) return help();
-  if (!$('band').hidden) { if (mode === 'pause' && !over && MAP[e.code] === 'eject' && !$('bail').hidden) return $('bail').click(); if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
+  if (!$('band').hidden && !sham) { if (mode === 'pause' && !over && MAP[e.code] === 'eject' && !$('bail').hidden) return $('bail').click(); if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
   const k = MAP[e.code]; if (skip() && (yes || plain && k === 'jump')) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); size(); }
@@ -518,7 +533,7 @@ function move(dt) {
     acc -= DT;
     if (mode === 'title') { const now = PUSH[RUNS[run][1][beat++ / 12 | 0]] || ['back']; for (const k of ['go', 'back', 'left', 'right', 'jump', 'duck', 'dodge']) g.input[k] = now.includes(k) ? 1 : 0; }
     if (mode === 'replay') { reel.feed(); if (reel.near) slowdown(.55, 1.1); } else if (mode === 'play') tape.note(g);
-    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); }
+    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); if (sham && (g.state !== 'play' || g.spot !== g.L.gloat)) hoax(false); }
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
     if (g.jet && g.R.jet !== 'float') { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
