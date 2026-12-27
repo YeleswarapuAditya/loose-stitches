@@ -15,6 +15,7 @@ const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) s
 settleSave();
 const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} Sync.touch(); };
 
+let kick = { x: 0, y: 0, by: 0, t: 9 }; // the jolt of the last hit
 let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1; // look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0 };
 
@@ -71,12 +72,13 @@ function music() {
 
 /* ---------- What happens when things happen ---------- */
 const SCRAPS = ['#2f6fe4', '#ffc21a', '#16a870', '#ffffff'];
-const quiet = {}, dread = { n: 0 };
+const quiet = {}, dread = { n: 0 }; let torn = -9;
 const react = {
   button(e) {
     if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
-  rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } hiss(.28, 2200, .7, .8); tone(300, 90, .2, 'sawtooth', .12); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
+  // Seams that go together make one big rip, however many there are
+  rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } const n = g.events.filter(q => q.type === 'rip' && !q.dyed).length; if (!(g.t - torn < .16 && g.t >= torn)) { torn = g.t; const k = Math.min(1, (n - 1) / 3); hiss(.28 + .14 * k, 2200 - 700 * k, .7 + .35 * k, .8); tone(300 - 90 * k, 90 - 35 * k, .2 + .12 * k, 'sawtooth', .12 + .08 * k); } if (g.state !== 'dead') smack(.6); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
   thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
@@ -120,10 +122,24 @@ const react = {
   surge() { tone(70, 190, .3, 'sawtooth', .2); hiss(.45, 700, .5); }, plip(e) { if (Math.abs(e.x - g.ch.getPosition().x) < 12) tone(520, 210, .07, 'sine', .1); Draw.spray('scrap', e.x, e.y + .05, 4, { v: 1.6, vy: 1.4, r: .05, life: .4, cols: ['#e5342f', '#ff8a7a'] }); },
   dyed(e) { hiss(.7, 1800, .7, .6); tone(210, 60, .35, 'sine', .4); Draw.spray('scrap', e.x, e.y + .1, 26, { v: 4, vy: 6, r: .1, life: 1.2, cols: ['#e5342f', '#ff8a7a', '#a81e1e'] }); Draw.spray('steam', e.x, e.y + .3, 5, { v: 2.4, vy: 1.5, r: .1, life: .8 }); },
   regrow() { tone(240, 480, .16, 'triangle', .16); hiss(.1, 1800, .14); },
-  dead(e) { diedAt = performance.now(); if (e.why === 'dye') { cardAt = 1; hiss(1.2, 4200, .5, .5); tone(300, 60, 1, 'sine', .22); shake = Math.max(shake, .2); return; } if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
+  dead(e) { diedAt = performance.now(); if (e.why === 'dye') { cardAt = 1; hiss(1.2, 4200, .5, .5); tone(300, 60, 1, 'sine', .22); shake = Math.max(shake, .2); return; } if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = g.why !== 'fell' && smack(1) ? .3 : Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   clamp() { tone(210, 90, .12, 'square', .3); hiss(.1, 3200, .5); tone(110, 150, 1.4, 'sawtooth', .05); tone(150, 330, .9, 'sawtooth', .06, 1.4); shake = Math.max(shake, .25); },
   won(e) { cardAt = 1.1; [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); },
 };
+
+// Which way the last hit pushed, as [x, y] with y up, or null if nothing says. A press knocks you down, a blade knocks you away from its middle, and running into something throws you back.
+const ABOVE = ['press', 'slam', 'swat', 'stitcher', 'stamp', 'sealer', 'needle', 'drip'], BEHIND = ['chased', 'chief', 'head', 'castoff'];
+function shove() {
+  const k = g.killer, p = g.parts.torso.getPosition(), unit = (x, y) => { const d = Math.hypot(x, y); return d > .3 ? [x / d, y / d] : null; };
+  if (BEHIND.includes(k)) return [1, 0]; if (ABOVE.includes(k)) return [0, -1]; if (k === 'pins' || k === 'shredder') return [0, 1]; if (k === 'bolt') return [-1, 0];
+  if (k === 'cutter' || k === 'swing') { const q = g.struck.getPosition(); return unit(p.x - q.x, p.y - q.y); }
+  return unit(-g.rush.x, -g.rush.y);
+}
+// A hit: the toy flashes white for a moment and the view jolts the way it was pushed, then springs back. False if there was no clear direction.
+function smack(by) {
+  if (calm) return false; const d = shove(); if (g.t - (g.flash ?? -9) > .5 || by === 1) g.flash = g.t;
+  if (d && (by >= kick.by || kick.t > .15)) kick = { x: d[0], y: d[1], by, t: 0 }; return !!d;
+}
 
 // Time slows and recovers along a curve, never with a jolt. A small tear can't cut short the slow motion of a crash.
 function slowdown(by, secs) { if (calm || slowT < slowFor && slowBy > by) return; slowBy = by; slowFor = secs; slowT = 0; }
@@ -156,7 +172,7 @@ const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the i
 const fooled = () => { const q = g.trick; return q && (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && g.endT - q.t < 1.5) && g.endT - q.t < 4 ? q.k : null; };
 const best = i => save.best[LEVELS[i].id];
 function load() { earned = 0; const seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed); cue = reel = null; seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
-function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; slowT = 9; snap(true); open = calm ? 1 : 0; }
+function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; torn = -9; slowT = 9; kick.by = 0; snap(true); open = calm ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
@@ -494,6 +510,7 @@ function snap(now, dt = 0) {
   if (g.turned && mode !== 'menu') x -= 6; // the exit is behind you now
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
+  const j = kick.by * cam.z * .3 * Math.exp(-kick.t * 9) * Math.cos(kick.t * 20); cam.sx += kick.x * j; cam.sy -= kick.y * j;
 }
 // Small touches that follow the ride each step: landings, dust from the back wheel, skids, and stuffing that trails off torn parts.
 function feel(fall) {
@@ -508,7 +525,7 @@ function feel(fall) {
 }
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
 function move(dt) {
-  const real = dt; open = Math.min(1, open + dt / .42);
+  const real = dt; open = Math.min(1, open + dt / .42); kick.t += dt;
   if (mode === 'intro') return film(dt); g.scene?.step(dt);
   if (cue || reel) rerun();
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
@@ -570,5 +587,5 @@ size(); demo(); labels(); requestAnimationFrame(loop);
 // Progress from another device can turn up at any moment. A run carries on as it was, and an open menu is drawn again.
 Sync.start(save, () => { keep(); if (mode === 'menu') { if (look >= 0 && mineToRide(look)) look = -1; drawMenu(); } }, () => { if (!$('sync').hidden && !asking && !found) devices(); });
 { const m = location.hash.match(/^#race=([a-z]{5})$/i), sync = location.hash.match(/^#sync=([a-z0-9-]+)$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } else if (sync && Sync.on) { history.replaceState(null, '', location.pathname + location.search); openDevices(); find(sync[1]); } else if (Update.back) { play(); addEventListener('pointerup', () => { wake(); landscape(); }, { once: true }); } }
-window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; }, get life() { return life; } };
+window.LooseStitches = { sound: { wire, tone, hiss, playStep, TUNES, react, get roll() { return [rollF, rollG]; }, get tune() { return tuneF; } }, get game() { return g; }, get mode() { return mode; }, get life() { return life; }, get cam() { return cam; } };
 }

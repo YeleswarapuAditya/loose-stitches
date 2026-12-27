@@ -1022,7 +1022,7 @@ class Game {
     const u = a.u, o = b.u; if (u.k === 'tile' && !u.hit && (o.k === 'part' || o.k === 'wheel' || o.k === 'ride')) { u.hit = this.t; const p = a.getPosition(); this.emit('knock', p.x, p.y); }
     const lost = this.state === 'play' && !this.own(a); if (lost && u.k === 'part') { if (o.k === 'drip') o.spent = true; return; }
     if (!lost && HAZARDS[o.k] && (u.k === 'part' || u.k === 'wheel') && this.attached && this.shield()) return;
-    if (u.k === 'part' && this.state === 'play') this.killer = o.k;
+    if (u.k === 'part' && this.state === 'play') { this.killer = o.k; this.struck = b; } // what hit you last, so the screen can kick away from it
     if (u.k === 'plank' && u.cr && !u.hit && o.k !== 'plank' && o.k !== 'ground') { u.hit = this.t; const p = a.getPosition(); u.x = p.x; u.y = p.y; }
     if (u.k === 'wheel') { if (((HAZARDS[o.k] && o.k !== 'needle' && o.k !== 'shears' && !FLATTENS[o.k] && o.k !== 'drip')) && this.state !== 'won') this.popWheel(a); else if (n / a.getMass() > 42) this.popWheel(a); else if (n > 6) { const p = a.getPosition(); this.emit('thud', p.x, p.y - u.r, { n }); } return; }
     if (u.k === 'block' && n > 1.2) { const p = a.getPosition(); this.emit('knock', p.x, p.y); return; }
