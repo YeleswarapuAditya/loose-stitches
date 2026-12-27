@@ -302,6 +302,7 @@ const SHIFTS = {
 const TALL = { x: .45, y: .7, mouth: .8, len: 3.9, down: -.5, up: .48 }, LOW = { x: .45, y: .7, mouth: .8, len: 3.8, down: -.5, up: .13 };
 const AGAIN = 1.15, CROSSED = 1.6; // seconds until a press slams again, and how long threads stay crossed
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
+const SCRAPE = 5, HOPS = 9.5; // without wheels: how fast a ride drags itself along, and how fast it gets by hopping
 const FLATTENS = { press: 1, slam: 1, swat: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut, and don't pop wheels
 class Game {
   constructor(level, rider, seed = 0, sore = 0) {
@@ -727,7 +728,8 @@ class Game {
     for (const r of this.ropes) {
       if (r.gone || Math.abs(r.x - p.x) > r.len + 2) continue;
       const dx = Math.sin(r.a), dy = -Math.cos(r.a), hx = p.x - r.x, hy = p.y + .75 - r.y, s = Math.max(r.len * .5, Math.min(r.len, hx * dx + hy * dy));
-      if (Math.hypot(hx - dx * s, hy - dy * s) > .85) continue;
+      const far = Math.hypot(hx - dx * s, hy - dy * s), missing = r.closing && far > r.near && far < 1.6 && ch.getLinearVelocity().y < 0; r.closing = far < r.near; r.near = far;
+      if (far > .85 && !missing) continue; // about to fall past it: the toy stretches out and just gets hold of it
       const c = ch.getWorldCenter(), l = Math.hypot(c.x - r.x, c.y - r.y), ux = (r.y - c.y) / l, uy = (c.x - r.x) / l, v = ch.getLinearVelocity(), along = v.x * ux + v.y * uy, k = Math.sign(along) * Math.min(this.brisk(r), Math.abs(along) + .5 * (v.length() - Math.abs(along)));
       for (const b of this.all) b.setLinearVelocity(V(ux * k, uy * k)); // the catch turns a fall into a swing, without a jerk
       this.hang = { r, t: this.t, len: l, j: this.w.createJoint(new pl.RopeJoint({ maxLength: l, localAnchorA: V(r.x, r.y), localAnchorB: V(...this.R.com), collideConnected: true }, this.ground, ch)) };
@@ -735,7 +737,7 @@ class Game {
     }
   }
   brisk(r) { return Math.sqrt((this.L.g || G) * r.len * 1.6); } // as fast as a thread will swing
-  unhook() { if (!this.hang) return; this.w.destroyJoint(this.hang.j); this.hang = null; this.hangCool = .4; }
+  unhook() { if (!this.hang) return; this.w.destroyJoint(this.hang.j); this.hang = null; this.hangCool = .4; for (const r of this.ropes) { r.near = undefined; r.closing = false; } }
 
   /* ---------- Vehicle and rag doll ---------- */
   buildRide() {
@@ -792,6 +794,16 @@ class Game {
     this.ride = [ch, ...this.wheels, ...(this.crank ? [this.crank] : [])];
     this.all = [...this.ride, ...Object.values(parts)];
   }
+  // Is the ride itself resting on something?
+  belly() {
+    const y = this.ch.getWorldCenter().y;
+    for (let c = this.ch.getContactList(); c; c = c.next) {
+      const k = c.contact, o = c.other.u?.k; if (!k.isTouching() || k.getFixtureA().isSensor() || k.getFixtureB().isSensor() || HAZARDS[o]) continue;
+      const m = k.getWorldManifold(null); if (m && Math.abs(m.normal.y) > .5 && m.points[0].y < y) return true;
+    }
+    return false;
+  }
+  shove(d) { const v = this.ch.getLinearVelocity().x * d, up = Math.min(d > 0 ? HOPS : HOPS * .65, Math.max(v, 0) + 4) - v; if (up > 0) for (const b of this.connected) { const q = b.getLinearVelocity(); b.setLinearVelocity(V(q.x + up * d, q.y)); } }
   weigh() { const R = this.R; this.ch.setMassData({ mass: R.mass, center: V(...R.com), I: R.mass * (.42 + R.com[0] ** 2 + R.com[1] ** 2) }); }
   // Folding at the hip; Nan's chair back drops flat with her.
   // Quick taps: even the shortest goes all the way down (DIP), and changes closer together than QUICK fold faster on a slightly stiffer seat, so the body keeps up instead of hanging halfway. Much stiffer than 13 tears arms off.
@@ -894,7 +906,15 @@ class Game {
     }
     this.threads = this.threads.filter(h => !h.snap || this.t - h.snap < .3);
   }
-  popWheel(b) { if (!b.j || this.whole) return; this.w.destroyJoint(b.j); b.j = null; const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y); }
+  popWheel(b) {
+    if (!b.j || this.whole) return; this.w.destroyJoint(b.j); b.j = null; if (this.keel === undefined) this.skid(); const p = b.getPosition(), v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, v.y + 3)); this.emit('wheel', p.x, p.y);
+  }
+  // With a wheel gone the ride has to rest on something else: a runner under its belly, low enough to keep its weight off the rider's feet.
+  skid() {
+    const pts = this.R.shapes.flat(), xs = pts.map(p => p[0]), feet = this.R.feet || [[0, this.R.crank[1] - this.R.crank[2]]], top = Math.min(...pts.map(p => p[1])), low = this.keel = Math.min(top, ...feet.map(p => p[1] - .1));
+    const a = Math.min(...xs) * .8, b = Math.max(...xs) * .8; this.ch.createFixture({ shape: new pl.Polygon([V(a + .1, low), V(b - .1, low), V(b, top + .12), V(a, top + .12)]), density: 0, friction: .15, restitution: 0, filterGroupIndex: -1 }); this.weigh();
+    if (this.dodge > 0) this.filter(this.ch, -1, 1, 0xffff & ~HAZ);
+  }
 
   save() { for (let b = this.w.getBodyList(); b; b = b.getNext()) { const p = b.getPosition(); b.px = p.x; b.py = p.y; b.pa = b.getAngle(); } }
 
@@ -948,6 +968,9 @@ class Game {
         w.j.setMaxMotorTorque(drive ? ((drive > 0 ? sp < want : sp > want) ? .5 : R.torque * w.u.r * 1.5) : .12);
         if (I.back && ch.getLinearVelocity().x > 1.5) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
       }
+      // With a wheel gone the ride lands on its own belly instead. It still jumps and reloads there, scrapes along slowly, and every hop gains speed.
+      const short = this.keel !== undefined, belly = short && this.belly(); if (belly) ground++;
+      if (belly && (I.go || I.back)) { const d = I.go ? 1 : -1, v = ch.getLinearVelocity().x * d, top = I.go ? SCRAPE : SCRAPE * .7; if (v < top) for (const b of this.connected) b.applyForce(V(d * Math.min(22, (top - v) * 14) * b.getMass(), 0), b.getWorldCenter(), true); }
       this.grounded = ground;
       if (this.crank) this.crank.j.setMotorSpeed(I.go ? -9 : I.back ? 5 : 0);
       const w = ch.getAngularVelocity();
@@ -964,7 +987,7 @@ class Game {
         if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
       }
       if (press && !flung) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
-      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift(R.hop || 6.6); }
+      if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift(R.hop || 6.6); if (short && (I.go || I.back)) this.shove(I.go ? 1 : -1); }
       else if (this.want > 0 && R.id === 'pip' && !this.twice && this.cool <= 0) { this.twice = true; this.cool = .12; this.want = 0; this.rise = false; lift(6); }
       else if (R.jet === 'float') {
         const v = ch.getLinearVelocity();
@@ -1043,7 +1066,7 @@ class Game {
     for (const b of [...this.all, ...this.props]) {
       if (b.u.k === 'plank') continue;
       const p = b.getPosition(), on = this.L.top.find(t => p.x > t[0][0] + .6 && p.x < t[t.length - 1][0] - .6); if (!on) continue;
-      const y = groundAt([on], p.x); if (p.y > y - .06) continue;
+      const y = groundAt([on], p.x) - (b === this.ch && this.keel > 0 ? this.keel : 0); if (p.y > y - .06) continue;
       if (Math.abs(groundAt([on], p.x - .5) - groundAt([on], p.x + .5)) > 1) continue;
       const v = b.getLinearVelocity(); b.setPosition(V(p.x, y + .1)); b.setLinearVelocity(V(v.x * .8, Math.max(0, v.y)));
     }

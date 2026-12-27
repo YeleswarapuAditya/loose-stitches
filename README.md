@@ -35,7 +35,9 @@ No two tries are the same. Each one deals its own hand (`deal` in `sim.js`): whi
 
 When a trick gets you, the line after the crash owns up to it.
 
- Jump at a loose thread to grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
+Losing both wheels isn't the end. The ride scrapes along slowly on its belly, every hop makes it faster, and flying still reloads whenever it rests on the ground.
+
+ Hold jump to reach a loose thread, grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 

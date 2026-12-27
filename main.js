@@ -484,7 +484,7 @@ const SIGNS = {
   watch: () => ['Guards put stray toys back.', 'Go past while their light is off you'],
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
-  rope: () => ['Jump at a loose thread to grab it.', 'Jump again to let go'],
+  rope: () => ['Hold jump to reach a loose thread.', 'Jump again to let go'],
   blower: () => ['Blowers make you float.', 'Duck to come down.'],
   pulse: () => ['These blowers stop and start.', 'Listen for the puff, then go'],
   chief: () => ['The Chief Toy freezes in the light.', 'You get sent back. Dodge or hide'],
@@ -531,11 +531,11 @@ function snap(now, dt = 0) {
 function feel(fall) {
   if (mode !== 'menu') for (const b of Object.values(g.parts)) { const since = g.t - b.u.tornT, v = b.getLinearVelocity(); if (since < .8 && g.t % .07 < DT && v.length() > 1.5) { const q = b.getWorldPoint(new planck.Vec2(0, b.u.kind === 'head' ? -.27 : .18)); Draw.spray('fluff', q.x, q.y, 1, { v: .5, vx: v.x * .3, vy: v.y * .3, r: .085 * (1.1 - since), life: 2.5 }); } }
   if (mode === 'menu' || !g.attached || g.state !== 'play') { flying = 0; return; }
-  const w = g.wheels[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.theme(g.L).stitch];
+  const w = g.wheels.find(w => w.j), p = (w || g.ch).getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y + (w ? -w.u.r : g.keel), cols = [Draw.theme(g.L).stitch];
   if (g.grounded) {
     if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .6 + s * .7, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
     flying = 0; const skid = g.input.back && vx > 3;
-    if (w.j && (skid ? g.t % .05 < DT : vx > 6 && g.t % .11 < DT)) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
+    if (skid ? g.t % .05 < DT : vx > (w ? 6 : 2) && g.t % .11 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
   } else flying += DT;
 }
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
