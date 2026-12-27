@@ -577,8 +577,8 @@ function props(g, T, x0, x1, t) {
   for (const b of g.lids) if (see(b.u.x0, b.u.w / 2 + 1)) { // drawn exactly like the ground around it, and it all falls away together
     const w = b.u.w, a = b.u.x0 - w / 2, y = b.u.y0 + .2, drop = now(b).y + .2 - y, fall = drop < -.01 ? drop : 0, back = g.regrow && t - b.u.grown < .3 ? (t - b.u.grown) / .3 : 1; if (fall < -45) continue;
     const o = fall ? 0 : .5, m = c.getTransform(), snap = x => (Math.round(m.a * x + m.e) - m.e) / m.a, l = snap(a - o), r = snap(a + w + o), // whole pixels, or a faint line would show where it ends
-      i = g.L.top.findIndex(p => Math.abs(p[p.length - 1][0] - a) < .01), d = runs(g.L)[i], low = y - 44;
-    c.save(); c.globalAlpha = back; c.translate(0, fall); earth(g.L, T, l, r, level0, low, e => { c.moveTo(l - 1, y - e); c.lineTo(r + 1, y - e); }, () => { c.lineTo(r, y); c.lineTo(r, low); c.lineTo(l, low); c.lineTo(l, y); c.closePath(); }, d[d.length - 1] + l - a - 1); c.restore();
+      i = Math.max(0, g.L.top.findLastIndex(p => p[p.length - 1][0] < a + .01)), edge = g.L.top[i][g.L.top[i].length - 1][0], d = runs(g.L)[i], low = y - 44; // one false floor can follow another, so the solid edge may be further back
+    c.save(); c.globalAlpha = back; c.translate(0, fall); earth(g.L, T, l, r, level0, low, e => { c.moveTo(l - 1, y - e); c.lineTo(r + 1, y - e); }, () => { c.lineTo(r, y); c.lineTo(r, low); c.lineTo(l, low); c.lineTo(l, y); c.closePath(); }, d[d.length - 1] + l - edge - 1); c.restore();
   }
   for (const b of g.slips) if (see(b.u.gx + b.u.hole, b.u.w / 2 + b.u.hole)) { // the same, except that it slides
     const u = b.u, w = u.w, y = u.y0 + .2, a = now(b).x - w / 2, m = c.getTransform(), snap = x => (Math.round(m.a * x + m.e) - m.e) / m.a;
@@ -596,7 +596,7 @@ function props(g, T, x0, x1, t) {
   if (g.gate && see(g.gate.getPosition().x)) { const p = g.gate.getPosition(), up = g.gate.u.open ? Math.min(1, (g.t - g.gate.u.open) * 1.5) : 0; c.save(); c.translate(p.x, p.y + up * 7); for (let y = .1; y < 16; y += .5) { rr(-.34, y, .4, .2, .05); fill('#c98a1c'); rr(-.06, y + .25, .4, .2, .05); fill(GOLD); } rr(-.5, .9, 1, 1.1, .14); fill('#8a5a00'); rr(-.42, .98, .84, .94, .1); fill(GOLD); circ(0, 1.55, .13); fill(INK); poly([[-.06, 1.5], [.06, 1.5], [.1, 1.15], [-.1, 1.15]]); fill(INK); c.restore(); }
   for (const b of g.traps) {
     const u = b.u, p = b.getPosition(); if (!see(u.k === 'pins' ? p.x + u.w / 2 : p.x, 5)) continue;
-    if (u.k === 'pins') { c.save(); c.translate(now(b).x, p.y); for (let j = 0; j < u.n; j++) { const x = (j + .5) * u.w / u.n; poly([[x - .06, 0], [x + .06, 0], [x, .64]]); fill(STEEL2); poly([[x - .06, 0], [x, 0], [x, .64]]); fill('#fff'); } rr(-.15, -.12, u.w + .3, .24, .12); fill(RED2); rr(-.12, -.06, u.w + .24, .17, .08); fill(RED); c.beginPath(); c.moveTo(0, .04); c.lineTo(u.w, .04); line(GLOW, .08); c.restore(); }
+    if (u.k === 'pins') { c.save(); c.translate(now(b).x, now(b).y); for (let j = 0; j < u.n; j++) { const x = (j + .5) * u.w / u.n; poly([[x - .06, 0], [x + .06, 0], [x, .64]]); fill(STEEL2); poly([[x - .06, 0], [x, 0], [x, .64]]); fill('#fff'); } rr(-.15, -.12, u.w + .3, .24, .12); fill(RED2); rr(-.12, -.06, u.w + .24, .17, .08); fill(RED); c.beginPath(); c.moveTo(0, .04); c.lineTo(u.w, .04); line(GLOW, .08); c.restore(); }
     if (u.k === 'chaser') { const q = now(b); dodging(u.slip, q.x, q.y - 2.2 + (u.hop || 0), () => (u.who === 'elder' ? elder : machine)(b, t)); }
     if (u.k === 'swing') { const n = 14; seg(u.x0, u.y0, p.x, p.y, INK, .09); seg(u.x0, u.y0, p.x, p.y, STEEL2, .04); seg(u.x0, u.y0, u.x0, u.y0 + 14, STEEL, .1); circ(u.x0, u.y0, .2); fill(INK); at(b, () => { for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * u.r, y = Math.sin(a) * u.r; seg(x * .8, y * .8, x * 1.18, y * 1.18, STEEL2, .05); circ(x * 1.18, y * 1.18, .07); fill('#fff'); } circ(0, 0, u.r); fill(RED2); circ(0, .03, u.r * .92); fill(RED); circ(0, 0, u.r - .03); line(GLOW, .06); for (const s of [-1, 0, 1]) { c.beginPath(); c.ellipse(0, .03, Math.abs(s) * u.r * .5 + .01, u.r * .88, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); dash('#fff', .035, .1, .09); } }); }
     if (u.per && !b.isActive()) { const left = u.per - (g.t + u.ph) % u.per, warn = left < .45; rr(p.x - .3, p.y + 6.2, .6, 14, .1); fill(RED2); circ(p.x, p.y + 6.2, .2); fill(warn ? '#fff' : RED); c.globalAlpha = warn ? .8 : .3; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y + 6); dash(RED, warn ? .1 : .05, .18, .22); c.globalAlpha = 1; rr(p.x - .4, p.y - .05, .8, .13, .05); fill(warn ? RED : STEEL2); continue; }
@@ -630,10 +630,18 @@ function props(g, T, x0, x1, t) {
   }
   for (const [i, b] of g.buttons.entries()) if (!b.got && see(b.x)) { const y = b.y + Math.sin(t * 3 + i) * .07; circ(b.x, y, .42); fill('rgba(255,255,255,.35)'); if (b.string) { seg(b.x, y + .1, b.x, y + 16, '#fff', .035); circ(b.x, y + .36, .07); fill(RED); } button(b.x, y, .3, GOLD, Math.sin(t * 1.4 + i) * .5); }
   const f = g.flag, hop = g.fled ? Math.min(1, (t - g.fled) / .7) : 1; if (see(f, 6)) exit(f, ground(g.L, f) + (g.turned ? Math.sin(hop * Math.PI) * 4.6 : Math.abs(Math.sin(hop * Math.PI * 3)) * 1.1));
+  for (const d of g.knots) if (see(d.x, 4)) knot(d.x, d.y + 2.7, 1, d.t0 ? Math.max(.15, 1 - (t - d.t0) * 3) : 1, true);
+  if (t < g.crossed && g.state === 'play') { const p = g.parts.head.getPosition(); knot(p.x, p.y + 1.15, .5, Math.min(1, (g.crossed - t) * 4)); }
   for (const d of g.decoys) if (see(d.x, 7)) { // cardboard, which shows once it falls over
     const k = d.t0 ? Math.min(1, (t - d.t0) / .35) : 0; if (!k) { exit(d.x, d.y); continue; }
     c.save(); c.translate(d.x, d.y); c.rotate(k * k * 1.5); rr(-2.1, 0, 4.2, 4.9, .14); fill('#8f6a3f'); rr(-2, .1, 4, 4.7, .1); fill('#c39a66'); for (let x = -1.7; x < 2; x += .42) seg(x, .3, x, 4.6, 'rgba(110,76,38,.35)', .05); seg(-1.2, .2, .9, 3.4, '#8f6a3f', .16); c.restore();
   }
+}
+// Two threads crossed into arrows that point the wrong way
+function knot(x, y, k, a, hung) {
+  c.save(); c.globalAlpha *= a; if (hung) seg(x, y + .7, x, y + 16, '#fff', .04); c.translate(x, y); c.scale(k, k);
+  for (const [s, col] of [[1, '#ffc53a'], [-1, RED]]) { c.beginPath(); c.moveTo(-s * .8, .5); c.bezierCurveTo(-s * .1, .5, s * .1, -.5, s * .8, -.5); line(INK, .34); line(col, .2); poly([[s * .7, -.95], [s * 1.25, -.5], [s * .7, -.05]]); fill(INK); poly([[s * .76, -.82], [s * 1.13, -.5], [s * .76, -.18]]); fill(col); }
+  c.restore();
 }
 function exit(x, y) {
   c.save(); c.translate(x, y);
