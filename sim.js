@@ -290,6 +290,8 @@ const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y
 
 const CLEAR = 1.7, HEAD = 1.5, DIP = .13, QUICK = .19, ELBOW = .15, HAZ = 2, HAZARDS = { pins: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1, drip: 1, swat: 1 };
 // What a guard on duty does, over and over: [where the torch points, for how long]. -1 is back the way you came, 1 is ahead, 0 is asleep.
+const REACH = 3.9; // a chaser starts to dodge this far ahead, so its face and scissors have faded by the time they get there
+const TRAIL = 8.5; // how far behind a chaser shows itself, in metres: near enough to be seen
 const SHIFTS = {
   doze: [[0, 1.9], [-1, 1.2], [1, 1]],
   nap: [[0, 1.5], [-1, 1.1], [1, 1]],
@@ -443,26 +445,34 @@ class Game {
     let b; b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who, lost: 0 }, t => { if (b && this.started && this.state === 'play') x = this.stalk(b.u, x, i.v, stop, this.parts.torso.getPosition().x); y += (gy(x) - y) * .06; return [x, y + (b ? this.soar(b.u, x, y - 2.2) : 0), -x / 1.2]; });
     b.createFixture({ shape: new pl.Circle(V(0, 0), 2.6), isSensor: true });
   }
-  // Where a chaser at x goes next, when the rider is at px. At a gap it waits on the edge to see whether the rider makes it.
-  // Once the rider is across it flies over, no faster than it runs, and needs a moment to find its feet when it lands. It only wins the lost time back from well behind, so it never surges at anyone. Anyone who lingers in the gap gets fetched.
+  // Where a chaser at x goes next, when the rider is at px. Two things move here. u.due is the chase itself: a steady run that decides when anyone is caught.
+  // The chaser you see is never behind that, but it won't stay out of sight: it follows TRAIL metres back, and prowls there until u.due comes up and takes it the rest of the way.
+  // So it shows itself far more without catching anyone sooner. It never closes in faster than its own run, except from off the screen.
   stalk(u, x, v, stop, px) {
-    const was = u.hold; u.hold = 0; if (this.t - (u.back ?? -9) < .7) return x + Math.max(-30 * DT, Math.min(30 * DT, px - 9 - x)); // thrown off by armour
-    if (u.wait) return Math.max(px, x - 10 * DT);
-    const T = this.L.top, n = T.findIndex((c, k) => T[k + 1] && x < T[k + 1][0][0] && px > c[c.length - 1][0] - .3 && px < T[k + 1][0][0] + .3);
-    if (n >= 0) {
-      const a = T[n][T[n].length - 1][0], b = T[n + 1][0][0], edge = a - 1.7; if (u.gap !== n) { u.gap = n; u.watched = 0; }
-      if (x <= edge + .3 && x + v * DT >= edge && !this.footing((a + b) / 2) && u.watched < 2.5 + (b - a) * .12) { u.watched += DT; u.lost += v * DT; u.hold = was + DT; return x; }
+    u.pace = (u.pace || 0) + ((px - (u.px ?? px)) / DT - (u.pace || 0)) * .05; u.px = px;
+    const was = u.hold; u.hold = 0; if (this.t - (u.back ?? -9) < .7) return u.due = x + Math.max(-30 * DT, Math.min(30 * DT, px - 9 - x)); // thrown off by armour
+    if (u.wait) return u.due = Math.max(px, x - 10 * DT);
+    if (u.hop < -.6) return u.due = x; // coming back up after a swoop
+    // At a gap it waits on the edge to see whether the rider makes it, then flies over, no faster than it runs, and needs a moment to find its feet when it lands. Anyone who lingers in the gap gets fetched.
+    const T = this.L.top, n = T.findIndex((c, k) => T[k + 1] && (u.due ?? x) < T[k + 1][0][0] && px > c[c.length - 1][0] - .3 && px < T[k + 1][0][0] + .3), a = n < 0 ? 0 : T[n][T[n].length - 1][0], b = n < 0 ? 0 : T[n + 1][0][0], edge = a - 1.7;
+    if (n >= 0 && u.gap !== n) { u.gap = n; u.watched = 0; }
+    const waits = (q, w) => n >= 0 && q <= edge + .3 && q + w * DT >= edge && !this.footing((a + b) / 2) && u.watched < 2.5 + (b - a) * .12;
+    let due = u.due ?? x; const on = this.footing(due); if (on && u.aloft) u.down = this.t; u.aloft = !on;
+    if (waits(due, v)) { u.watched += DT; u.lost += v * DT; }
+    else {
+      const s = this.t - (u.down ?? -9), step = v * DT * (s < .9 ? .35 + .65 * s / .9 : px - due > 14 && u.lost > 0 ? 1.2 : 1); u.lost += v * DT - step;
+      if (px - 32 > due + step) u.lost = 0; // it never falls further behind than this, so there is nothing left to win back
+      due = Math.max(due + step, px - 32);
     }
-    if (u.hop < -.6) return x; // coming back up after a swoop
-    const s = this.t - (u.landed ?? -9), step = v * DT * (s < .9 ? .35 + .65 * s / .9 : px - x > 14 && u.lost > 0 ? 1.2 : 1); u.lost += v * DT - step;
-    if (px - 32 > x + step) u.lost = 0; // it never falls further behind than this, so there is nothing left to win back
-    return Math.min(stop, Math.max(x + step, px - 32));
+    u.due = due = Math.min(stop, due);
+    const far = px - TRAIL - x, run = Math.min(far / DT, Math.max(v, u.pace + Math.min(4, far * .5))) * Math.min(1, .35 + .65 * (this.t - (u.landed ?? -9)) / .9);
+    const to = Math.max(due, far <= 0 || waits(x, run) ? x : Math.min(stop, x + run * DT)); if (to === x && this.footing(x)) u.hold = was + DT; u.quick = Math.max(1, (to - x) / DT / v); return to; // over a gap it hovers instead
   }
   // How far off the ground a chaser at x is, with y the height it would walk at. It takes off at the edge of a gap, clears every platform in it and lands on the far side.
   soar(u, x, y) {
-    const up = u.fly || 0; let to = 0;
-    if (!u.hold && !(this.footing(x) && this.footing(x + 1.7))) {
-      to = 1.6; for (const b of this.shelves) if (b.u.k === 'lift' || b.u.k === 'tile') { const p = b.getPosition(), w = b.u.w / 2; if (p.x + w > x - 2 && p.x - w < x + 5) to = Math.max(to, p.y + .2 - y + .9); }
+    const up = u.fly || 0, k = u.quick || 1; let to = 0; // the faster it goes, the sooner it has to take off
+    if (!u.hold && !(this.footing(x) && this.footing(x + 1.7 * k))) {
+      to = 1.6; for (const b of this.shelves) if (b.u.k === 'lift' || b.u.k === 'tile') { const p = b.getPosition(), w = b.u.w / 2; if (p.x + w > x - 2 && p.x - w < x + 5 * k) to = Math.max(to, p.y + .2 - y + .9); }
     }
     u.fly = up + Math.max(-7 * DT, Math.min(11 * DT, (to - up) * .1)); if (u.fly < .02) u.fly = 0; if (up && !u.fly) { u.landed = this.t; this.emit('touchdown', x, y); } return u.fly;
   }
@@ -473,8 +483,8 @@ class Game {
   }
   // Is a villain standing at x, y in the middle of something that would hurt it? Chasers never run out of dodges.
   amid(x, y) {
-    return this.traps.some(b => { const u = b.u; if (!HAZARDS[u.k] || !b.isActive()) return false; const p = b.getPosition(), w = u.k === 'pins' ? u.w / 2 : (u.w || 0) / 2, mid = u.k === 'pins' ? p.x + w : p.x; return Math.abs(x - mid) < w + 1.6 && p.y > y - 1.5 && p.y < y + 5.5; })
-      || this.shelves.some(b => { const p = b.getPosition(); return b.u.k === 'shelf' && Math.abs(x - p.x) < b.u.w / 2 + 1.6 && p.y > y + 1 && p.y < y + 5.5; });
+    return this.traps.some(b => { const u = b.u; if (!HAZARDS[u.k] || !b.isActive()) return false; const p = b.getPosition(), w = u.k === 'pins' ? u.w / 2 : (u.w || 0) / 2, mid = u.k === 'pins' ? p.x + w : p.x; return x > mid - w - REACH && x < mid + w + 1.8 && p.y > y - 1.5 && p.y < y + 5.5; })
+      || this.shelves.some(b => { const p = b.getPosition(); return b.u.k === 'shelf' && x > p.x - b.u.w / 2 - REACH && x < p.x + b.u.w / 2 + 1.8 && p.y > y + 1 && p.y < y + 5.5; });
   }
   // Wings and dodges, for anyone who chases. u.air and u.slip run from 0 to 1, and only change how the villain looks.
   dodgy(u, x, y) {
