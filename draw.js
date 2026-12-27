@@ -2,7 +2,7 @@
 {
 const TAU = Math.PI * 2;
 // Colour rules, kept in every level: red hurts, yellow is for collecting, green helps. Scenery stays in one quiet hue.
-const RED = '#e5342f', RED2 = '#a81e1e', GOLD = '#ffc21a', GREEN = '#16a870', GREEN2 = '#0b7550', INK = '#1b2333', STEEL = '#56607c', STEEL2 = '#a4aec6', SHINE = '#eef2f9';
+const RED = '#e5342f', RED2 = '#a81e1e', GLOW = '#ffb3a6', GOLD = '#ffc21a', GREEN = '#16a870', GREEN2 = '#0b7550', INK = '#1b2333', STEEL = '#56607c', STEEL2 = '#a4aec6', SHINE = '#eef2f9';
 // The riders are tiny dolls breaking out of the toy factory. Each level is another corner of its sewing rooms, on the same night.
 // sky: the wall, top to bottom. window: the light outside it. soil, band, edge and light: what the track is made of. threads: the colours of everything on the shelves,
 // all softened by the veil so that red things, coins and green helpers stay the brightest on screen.
@@ -458,10 +458,17 @@ function blade(r) {
   circ(0, 0, r * .84); fill('#d5dbe8'); c.beginPath(); c.arc(0, 0, r * .84, .5, 2); c.arc(0, 0, r * .4, 2, .5, true); fill('#fff'); c.beginPath(); c.arc(0, 0, r * .84, 3.6, 5.1); c.arc(0, 0, r * .4, 5.1, 3.6, true); fill(STEEL2);
   circ(0, 0, r * .4); fill(RED); circ(0, 0, r * .16); fill('#fff');
 }
-// The hot press above its plate. The whole stack burns, all 9 m of it, so it is drawn exactly as wide and tall as add_press in sim.js makes it.
-function hotStack(x, y, w) {
-  const l = x - w / 2; rr(l, y + .15, w, 8.85, .12); fill('#36405a'); rr(l, y + .15, .1, 8.85, .05); fill(RED); rr(l + w - .1, y + .15, .1, 8.85, .05); fill(RED);
-  for (let i = 0; i < 8; i++) { const q = y + .42 + i * 1.08; rr(l + .24, q, w - .48, .62, .1); fill(INK); for (const o of [.16, .38]) { rr(l + .34, q + o, w - .68, .08, .04); fill(RED2); } seg(l + .1, q + .85, l + w - .1, q + .85, INK, .05); }
+// The hot press: a head on a rod, drawn exactly where add_press in sim.js burns. The plate stays put, because that is what you duck under,
+// while the block above it pumps down onto it and lets off steam, so it never looks switched off.
+function hotPress(x, y, w, top, t) {
+  const h = top || 1.5, l = x - w / 2, s = (t + x * .37) % 1.5, up = s < .12 ? 1 - s / .12 : s < .5 ? 0 : Math.min(1, (s - .5) / .8), lift = .06 + .2 * up * up * (3 - 2 * up), hit = Math.max(0, 1 - s / .6);
+  if (!top) { seg(x, y + h - .2, x, y + 18, STEEL, .3); seg(x - .05, y + h - .2, x - .05, y + 18, STEEL2, .08); for (let q = 1.9; q < 9; q += .9) seg(x - .15, y + q, x + .15, y + q, RED, .1); }
+  else seg(x, y + h - .1, x, y + 2.15, STEEL, .3); // bolted to the underside of the shelf
+  for (const o of [-1, 1]) seg(x + o * (w / 2 - .2), y + .2, x + o * (w / 2 - .2), y + .6, STEEL2, .1); // guide pins, seen when the block is up
+  const b = y + .22 + lift, k = h - .5; rr(l, b, w, k, .14); fill(GLOW); rr(l + .035, b + .035, w - .07, k - .07, .12); fill(RED); rr(l + .1, b + .1, w - .2, k - .2, .1); fill('#36405a'); rr(l + .2, b + k / 2 - .22, w - .4, .44, .08); fill(INK);
+  for (const o of [-.1, .1]) { rr(l + .3, b + k / 2 + o - .045, w - .6, .09, .04); fill(RED2); c.globalAlpha = .25 + .75 * hit; rr(l + .3, b + k / 2 + o - .045, w - .6, .09, .04); fill('#ffb35c'); c.globalAlpha = 1; } // coils flare as it presses
+  rr(l, y, w, .3, .06); fill(RED); rr(l, y, w, .09, .04); fill(GLOW);
+  if (s > .1 && s < .9) { const o = (s - .1) / .8; for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { c.globalAlpha = (1 - o) * .55; circ(x + e * (w / 2 + .1 + o * (.35 + i * .18)), y + .22 + i * .1 + o * .3, .08 + o * .12); fill('#fff'); } c.globalAlpha = 1; }
 }
 // The Machine: the factory's oldest sewing machine, off its table and after its toys. It bites as it rolls.
 function machine(b, t) {
@@ -568,7 +575,7 @@ function props(g, T, x0, x1, t) {
     if (u.k === 'swing') { const n = 14; seg(u.x0, u.y0, p.x, p.y, INK, .09); seg(u.x0, u.y0, p.x, p.y, STEEL2, .04); seg(u.x0, u.y0, u.x0, u.y0 + 14, STEEL, .1); circ(u.x0, u.y0, .2); fill(INK); at(b, () => { for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * u.r, y = Math.sin(a) * u.r; seg(x * .8, y * .8, x * 1.18, y * 1.18, STEEL2, .05); circ(x * 1.18, y * 1.18, .07); fill('#fff'); } circ(0, 0, u.r); fill(RED2); circ(0, .03, u.r * .92); fill(RED); for (const s of [-1, 0, 1]) { c.beginPath(); c.ellipse(0, .03, Math.abs(s) * u.r * .5 + .01, u.r * .88, 0, s < 0 ? Math.PI / 2 : -Math.PI / 2, s < 0 ? Math.PI * 1.5 : Math.PI / 2); dash('#fff', .035, .1, .09); } }); }
     if (u.per && !b.isActive()) { const left = u.per - (g.t + u.ph) % u.per, warn = left < .45; rr(p.x - .3, p.y + 6.2, .6, 14, .1); fill(RED2); circ(p.x, p.y + 6.2, .2); fill(warn ? '#fff' : RED); c.globalAlpha = warn ? .8 : .3; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y + 6); dash(RED, warn ? .1 : .05, .18, .22); c.globalAlpha = 1; rr(p.x - .4, p.y - .05, .8, .13, .05); fill(warn ? RED : STEEL2); continue; }
     if (u.k === 'curtain') { rr(p.x - .3, p.y + 11, .6, 9, .1); fill(RED2); for (let y = .15; y < 20; y += .42) { const l = (y * 7 | 0) % 2 ? 1 : -1; seg(p.x - .42 * l, p.y + y, p.x + .42 * l, p.y + y + .16, STEEL, .07); seg(p.x - .42 * l, p.y + y + .02, p.x + .42 * l, p.y + y + .18, '#fff', .03); circ(p.x - .42 * l, p.y + y, .1); fill(RED); } seg(p.x, p.y, p.x, p.y + 20, 'rgba(255,255,255,.5)', .03); }
-    if (u.k === 'press') { const h = u.top || 14, y = p.y + 1.7; if (!u.top) { rr(p.x - .16, y + 8.9, .32, h - 8, .05); fill(STEEL); hotStack(p.x, y, u.w); } else { rr(p.x - u.w / 2 + .12, y + .25, u.w - .24, h - .25, .12); fill('#36405a'); rr(p.x - u.w / 2 + .22, y + .42, u.w - .44, .3, .08); fill(INK); } rr(p.x - u.w / 2, y, u.w, .3, .06); fill(STEEL); rr(p.x - u.w / 2, y, u.w, .13, .05); fill(RED); for (let i = 0; i < 3; i++) { const o = (t * .9 + i / 3) % 1; c.globalAlpha = (1 - o) * .6; circ(p.x + (i - 1) * u.w * .3, y - .1 - o * .5, .07 + o * .1); fill('#fff'); } c.globalAlpha = 1; }
+    if (u.k === 'press') hotPress(p.x, p.y + 1.7, u.w, u.top, t);
     if (u.k === 'swat') { const y = now(b).y; if (g.t - u.t0 < 1.7) { seg(p.x, y + .5, p.x, y + 18, STEEL, .26); seg(p.x - .05, y + .5, p.x - .05, y + 18, STEEL2, .07); rr(p.x - 1.3, y + .1, 2.6, .55, .16); fill('#36405a'); rr(p.x - 1.35, y, 2.7, .22, .08); fill(RED); } }
     if (u.k === 'slam') { const y = now(b).y; seg(p.x, y + 1, p.x, y + 18, STEEL, .3); seg(p.x - .05, y + 1, p.x - .05, y + 18, STEEL2, .08); rr(p.x - u.w / 2, y + .1, u.w, .95, .14); fill('#36405a'); rr(p.x - u.w / 2 + .14, y + .4, u.w - .28, .34, .08); fill(INK); rr(p.x - u.w / 2 - .06, y, u.w + .12, .24, .06); fill(RED); c.globalAlpha = .18; rr(p.x - u.w / 2, u.y0 - .03, u.w, .1, .04); fill(RED); c.globalAlpha = 1; }
     if (u.k === 'cutter') { if (u.ay) { let y = solid(g.L, u.x0, .1) ? ground(g.L, u.x0) : u.y0 - u.ay - u.r; for (const s of g.shelves) { const q = s.getPosition(); if (Math.abs(q.x - u.x0) < s.u.w / 2 && q.y < u.y0) y = Math.max(y, q.y + .2); } seg(u.x0, y, u.x0, u.y0 + u.ay + 14, STEEL, .1); rr(u.x0 - .3, y - .03, .6, .16, .06); fill(STEEL); } at(b, () => blade(u.r)); }

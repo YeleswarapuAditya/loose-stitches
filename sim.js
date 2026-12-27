@@ -270,7 +270,7 @@ function spare(L) {
 const LEN = { ua: .34, la: .34, ul: .4, ll: .42 };
 const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 
-const CLEAR = 1.7, DIP = .13, QUICK = .19, ELBOW = .15, HAZ = 2, HAZARDS = { pins: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1, drip: 1, swat: 1 };
+const CLEAR = 1.7, HEAD = 1.5, DIP = .13, QUICK = .19, ELBOW = .15, HAZ = 2, HAZARDS = { pins: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1, drip: 1, swat: 1 };
 // What a guard on duty does, over and over: [where the torch points, for how long]. -1 is back the way you came, 1 is ahead, 0 is asleep.
 const SHIFTS = {
   doze: [[0, 1.9], [-1, 1.2], [1, 1]],
@@ -324,8 +324,11 @@ class Game {
     const b = this.mover(i, { k: 'cutter', r: i.r, x0: i.x, y0: i.y, ay: i.ay }, t => [i.x, i.y + i.ay * Math.sin(t * (i.sp || 1) + (i.ph || 0)), -t * 7]);
     b.createFixture({ shape: new pl.Circle(V(0, 0), i.r), friction: .3 });
   }
-  // Low overhead: hot press. Duck. 'top' limits its height so it can sit under a shelf.
-  add_press(i) { const b = this.body('static', i.x, i.y, 0, { k: 'press', w: i.w, top: i.top }), h = i.top || 9; b.createFixture({ shape: new pl.Box(i.w / 2, h / 2, V(0, CLEAR + h / 2), 0) }); this.traps.push(b); }
+  // Low overhead: hot press. Duck. A head on a rod, and both burn. 'top' limits its height so it can sit under a shelf, with no rod.
+  add_press(i) {
+    const h = i.top || HEAD, b = this.body('static', i.x, i.y, 0, { k: 'press', w: i.w, top: i.top }); b.createFixture({ shape: new pl.Box(i.w / 2, h / 2, V(0, CLEAR + h / 2), 0) });
+    if (!i.top) b.createFixture({ shape: new pl.Box(.15, (9 - h) / 2, V(0, CLEAR + (9 + h) / 2), 0) }); this.traps.push(b);
+  }
   // Full-height curtain of pins. Only a dodge gets through.
   add_curtain(i) { const b = this.body('static', i.x, i.y, 0, { k: 'curtain' }); b.createFixture({ shape: new pl.Box(.12, 9, V(0, 9), 0) }); this.traps.push(b); }
   add_shelf(i) { const b = this.body('static', i.x + i.w / 2, i.y - .2, 0, { k: 'shelf', w: i.w }); b.createFixture({ shape: new pl.Box(i.w / 2, .2), friction: .95 }); this.shelves.push(b); }
