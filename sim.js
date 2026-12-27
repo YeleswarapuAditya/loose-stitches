@@ -402,7 +402,7 @@ class Game {
   add_chaser(i) {
     let x = i.x; const stop = (this.L.items.find(k => k.type === 'sealer')?.x ?? 1e9) - 9; // even the chaser stays out of the Vacuum Sealer's room
     const gy = q => groundAt(this.L.top, Math.max(q, .1)) + 2.2; let y = gy(x);
-    let b; b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who, lost: 0 }, t => { if (b && this.started && this.state === 'play') x = this.stalk(b.u, x, i.v, stop, this.parts.torso.getPosition().x); y += (gy(x) - y) * .06; return [x, y, -x / 1.2]; });
+    let b; b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who, lost: 0 }, t => { if (b && this.started && this.state === 'play') x = this.stalk(b.u, x, i.v, stop, this.parts.torso.getPosition().x); y += (gy(x) - y) * .06; return [x, y + (b ? this.soar(b.u, x, y - 2.2) : 0), -x / 1.2]; });
     b.createFixture({ shape: new pl.Circle(V(0, 0), 2.6), isSensor: true });
   }
   // Where a chaser at x goes next, when the rider is at px. At a gap it waits on the edge to see whether the rider makes it.
@@ -419,6 +419,14 @@ class Game {
     if (px - 32 > x + v * DT + fast) u.lost = 0; // it never falls further behind than this, so there is nothing left to win back
     return Math.min(stop, Math.max(x + v * DT + fast, px - 32));
   }
+  // How far off the ground a chaser at x is, with y the height it would walk at. It takes off at the edge of a gap, clears every platform in it and lands on the far side.
+  soar(u, x, y) {
+    const up = u.fly || 0; let to = 0;
+    if (!u.hold && !(this.footing(x) && this.footing(x + 1.7))) {
+      to = 1.6; for (const b of this.shelves) if (b.u.k === 'lift' || b.u.k === 'tile') { const p = b.getPosition(), w = b.u.w / 2; if (p.x + w > x - 2 && p.x - w < x + 5) to = Math.max(to, p.y + .2 - y + .9); }
+    }
+    u.fly = up + Math.max(-7 * DT, Math.min(11 * DT, (to - up) * .1)); if (u.fly < .02) u.fly = 0; if (up && !u.fly) this.emit('touchdown', x, y); return u.fly;
+  }
   // Is there anything to stand on at x? Gaps, fallen bridges and floors that gave way are open air.
   footing(x) {
     return this.L.top.some(c => x >= c[0][0] && x <= c[c.length - 1][0]) || [...this.lids, ...this.slips].some(b => { const p = b.getPosition(); return Math.abs(x - p.x) < b.u.w / 2 && p.y > b.u.y0 - .5; })
@@ -432,7 +440,7 @@ class Game {
   // Wings and dodges, for anyone who chases. u.air and u.slip run from 0 to 1, and only change how the villain looks.
   dodgy(u, x, y) {
     const slip = this.amid(x, y); if (slip && !u.slipping) this.emit('sidestep', x, y + 2.4); u.slipping = slip;
-    u.peer = (u.peer || 0) + ((u.hold ? 1 : 0) - (u.peer || 0)) * .12; u.lean = (u.lean || 0) + ((u.eyed ? 1 : u.hold ? .35 : 0) - (u.lean || 0)) * .15; u.air = Math.max(0, Math.min(1, (u.air || 0) + (this.footing(x) && this.footing(x + 1.4) ? -5 : 7) * DT)); u.slip = Math.max(0, Math.min(1, (u.slip || 0) + (slip ? 9 : -7) * DT));
+    u.peer = (u.peer || 0) + ((u.hold ? 1 : 0) - (u.peer || 0)) * .12; u.lean = (u.lean || 0) + ((u.eyed ? 1 : u.hold ? .35 : 0) - (u.lean || 0)) * .15; u.air = Math.max(0, Math.min(1, (u.air || 0) + (!(u.fly > .4) && this.footing(x) && this.footing(x + 1.4) ? -5 : 7) * DT)); u.slip = Math.max(0, Math.min(1, (u.slip || 0) + (slip ? 9 : -7) * DT));
   }
   // Ambush traps: they wait until the rider is close, strike, then reset. Bait them, back off, go.
   add_drop(i) {
