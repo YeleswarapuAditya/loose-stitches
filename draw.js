@@ -168,7 +168,7 @@ function gait(g) {
 // Where each leg is drawn: running, tucked up in the air, or dangling. Knocked over, they ease into the loose rag doll.
 function step(g, side) {
   const A = g.parts['ul' + side], B = g.parts['ll' + side], left = g.film ? 0 : g.attached ? 1 : 1 - (g.t - g.offT) / .2; if (A.u.torn || B.u.torn || !(left > 0)) return [];
-  const s = g.gait, F = side === 'F', f = s.f + (F ? 0 : Math.PI), run = s.go * (1 - (g.fold || 0) * .35), hang = g.hang || g.jet, up = hang ? (F ? [.12, .1] : [-.1, .02]) : F ? [.3, .26] : [-.32, .16], mix = (a, b) => a + (b - a) * s.air;
+  const s = g.gait || gait(g), F = side === 'F', f = s.f + (F ? 0 : Math.PI), run = s.go * (1 - (g.fold || 0) * .35), hang = g.hang || g.jet, up = hang ? (F ? [.12, .1] : [-.1, .02]) : F ? [.3, .26] : [-.32, .16], mix = (a, b) => a + (b - a) * s.air;
   const x = mix((F ? .07 : -.07) * (1 - run) + Math.cos(f) * .44 * run, up[0]), y = mix(Math.max(0, -Math.sin(f)) * .32 * run, up[1]), h = spot(g.parts.torso, 0, -.26), e = spot(g.ch, x, Sim.FOOT + y); if (!s.limp) e[1] -= g.bob || 0; // the body bounces, the feet stay on the ground
   const l1 = .4, l2 = .42, dx = e[0] - h[0], dy = e[1] - h[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
   const k = [h[0] + l1 * Math.sin(a1), h[1] - l1 * Math.cos(a1)], a2 = Math.atan2(h[1] + dy / Math.hypot(dx, dy) * d - k[1], h[0] + dx / Math.hypot(dx, dy) * d - k[0]) + Math.PI / 2, end = [k[0] + l2 * Math.sin(a2), k[1] - l2 * Math.cos(a2)], m = left * left * (3 - 2 * left);

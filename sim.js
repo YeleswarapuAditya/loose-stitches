@@ -38,7 +38,7 @@ class Track {
   vat(w, at) { return this.put('dye', 0, -1.6, { w, hid: true }).lid(w, at); }
   // A hole that moves. Come close and the floor beyond it slides over to fill it in, which leaves a new hole where a jump would land.
   slip(w = 4.5, run = 7) { return this.put('slip', 0, 0, { w, run }).gap(w + run, 0); }
-  // Ground that holds anyone who rides over it, but not anyone who stops to wait
+  // Ground that holds anyone who runs over it, but not anyone who stops to wait
   rest(w = 3.5, wait = .7) { return this.put('lid', 0, 0, { w, wait }).gap(w, 0); }
   // A coin on a string. Whoever jumps for it gets the arm that is holding it.
   bait(dx, h = 3.4) { return this.put('bait', dx, 0, { h }).put('button', dx, h, { string: true }); }
@@ -390,7 +390,7 @@ class Game {
     let b; b = this.mover(i, { k: 'pins', leap: true, w: i.w, x0: i.x, y0: i.y, t1: -9 }, t => { const s = t - (b?.u.t1 ?? -9), h = s < .14 ? 1 - (1 - s / .14) ** 2 : s < .4 ? 1 : s < .8 ? 1 - ((s - .4) / .4) ** 2 : 0; return [i.x, i.y + 1.9 * h, 0]; });
     const n = b.u.n = Math.round(i.w / .4); for (let j = 0; j < n; j++) { const x = (j + .5) * i.w / n; b.createFixture({ shape: new pl.Polygon([V(x - .12, 0), V(x + .12, 0), V(x, .62)]), friction: .4 }); }
   }
-  // A tangle over the track. Ride through it and your threads are crossed for a moment: ride is brake and brake is ride.
+  // A tangle over the track. Run through it and your threads are crossed for a moment: forward is back and back is forward.
   add_cross(i) { this.knots.push({ x: i.x, y: i.y, t0: 0 }); }
   // Pins that shuffle along to where you were going to land.
   add_creep(i) {
@@ -921,7 +921,7 @@ class Game {
       this.jet = false; this.crouch(I.duck); this.jetWait = (this.jetWait || 0) - dt;
       this.air = ground ? 0 : this.air + dt; 
       const press = I.jump && !this.held, lift = vy => { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, Math.max(v.y * .3, 0) + vy)); } const p = ch.getPosition(); this.emit('hop', p.x, p.y - .3); };
-      // On a thread: ride and brake pump the swing, jump flings you off it, duck lets go.
+      // On a thread: forward and back pump the swing, jump flings you off it, duck lets go.
       let flung = false;
       if (this.hang) {
         const a = this.hang.r.a, pump = (I.go ? 5 : 0) - (I.back ? 5 : 0); this.jetWait = .25; this.air = 1;

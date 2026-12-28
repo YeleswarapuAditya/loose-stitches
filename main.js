@@ -77,7 +77,7 @@ const cheer = e => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'sq
 const react = {
   button(e) {
     if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
-    const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(8, g.got - 1)] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
+    const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.max(0, Math.min(8, g.got - 1))] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
   // Seams that go together make one big rip, however many there are
   rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } const n = g.events.filter(q => q.type === 'rip' && !q.dyed).length; if (!(g.t - torn < .16 && g.t >= torn)) { torn = g.t; const k = Math.min(1, (n - 1) / 3); hiss(.28 + .14 * k, 2200 - 700 * k, .7 + .35 * k, .8); tone(300 - 90 * k, 90 - 35 * k, .2 + .12 * k, 'sawtooth', .12 + .08 * k); } if (g.state !== 'dead') smack(.6); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); shake = .8; },
@@ -229,7 +229,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[5, 'cgggkgggggggggcgggejjjgggdjgjjdjgggggggcgbggjcgggggggbgdddgggggxjgjggjggggjggggbcbbgggggggcgggjggggggdxbgggddjdggbjgggdxbbbbbebbgbggggeggjbdbgbjjdjjgjjgdddddgjggggggjjggjjgxbcgggggjkgcgggggjjggggggg'], [1, 'ggggcggbgggggggggggjjgggddjjjbbbxbgggjdddddedggggggggxbgjgggbgggdjgjgcgjjggjgjjggbjggggbjggjjggggggggjggjjgjxdgdgggjejgggjdjjjbdjjjddgkdeggggggggggggggggggggggggggggggggdjjgggcgegggggjjggjjgxbggcgdjjcgjjddcjjejgg']];
+const RUNS = [[1, 'ggggcggbgggggggggggjjgggddjjjbbbxbggggdddgggggxggjbjgggggjgbjcbjgeggggkggjgjgjjxbjgggjbggggddgjggjjgjggjjgjjgjgjxgjbgjjcggggcggjgggdgg'], [0, 'egggjgjkgggggbggbgjgggdggggggggcgjjjjgjgjcgjdjcjjjggdjgjdddddjjjjgbgbbbbjbbbggggggggggggdddggcggxbjjjjgggbggjggjgjbbggbxgggcdgkgggbxgggxegbgggjgggjjkdbdbgggggejjgggggxgggggcjdgggggdgjcggcgeg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
