@@ -1,9 +1,9 @@
-// Loose Stitches: the opening scene. A toy sees another one finished, waits until nobody is looking, and jumps off the bench onto its ride.
+// Loose Stitches: the opening scene. A toy sees another one finished, waits until nobody is looking, and jumps off the bench and runs.
 // It is drawn in the first level's own world and ends in the exact spot where a run begins, so play starts without a cut.
 const Intro = pen => {
   const { foes, INK, STEEL2, fill, line, circ, rr, seg } = pen, { LEN } = Sim;
   // When things happen, in seconds
-  const AT = { stab: 1.1, boxed: 2.3, move: 2.9, moved: 4.1, nod: 5, leap: 6.1, land: 6.75, mount: 7.8, end: 8.3 };
+  const AT = { stab: 1.1, boxed: 2.3, move: 2.9, moved: 4.1, nod: 5, leap: 6.1, land: 6.75, stop: 8, end: 8.3 };
   const TOP = 1.05, HEAD = -8.6, GAP = 2.7, GUARD = -3.7, EDGE = -5; // the bench: how high, where the needles are, how far apart the toys sit, where the guard stands, where it stops
   const clamp = k => Math.max(0, Math.min(1, k)), span = (t, a, b) => clamp((t - a) / (b - a)), ease = k => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
   const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
@@ -20,9 +20,9 @@ const Intro = pen => {
   function posed(t) {
     const from = HEAD - GAP + shift(t), fear = span(t, AT.moved, AT.moved + .4) * (t < AT.leap ? 1 : 0), shake = Math.sin(t * 55) * .025 * fear;
     if (t < AT.leap) { const dip = .16 * ease(span(t, AT.leap - .25, AT.leap)); return body(from + shake, TOP + stand - .42 - dip, .05 + dip, [.35 + .9 * fear, .5 + fear], [.1 + .7 * fear, .5 + fear], [1.45, -1.35], [1.25, -1.2]); } // sitting still, as a toy should
-    const land = -2.5, x1 = -.75;
+    const land = -2.5, x1 = -.1;
     if (t < AT.land) { const k = span(t, AT.leap, AT.land), x = mix(HEAD, land, k); return body(x, mix(TOP + .45, stand, k) + 1.7 * 4 * k * (1 - k) * .75, .35 - .3 * k, [2.4, .5], [-1.6, .4], [1.1 - .7 * k, -.7 + .5 * k], [-.9 + .8 * k, -.5]); }
-    const k = span(t, AT.land, AT.mount), a = (t - AT.land) * 15; return body(mix(land, x1, k), stand - .06 + Math.abs(Math.sin(a)) * .09, .22, [Math.sin(a + Math.PI) * 1.1, 1.3], [Math.sin(a) * 1.1, 1.3], [Math.sin(a) * .95, -.5 - .6 * Math.max(0, Math.cos(a))], [Math.sin(a + Math.PI) * .95, -.5 - .6 * Math.max(0, -Math.cos(a))]);
+    const k = span(t, AT.land, AT.stop), a = (t - AT.land) * 15; return body(mix(land, x1, k), stand - .06 + Math.abs(Math.sin(a)) * .09, .22, [Math.sin(a + Math.PI) * 1.1, 1.3], [Math.sin(a) * 1.1, 1.3], [Math.sin(a) * .95, -.5 - .6 * Math.max(0, Math.cos(a))], [Math.sin(a + Math.PI) * .95, -.5 - .6 * Math.max(0, -Math.cos(a))]);
   }
 
   // The film itself. g is a game that never runs: its rider is an actor, moved by hand.
@@ -30,14 +30,14 @@ const Intro = pen => {
     constructor(g) { this.t = 0; this.did = 0; this.g = g; g.scene = this; g.film = true; g.attached = false; this.seat = Object.fromEntries(Object.entries(g.parts).map(([k, b]) => { const p = b.getPosition(); return [k, [p.x, p.y, b.getAngle()]]; })); this.act(); }
     get over() { return this.t >= AT.end; }
     act() {
-      const t = this.t, k = span(t, AT.mount, AT.end), to = posed(Math.min(t, AT.mount)); this.g.t = t;
-      for (const n in to) put(this.g.parts[n], k ? [mix(to[n][0], this.seat[n][0], ease(k)), mix(to[n][1], this.seat[n][1], ease(k)) + Math.sin(k * Math.PI) * .75, to[n][2] + Math.atan2(Math.sin(this.seat[n][2] - to[n][2]), Math.cos(this.seat[n][2] - to[n][2])) * ease(k)] : to[n]);
+      const t = this.t, k = span(t, AT.stop, AT.end), to = posed(Math.min(t, AT.stop)); this.g.t = t;
+      for (const n in to) put(this.g.parts[n], k ? [mix(to[n][0], this.seat[n][0], ease(k)), mix(to[n][1], this.seat[n][1], ease(k)), to[n][2] + Math.atan2(Math.sin(this.seat[n][2] - to[n][2]), Math.cos(this.seat[n][2] - to[n][2])) * ease(k)] : to[n]);
       this.g.mood = t < AT.stab || t > AT.land + .3 ? 'happy' : 'scared';
     }
     // Plays on by dt and reports what just happened
     step(dt) {
       const was = this.t, on = []; this.t += dt; const now = (s, type, x, y) => { if (was < s && this.t >= s) on.push({ type, x, y }); }; if (this.t < AT.end + 1) { for (let i = 0; i < 3; i++) now(AT.stab + i * .34 + .1, 'stitch', HEAD, TOP + .1);
-        now(AT.boxed - .15, 'done', HEAD, TOP + 2.7); now(AT.move, 'belt', HEAD, TOP); now(AT.moved + .15, 'hold', HEAD + 2.6, TOP + 3.1); now(AT.nod, 'nod', GUARD, 3); now(AT.leap, 'leap', HEAD, TOP); now(AT.leap + .16, 'miss', HEAD, TOP + .1); now(AT.leap + .42, 'snap', HEAD + 2.6, TOP + 1.9); now(AT.land, 'land', -2.5, 0); now(AT.land + .35, 'angry', HEAD + 1.6, TOP + 3.1); now(AT.mount, 'hop', -.7, 0); now(AT.end, 'go', 0, 1); }
+        now(AT.boxed - .15, 'done', HEAD, TOP + 2.7); now(AT.move, 'belt', HEAD, TOP); now(AT.moved + .15, 'hold', HEAD + 2.6, TOP + 3.1); now(AT.nod, 'nod', GUARD, 3); now(AT.leap, 'leap', HEAD, TOP); now(AT.leap + .16, 'miss', HEAD, TOP + .1); now(AT.leap + .42, 'snap', HEAD + 2.6, TOP + 1.9); now(AT.land, 'land', -2.5, 0); now(AT.land + .35, 'angry', HEAD + 1.6, TOP + 3.1); now(AT.end, 'go', 0, 1); }
       if (this.g.film) this.act(); return on;
     }
     // Where the camera looks: close on the bench, then across to where the run begins. z is a share of the usual zoom.
@@ -59,7 +59,7 @@ const Intro = pen => {
       const x = HEAD + slide, shut = span(t, AT.boxed, AT.boxed + .22);
       if (!shut) art.misfit(x + Math.sin(t * 50) * .02 * (t < AT.stab + .8), TOP + .02, 1, 0, 0, 1.05); else { ctx.save(); ctx.translate(x, TOP + .05); const pop = shut < 1 ? shut * (1.6 - .6 * shut) : 1; ctx.scale(pop, pop); art.boxed(0, 0, 1, 0); ctx.restore(); }
       const f = t < AT.nod ? -1 : -Math.max(0, 1 - (t - AT.nod) * 3), u = { x: GUARD, y: 0, f, low: false, cone: Sim.TALL, seen: 0 }; art.watchman(u, { t, gaze: () => f || -.001 }, t); art.cone(u);
-      if (g.film) { ctx.globalAlpha = .3; ctx.beginPath(); ctx.ellipse(0, -.02, 1.05, .1, 0, 0, 7); fill('#0b1020'); if (t > AT.land - .3) { const p = g.parts.torso.getPosition(); ctx.beginPath(); ctx.ellipse(p.x, -.02, .5, .08, 0, 0, 7); fill('#0b1020'); } ctx.globalAlpha = 1; }
+      if (g.film) { ctx.globalAlpha = .3; if (t > AT.land - .3) { const p = g.parts.torso.getPosition(); ctx.beginPath(); ctx.ellipse(p.x, -.02, .5, .08, 0, 0, 7); fill('#0b1020'); } ctx.globalAlpha = 1; }
     },
     front(ctx, g) {
       const s = g.scene; if (!near(-99, s)) return; const t = s.t, art = foes.cast(ctx), d = needles(t), at = { x: HEAD, y: TOP + d }, b = { px: at.x, py: at.y, getPosition: () => at };

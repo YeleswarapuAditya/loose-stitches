@@ -29,7 +29,7 @@ function wire(a) {
   ac = a; const squeeze = ac.createDynamicsCompressor(); squeeze.threshold.value = -16; squeeze.ratio.value = 5;
   out = ac.createGain(); out.gain.value = save.mute ? 0 : 1.5; out.connect(squeeze).connect(ac.destination);
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  // Wheels on cloth: a loop of low noise that follows the speed
+  // Feet on cloth: a loop of low noise that follows the speed
   roll = ac.createBufferSource(); roll.buffer = noiseBuf; roll.loop = true; rollF = ac.createBiquadFilter(); rollF.type = 'lowpass'; rollF.frequency.value = 200; rollG = ac.createGain(); rollG.gain.value = 0; roll.connect(rollF).connect(rollG).connect(out); roll.start();
   tuneF = ac.createBiquadFilter(); tuneF.type = 'lowpass'; tuneF.frequency.value = 3000; tuneG = ac.createGain(); tuneG.gain.value = .22; tuneF.connect(tuneG).connect(out);
 }
@@ -93,10 +93,13 @@ const react = {
   touchdown(e) { const d = Math.abs(e.x - g.parts.torso.getPosition().x); for (const k of [-1, 1]) Draw.spray('dust', e.x + k, e.y + .1, 6, { v: 1.2, vx: k * 2.6, vy: .6, r: .13, life: .6, cols: [Draw.theme(g.L).stitch] }); if (d < 14 && !calm) { shake = Math.max(shake, .25 * (1 - d / 14)); tone(80, 38, .22, 'sine', .4 * (1 - d / 14)); } }, // the chaser lands
   sidestep(e) { const d = Math.abs(e.x - g.parts.torso.getPosition().x); if (d < 14) hiss(.3, 700, .3 * (1 - d / 14), .6); }, // a villain slips through something
   zip(e) { hiss(.08, 3000, .15); Draw.streak(e.x - 1, e.y + Math.random() * 1.8, 2, '#d6f7e9'); },
-  wheel(e) { tone(500, 120, .2, 'square', .14); Draw.spray('scrap', e.x, e.y, 8, { v: 5, r: .08, life: 1.5, cols: SCRAPS }); },
+  power(e) { // Pip's second jump pops off a puff, Monty's tail cracks like a whip
+    if (g.R.power === 'tail') { hiss(.09, 2600, .35); tone(520, 900, .14, 'triangle', .2); } else { tone(420, 1050, .16, 'triangle', .24); Draw.ring(e.x, e.y - .1, '#ffffff'); Draw.spray('fluff', e.x, e.y - .1, 5, { v: 1.6, vy: -2, r: .08, life: .7 }); }
+  },
+  mended(e) { [660, 880].forEach((f, i) => tone(f, f, .16, 'triangle', .16, i * .08)); Draw.ring(e.x, e.y, '#a9b4cd'); },
   ambush() { tone(1400, 500, .11, 'square', .24); hiss(.12, 4500, .5); }, snap() { hiss(.08, 1500, .35); tone(220, 90, .08, 'square', .08); },
   spool() { tone(70, 45, .8, 'sawtooth', .2); },
-  thrown() { tone(700, 240, .4, 'triangle', .2); }, eject() { tone(300, 900, .3, 'triangle', .3); },
+  thrown() { tone(700, 240, .4, 'triangle', .2); },
   lid(e) { tone(190, 45, .35, 'sawtooth', .22); hiss(.3, 500, .5); Draw.spray('dust', e.x, e.y, 10, { v: 2.5, vy: 1, r: .13, life: .7, cols: [Draw.theme(g.L).edge] }); shake = Math.max(shake, .25); },
   slip(e) { tone(120, 210, .3, 'sawtooth', .2); hiss(.3, 700, .45); Draw.spray('dust', e.x, e.y, 8, { v: 2.5, vy: 1, r: .13, life: .6, cols: [Draw.theme(g.L).edge] }); shake = Math.max(shake, .2); },
   flop(e) { hiss(.2, 900, .4); tone(150, 70, .16, 'triangle', .22); },
@@ -160,7 +163,7 @@ function notice() {
   if (g.state !== 'play') return; const x = g.parts.torso.getPosition().x;
   for (const s of g.L.items) if (s.type === 'sign' && x > s.x && !MOVES.includes(s.key) && !met.has(s.key)) { met.add(s.key); const k = signKey(s.key); if ((save.signs[k] || 0) < OFTEN) { save.signs[k] = (save.signs[k] || 0) + 1; keep(); } }
 }
-let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you ride past.
+let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you run past.
 function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
 function teach() { met = new Set(); lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || k === 'key' || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
 function help() { save.help = !save.help; keep(); teach(); labels(); }
@@ -170,7 +173,7 @@ const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One stray toy, returned.', 'Your spot on the shelf was still warm.'];
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 // When a trick got you, own up to it, so that it never looks like a bug
-const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], again: ['There were two of them.', 'You landed exactly where it wanted.'], purse: ['That coin was there for a reason.', 'You paid for that coin.'], rug: ['One step from the exit.', 'It let you see the exit first.'], twice: ['It had one more in it.', 'You went when it told you to.'], leap: ['Pins can jump too.', 'It waited for you to jump.'], cross: ['Your threads were crossed. Ride was brake.', 'Wrong way. Or was it?'], gloat: ['You hadn\'t won yet.', 'You celebrated early.'], home: ['The exit went back without you.', 'You had already passed it.'] };
+const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], again: ['There were two of them.', 'You landed exactly where it wanted.'], purse: ['That coin was there for a reason.', 'You paid for that coin.'], rug: ['One step from the exit.', 'It let you see the exit first.'], twice: ['It had one more in it.', 'You went when it told you to.'], leap: ['Pins can jump too.', 'It waited for you to jump.'], cross: ['Your threads were crossed. Forward was back.', 'Wrong way. Or was it?'], gloat: ['You hadn\'t won yet.', 'You celebrated early.'], home: ['The exit went back without you.', 'You had already passed it.'] };
 const fooled = () => {
   const q = g.trick, ago = q ? g.endT - q.t : 9; if (g.glee && g.endT - g.glee < 2.6) return 'gloat';
   if (q && (q.k === 'twice' ? g.killer === 'slam' && ago < .7 : q.k === 'leap' ? g.killer === 'pins' && ago < 1 : (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && ago < 1.5) && ago < 4)) return q.k;
@@ -193,7 +196,7 @@ const ACTS = {
   stitch: e => { react.stitch(e); shake = .12; }, done: e => { Draw.shout(e.x + 2.2, e.y, 'Finished!'); Draw.ring(e.x, e.y - 1.6, '#ffffff'); tone(1560, 1560, .5, 'triangle', .16); }, belt: () => { tone(90, 130, 1.1, 'sawtooth', .1); hiss(1, 500, .2); },
   hold: e => { Draw.shout(e.x, e.y, 'Hold still!'); tone(190, 133, .5, 'sawtooth', .16); }, nod: () => tone(300, 150, .7, 'sine', .16), leap: () => { tone(300, 760, .2, 'triangle', .28); hiss(.16, 1300, .2); },
   miss: e => { react.stitch(e); shake = .3; }, snap: e => react.fray(e), land: e => { tone(120, 48, .14, 'sine', .3); for (const s of [-1, 1]) Draw.spray('dust', e.x + s * .3, .05, 4, { v: 1, vx: s * 2, vy: .5, r: .09, life: .5, cols: [Draw.theme(g.L).stitch] }); },
-  angry: e => { Draw.shout(e.x, e.y, 'Come back here!'); tone(210, 110, .6, 'sawtooth', .18); }, hop: () => tone(260, 620, .22, 'triangle', .26), go: () => {},
+  angry: e => { Draw.shout(e.x, e.y, 'Come back here!'); tone(210, 110, .6, 'sawtooth', .18); }, go: () => {},
 };
 function film(dt) {
   if (!$('turn').hidden) return; for (const e of g.scene.step(dt)) ACTS[e.type](e);
@@ -232,7 +235,7 @@ function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g 
 
 // While the player decides what to do next, their run plays again behind the strip. After a crash the last few seconds come first, then the whole run.
 let tape, cue = null, reel = null; // cue: a showing being got ready. reel: the one on screen.
-const lost = () => !$('band').hidden && $('band').classList.contains('lose'), bail = () => { if (g.alive()) tape.bail(); g.eject(); };
+const lost = () => !$('band').hidden && $('band').classList.contains('lose');
 function rerun() {
   if (reel?.over && !cue) cue = new Replay.Reel(tape);
   const settled = performance.now() - bandAt > 900 && !(mode === 'play' && g.nabbed >= 0 && g.nabbed < Sim.GONE); // the real crash, or the claw, gets to finish smoothly first
@@ -243,7 +246,7 @@ function rerun() {
 let mainAct = null, bandAt = 0;
 function band(kind, head, say, main, key, act, extra = {}) {
   const b = $('band'); b.className = kind; $('btitle').textContent = head; $('bsay').textContent = say; mainAct = act; bandAt = performance.now();
-  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bail').hidden = !g.attached || waiting(); $('bhelp').hidden = !touch && !save.help && !lesson.plain && g.t <= 20; // no need to offer what is already on screen
+  $('bmain').firstElementChild.textContent = main; $('bmain').lastElementChild.textContent = key; $('bretry').hidden = kind === 'lose' || over; $('more').hidden = key !== 'P' && act !== resume; $('bhelp').hidden = !touch && !save.help && !lesson.plain && g.t <= 20; // no need to offer what is already on screen
   $('blevels').textContent = extra.quit || 'Levels'; $('blevels').hidden = extra.quit === '';
   const { at, far, marks } = extra; $('track').hidden = at === undefined; $('marks').hidden = !marks;
   if (at !== undefined) {
@@ -253,7 +256,7 @@ function band(kind, head, say, main, key, act, extra = {}) {
   if (marks) $('marks').innerHTML = marks.map(([ok, t]) => `<li class="${ok ? 'yes' : ''}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="${ok ? 'M7.5 12.5l3 3 6-7' : 'M9 9l6 6M15 9l-6 6'}"/></svg>${t}</li>`).join('');
   show('band');
 }
-// The strip for a win that isn't one. It takes no clicks and the ride goes on underneath.
+// The strip for a win that isn't one. It takes no clicks and the run goes on underneath.
 let sham = false;
 function hoax(on) {
   if (on === sham) return; sham = on; const b = $('band'); if (!on) { if (b.classList.contains('hoax')) b.hidden = true; return; }
@@ -305,7 +308,7 @@ Race.on.end = ({ winner, why, best }) => {
   release(); $('count').hidden = true; mode = 'pause'; over = true;
   const won = winner === Race.room.me, rows = best.sort((a, b) => (b.id === winner) - (a.id === winner) || b.at - a.at).map(b => `${called(b.id)} ${b.at}%`).join(', ');
   const opened = won && why === 'line' && told && chalk(Race.room.level, told).shut ? ` Level ${Race.room.level + 2} is open.` : ''; // winning a race beats the level
-  const say = { line: 'First over the line.', time: winner < 0 ? 'Time is up and nobody is ahead.' : 'Time is up, so the furthest rider wins.', left: 'Everyone else left.' }[why] || '';
+  const say = { line: 'First over the line.', time: winner < 0 ? 'Time is up and nobody is ahead.' : 'Time is up, so whoever got furthest wins.', left: 'Everyone else left.' }[why] || '';
   const head = winner < 0 ? (why === 'left' ? 'Race over' : 'Dead heat') : won ? 'You win' : `${Race.PLAYERS[winner].name} wins`, boss = Race.room.host;
   if (won) [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); else tone(400, 160, .5, 'triangle', .2);
   band(won ? 'win' : '', head, `${say} ${rows}.${opened}${boss ? '' : ' Blue can start the next one.'}`, boss && Race.room.players.length > 1 ? 'Race again' : 'Back to the lobby', touch ? '' : 'Enter', () => boss && Race.room.players.length > 1 ? Race.start() : menu(), { quit: boss && Race.room.players.length > 1 ? 'Lobby' : '' });
@@ -325,7 +328,7 @@ function lobby() {
   const r = Race.room; $('room').hidden = !r; $('mhead').textContent = r ? 'Leave race' : 'Main menu'; $('play').disabled = false; $('play').textContent = 'Start'; if (!r) return;
   $('code').textContent = r.code; if ($('share').textContent !== 'Copied') $('share').textContent = touch ? 'Send link' : 'Copy link';
   $('players').innerHTML = r.players.map(p => `<li><i style="background:${Race.PLAYERS[p.id].col}"></i>${Race.PLAYERS[p.id].name}<span>${p.id === r.me ? 'you, ' : ''}${RIDERS[p.rider].name}${p.wins ? `, ${p.wins} won` : ''}</span></li>`).join('');
-  const wait = r.racing ? 'You\'re in the next race' : r.players.length < 2 ? 'Waiting for another rider' : r.host ? '' : 'Waiting for Blue to start';
+  const wait = r.racing ? 'You\'re in the next race' : r.players.length < 2 ? 'Waiting for another player' : r.host ? '' : 'Waiting for Blue to start';
   $('play').disabled = !!wait; $('play').textContent = wait || 'Start race'; if (!r.host) document.querySelectorAll('#levels button').forEach(b => { b.disabled = true; });
 }
 function raceTick() {
@@ -391,8 +394,8 @@ let asked = null; // what was clicked last: a level's number, 'rider', or nothin
 const opened = i => openTo(i) || Race.room?.level === i, peeking = () => typeof asked === 'number' && !opened(asked);
 function about() {
   const [head, text] = $('about').children, r = RIDERS[look >= 0 ? look : save.rider], tell = (a, b) => { head.textContent = a; text.textContent = b; };
-  if (asked === 'rider') return tell(r.name, `${r.ride}. ${r.tip}`);
-  if (asked === null) return tell(`Level ${save.level + 1}`, `Riding as ${r.name}. ${touch ? 'Tap' : 'Click'} a level or a rider to see more.`);
+  if (asked === 'rider') return tell(r.name, `${r.special}. ${r.tip}`);
+  if (asked === null) return tell(`Level ${save.level + 1}`, `Playing as ${r.name}. ${touch ? 'Tap' : 'Click'} a level or a toy to see more.`);
   if (peeking()) return tell(`Level ${asked + 1} is locked`, `Beat level ${asked} to open it.`);
   const l = LEVELS[save.level], b = best(save.level), n = save.tries[l.id] || 0, count = `${n} ${n === 1 ? 'try' : 'tries'}`;
   tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'} in ${b.t.toFixed(1)} seconds${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}`);
@@ -417,18 +420,18 @@ $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels')
 $('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('watch').onclick = () => { wake(); landscape(); intro(); }; $('skip').onclick = () => cut(); $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
 $('pause').onclick = () => mode === 'pause' ? resume() : pause();
-$('bail').onclick = () => { resume(); bail(); $('bail').blur(); }; $('bhelp').onclick = help;
-$('stuck').onclick = () => { g.attached ? bail() : play(); $('stuck').blur(); };
+$('bhelp').onclick = help;
+$('stuck').onclick = () => { play(); $('stuck').blur(); };
 $('bsound').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
 $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
   document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
-  $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('pname').textContent = g.R.id === 'pip' ? 'Jump, and again in the air' : g.R.jet ? `Jump, hold for ${g.R.special.toLowerCase()}` : 'Jump';
+  $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('pname').textContent = g.R.power === 'armour' ? 'Jump' : g.R.last ? `Jump, hold for ${g.R.special.toLowerCase()}` : `Jump, again for ${g.R.special.toLowerCase()}`;
 }
 
 /* ---------- Controls ---------- */
-const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyC: 'dodge', KeyQ: 'dodge', KeyE: 'dodge', ArrowDown: 'duck', KeyS: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge', KeyZ: 'eject' };
+const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyC: 'dodge', KeyQ: 'dodge', KeyE: 'dodge', ArrowDown: 'duck', KeyS: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge' };
 const waiting = () => Race.room?.running && performance.now() < Race.room.go;
 const held = {}, down = new Set(), fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
 const pressed = k => { taps.add(k); learn(k); if (k === 'jump' || k === 'duck') latest = k; };
@@ -444,12 +447,11 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }
   if (e.code === 'KeyH' && !e.repeat) return help();
-  if (!$('band').hidden && !sham) { if (mode === 'pause' && !over && MAP[e.code] === 'eject' && !$('bail').hidden) return $('bail').click(); if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
+  if (!$('band').hidden && !sham) { if (yes || (plain && lost() && MAP[e.code] === 'jump')) { e.preventDefault(); if (performance.now() - bandAt > 250) mainAct?.(); } return; }
   const k = MAP[e.code]; if (skip() && (yes || plain && k === 'jump')) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); wake();
   if (touch) { touch = false; labels(); size(); }
-  if (e.repeat && k !== 'eject') return;
-  if (k === 'eject') { if (!e.repeat && !waiting()) bail(); } else { down.add(e.code); held[k] = 1; pressed(k); }
+  if (e.repeat) return; down.add(e.code); held[k] = 1; pressed(k);
 });
 addEventListener('keyup', e => { const k = MAP[e.code]; down.delete(e.code); if (k) held[k] = [...down].some(c => MAP[c] === k) ? 1 : 0; }); // letting go of D while Right is still held keeps going
 // The touch button nearest to a finger, within a thumb's width of it, so the buttons can be small and still easy to hit
@@ -465,9 +467,9 @@ addEventListener('pointerdown', e => {
   if (lost() && e.target === cv && performance.now() - bandAt > 250) { e.preventDefault(); return play(); }
   const k = e.target === cv || e.target.closest?.('#pad') ? under(e) : ''; if (skip() && (k === 'jump' || !k && e.target === cv)) { e.preventDefault(); return play(); }
   if (!k) return; e.preventDefault(); try { e.target.releasePointerCapture(e.pointerId); } catch {}
-  if (k === 'eject' && !waiting()) bail(); fingers.set(e.pointerId, k); pressed(k); paint();
+  fingers.set(e.pointerId, k); pressed(k); paint();
 });
-addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId) && k !== 'eject') { fingers.set(e.pointerId, k); pressed(k); paint(); } });
+addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; const k = under(e); if (k && k !== fingers.get(e.pointerId)) { fingers.set(e.pointerId, k); pressed(k); paint(); } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (n === 'pointerup') wake(); if (fingers.delete(e.pointerId)) paint(); });
 addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 for (const e of [cv, $('pad')]) e.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
@@ -480,7 +482,7 @@ const SIGNS = {
   dodge: () => [touch ? 'Tap Dodge to slip' : 'C or Q to slip', 'through the pins'],
   spring: () => ['Bounce for the high road,', 'or jump over the spring'],
   wind: () => ['The wind here pushes.', 'Green gusts lift you.'],
-  slick: () => ['Satin is slippery.', 'Brake early.'],
+  slick: () => ['Satin is slippery.', 'Slow down early.'],
   watch: () => ['Guards put stray toys back.', 'Go past while their light is off you'],
   loom: () => ['These pins come and go.', 'Wait for the beat, or dodge'],
   dark: () => ['Red glints mean trouble.', 'You choose which kind.'],
@@ -529,15 +531,16 @@ function snap(now, dt = 0) {
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
   const j = kick.by * cam.z * .3 * Math.exp(-kick.t * 9) * Math.cos(kick.t * 20); cam.sx += kick.x * j; cam.sy -= kick.y * j;
 }
-// Small touches that follow the ride each step: landings, dust from the back wheel, skids, and stuffing that trails off torn parts.
+// Small touches that follow the toy each step: landings, dust and patter from the feet, skids, and stuffing that trails off torn parts.
+let paces = 0;
 function feel(fall) {
   if (mode !== 'menu') for (const b of Object.values(g.parts)) { const since = g.t - b.u.tornT, v = b.getLinearVelocity(); if (since < .8 && g.t % .07 < DT && v.length() > 1.5) { const q = b.getWorldPoint(new planck.Vec2(0, b.u.kind === 'head' ? -.27 : .18)); Draw.spray('fluff', q.x, q.y, 1, { v: .5, vx: v.x * .3, vy: v.y * .3, r: .085 * (1.1 - since), life: 2.5 }); } }
   if (mode === 'menu' || !g.attached || g.state !== 'play') { flying = 0; return; }
-  const w = g.wheels.find(w => w.j), p = (w || g.ch).getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y + (w ? -w.u.r : g.keel), cols = [Draw.theme(g.L).stitch];
+  const w = g.soles[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.theme(g.L).stitch];
   if (g.grounded) {
-    if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .6 + s * .7, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
-    flying = 0; const skid = g.input.back && vx > 3;
-    if (skid ? g.t % .05 < DT : vx > (w ? 6 : 2) && g.t % .11 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
+    if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .2 + s * .4, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
+    flying = 0; const beat = Math.floor(-w.getAngle() * w.u.r * 2.1 / Math.PI); if (beat !== paces) { paces = beat; if (vx > .8 || vx < -.8) hiss(.05, 420, Math.min(.16, .05 + Math.abs(vx) * .01)); } const skid = g.input.back && vx > 3;
+    if (skid ? g.t % .05 < DT : vx > 6 && g.t % .11 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
   } else flying += DT;
 }
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
@@ -558,7 +561,7 @@ function move(dt) {
     const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); if (sham && (g.state !== 'play' || g.spot !== g.L.gloat)) hoax(false); }
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
-    if (g.jet && g.R.jet !== 'float') { const c = g.ch, n = g.R.id === 'baron', q = c.getWorldPoint(new planck.Vec2(n ? -1.1 : -.88, n ? .45 : .1)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
+    if (g.jet && g.R.power !== 'float') { const n = g.R.power === 'soap', q = g.parts.torso.getWorldPoint(new planck.Vec2(n ? -.42 : -.28, n ? .28 : -.36)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d > 0 && d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
@@ -572,7 +575,7 @@ function move(dt) {
 }
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 function hud() {
-  $('stuck').hidden = still < 2; if (still >= 2) $('stuck').textContent = g.attached ? `Stuck? Bail out${touch ? '' : ' (Z)'}` : `Stuck? Restart${touch ? '' : ' (R)'}`;
+  $('stuck').hidden = still < 2; if (still >= 2) $('stuck').textContent = `Stuck? Restart${touch ? '' : ' (R)'}`;
   $('clock').hidden = !Race.room?.running; if (Race.room?.running) $('clock').textContent = clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now()));
   if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); $('got').textContent = `${seen} of ${g.L.nButtons}`;
   $('moves').hidden = !save.help && (lesson.plain || g.t > 20 || g.state !== 'play'); for (const m of $('moves').children) m.classList.toggle('done', !save.help && knows(m.dataset.k));
@@ -580,13 +583,13 @@ function hud() {
   if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
   $('way').querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
   $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
-  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / (g.R.slip || 2.4))); $('pdodge').style.setProperty('--fill', ready); $('pdodge').classList.toggle('ready', ready === 1);
+  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / Sim.SLIP)); $('pdodge').style.setProperty('--fill', ready); $('pdodge').classList.toggle('ready', ready === 1);
 }
-// Dodge and jet refill on two small bars over the rider's head, seen only while they are refilling
+// Dodge and the toy's own power refill on two small bars over the rider's head, seen only while they are refilling
 let bars = [];
 function gauges() {
-  const ready = 1 - g.dodgeCool / (g.R.slip || 2.4), on = g.attached && g.state === 'play', a = Math.min(1, acc / DT), h = g.parts.head, q = h.getPosition(), x = (h.px + (q.x - h.px) * a - cam.x) * cam.z + cam.ox + cam.sx; let y = (cam.y - h.py - (q.y - h.py) * a) * cam.z + cam.oy + cam.sy - cam.z * .8 - 8;
-  [[touch ? 1 : ready, '#2f6fe4'], [g.R.jet ? g.fuel : 1, '#ffffff']].forEach(([v, col], i) => {
+  const ready = 1 - g.dodgeCool / Sim.SLIP, on = g.attached && g.state === 'play', a = Math.min(1, acc / DT), h = g.parts.head, q = h.getPosition(), x = (h.px + (q.x - h.px) * a - cam.x) * cam.z + cam.ox + cam.sx; let y = (cam.y - h.py - (q.y - h.py) * a) * cam.z + cam.oy + cam.sy - cam.z * .8 - 8;
+  [[touch ? 1 : ready, '#2f6fe4'], [g.fuel, '#ffffff']].forEach(([v, col], i) => {
     bars[i] = Math.max(0, Math.min(1, (bars[i] || 0) + (on && v < .99 ? .2 : -.1))); if (!bars[i]) return;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = bars[i]; ctx.lineCap = 'round';
     for (const [w, c, to] of [[8, 'rgba(27,35,51,.6)', 1], [4, col, Math.max(0, v)]]) { ctx.beginPath(); ctx.moveTo(x - 17, y); ctx.lineTo(x - 17 + 34 * to, y); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); }
@@ -595,7 +598,7 @@ function gauges() {
 }
 function rolling() {
   if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
-  rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.2, v * .016) : Math.min(.05, v * .003), t, .04);
+  rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.07, v * .006) : Math.min(.05, v * .003), t, .04);
 }
 function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }

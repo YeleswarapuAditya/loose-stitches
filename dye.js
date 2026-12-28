@@ -35,6 +35,7 @@ const Dye = B => {
     c.lineCap = c.lineJoin = 'round'; go(); line(INK, .2); go(); line(worn ? RED : GREEN, .13); go(); dash(worn ? '#ffd5cd' : '#d6f7e9', .05, .12, .2); c.lineCap = 'butt';
   }
   function thread(g, r, t) {
+    if (r.tail) return; // Monty's own, drawn with him
     const { c } = B, held = g.hang?.r === r, k = r.grown && t - r.grown < .35 ? smooth((t - r.grown) / .35) : 1, a = r.a, at = s => [r.x + Math.sin(a) * s, r.y - Math.cos(a) * s];
     seg(r.x, r.y, r.x, r.y + 16, INK, .16); seg(r.x, r.y, r.x, r.y + 16, STEEL2, .07); // hangs from something far above
     if (r.gone) { const s = Math.min(1, (t - r.gone) / .3), l = r.len * (.35 - .1 * smooth(s)); strand([[r.x, r.y], [r.x + .2 * Math.sin(t * 5) * (1 - s), r.y - l * .5], [r.x + .15, r.y - l]], true); }
@@ -58,7 +59,7 @@ const Dye = B => {
     front(g, x0, x1, t) { if (g.state !== 'dead') return; const { c } = B; for (const d of g.dyes) if (d.x < x1 && d.x + d.w > x0 && open(g, d)) { const y = g.dyeTop(d); c.globalAlpha = g.melted >= 0 ? .4 : .72; c.beginPath(); surface(d, y, t); c.lineTo(d.x + d.w, y - 14); c.lineTo(d.x, y - 14); c.closePath(); fill(RED2); c.globalAlpha = 1; c.beginPath(); surface(d, y, t); line(RED, .1); } },
     // Both hands go up to the thread. Two bones bent at the elbow, eased in and out.
     arm(g, side) {
-      if (g.hang) g.reachT = Math.min(1, (g.t - g.hang.t) / .09); else return [];
+      if (g.hang && !g.hang.r.tail) g.reachT = Math.min(1, (g.t - g.hang.t) / .09); else return [];
       const A = g.parts['ua' + side], L = g.parts['la' + side]; if (A.u.torn || L.u.torn) return [];
       const s = spot(g, g.parts.torso, side === 'F' ? .05 : -.03, .22), e = grip(g); if (side === 'B') e[1] -= .14;
       const l1 = .34, l2 = .34, dx = e[0] - s[0], dy = e[1] - s[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
