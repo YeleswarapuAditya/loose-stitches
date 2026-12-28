@@ -1,7 +1,8 @@
 // Loose Stitches: hot dye, leaking pipes and the loose threads you swing on. draw.js lends its brushes, so everything here is in the same style.
 const Dye = B => {
   const { fill, line, dash, circ, rr, poly, seg, seed, dark, now, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2, GLOW } = B, HOT = '#ff8a7a', TAU = Math.PI * 2;
-  const open = (g, d) => !d.hid || g.lids.some(b => b.u.hit && Math.abs(b.u.x0 - d.x - d.w / 2) < .1); // dye under false ground stays a secret until it falls in
+  // Dye under false ground stays a secret until that floor falls in. since: seconds since it fell, or -1 while it holds.
+  const since = (g, d) => { if (!d.hid) return 1e9; const b = g.lids.find(b => Math.abs(b.u.x0 - d.x - d.w / 2) < .1); return b?.u.hit && g.t >= b.u.hit ? g.t - b.u.hit : -1; }, open = (g, d) => since(g, d) >= 0;
   const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   // The surface laps gently and lies flat where it meets the walls
   const lap = (d, x, t) => Math.sin(x * 2.1 + t * 2.6) * .06 * Math.min(1, (x - d.x) * 2, (d.x + d.w - x) * 2);
@@ -15,7 +16,8 @@ const Dye = B => {
       const o = (t * (.5 + seed(i + 2) * .5) + seed(i + d.x)) % 1, x = d.x + .5 + seed(i + Math.floor(t * (.5 + seed(i + 2) * .5) + seed(i + d.x)) * 13) * (d.w - 1), r = .05 + .15 * smooth(o * 1.2);
       if (o < .88) { circ(x, y + lap(d, x, t) + r * .2, r); fill(RED); circ(x - r * .3, y + r * .55, r * .28); fill('#ffd5cd'); } else { c.globalAlpha = (1 - o) / .12; c.beginPath(); c.arc(x, y, r * 1.5, .3, Math.PI - .3); line(HOT, .05); c.globalAlpha = 1; }
     }
-    for (let i = 0, n = Math.ceil(d.w / 2.6); i < n; i++) { const o = (t * .35 + seed(i + 60)) % 1, x = d.x + (i + .5) * d.w / n + Math.sin(t * 1.3 + i * 2) * .25; h = y + .25 + o * 1.3, w = .13 * Math.sin(t * 2 + i); c.globalAlpha = .4 * Math.sin(o * Math.PI); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, h); c.bezierCurveTo(x + .22 + w, h + .3, x - .22 + w, h + .55, x + w, h + .9); line('#fff', .09); } c.globalAlpha = 1; c.lineCap = 'butt'; // steam
+    const out = smooth((since(g, d) - .15) / .5); // it rises higher than the floor, so it would show through a floor that still holds
+    if (out) for (let i = 0, n = Math.ceil(d.w / 2.6); i < n; i++) { const o = (t * .35 + seed(i + 60)) % 1, x = d.x + (i + .5) * d.w / n + Math.sin(t * 1.3 + i * 2) * .25; h = y + .25 + o * 1.3, w = .13 * Math.sin(t * 2 + i); c.globalAlpha = .4 * out * Math.sin(o * Math.PI); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, h); c.bezierCurveTo(x + .22 + w, h + .3, x - .22 + w, h + .55, x + w, h + .9); line('#fff', .09); } c.globalAlpha = 1; c.lineCap = 'butt'; // steam
   }
   function pipe(g, q, t) {
     const { c } = B, y = q.y + q.top; let k = 0; // k: how full the next drop is
