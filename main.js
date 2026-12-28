@@ -180,7 +180,8 @@ const fooled = () => {
   if (q && (q.k === 'twice' ? g.killer === 'slam' && ago < .7 : q.k === 'leap' ? g.killer === 'pins' && ago < 3 || g.killer === 'chased' && ago < 2 : (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && ago < 1.5) && ago < 4)) return q.k;
   return g.crossed && g.endT - g.crossed < .5 ? 'cross' : null;
 };
-const best = i => save.best[LEVELS[i].id];
+// Toys used to be faster. The extra 0 keeps those times apart, since nobody could beat them now; what else they proved still counts.
+const timed = i => LEVELS[i].id + '0', best = i => { const now = save.best[timed(i)], old = save.best[LEVELS[i].id]; return now || old ? { t: now?.t, all: !!(now?.all || old?.all), whole: !!(now?.whole || old?.whole) } : undefined; };
 let sore = 0; // where the last try ended, if it was on this level. The next hand of tricks takes an interest in it.
 function load() { earned = 0; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed, spot); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed, spot); cue = reel = null; hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; torn = -9; slowT = 9; kick.by = 0; snap(true); open = calm ? 1 : 0; }
@@ -229,7 +230,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[1, 'ggggcggbgggggggggggjjgggddjjjbbbxbggggdddgggggxggjbjgggggjgbjcbjgeggggkggjgjgjjxbjgggjbggggddgjggjjgjggjjgjjgjgjxgjbgjjcggggcggjgggdgg'], [0, 'egggjgjkgggggbggbgjgggdggggggggcgjjjjgjgjcgjdjcjjjggdjgjdddddjjjjgbgbbbbjbbbggggggggggggdddggcggxbjjjjgggbggjggjgjbbggbxgggcdgkgggbxgggxegbgggjgggjjkdbdbgggggejjgggggxgggggcjdgggggdgjcggcgeg']];
+const RUNS = [[1, 'jjgggjjjgggjggggggcggjjccjggjdddjjjgggjggggggggdddddgggggjggjxbbggjcjjgjggjgjjggcggjggjkgbjggjbbgbjejgbgggggggggggggbbgbgggggjgggggggggggggxbcgkggbggggggggjjgjgjggjjdjjggjgggjjgdgxbbgdgbdcggjjgjdjggggdggggejjjjgjjjebg'], [0, 'ggggggdggggegdgggjjcjbcegeddddgjjjggggggggggggggggggddddgggggggggxbbgggjjgjggggggggggggggjggdbgdjggbbggdgbbbbgcgcggggggggggggggggggbgxbgggggbbbbcggjxbbbggggjdgggjggjjjgggggggjjjddddcggggegggggggkggjjggjgggcgggxbgggggjggjjjjgggggggdgggjggggjjdjjgggegggggg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -268,7 +269,7 @@ function hoax(on) {
 const finished = () => ({ all: g.got === g.L.nButtons, whole: g.limbs() === 4, t: g.time });
 function chalk(i, { all, whole, t }) {
   const id = LEVELS[i].id, old = best(i) || {}, record = !old.t || t < old.t, shut = LEVELS[i + 1] && !openTo(i + 1);
-  save.best[id] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
+  save.best[timed(i)] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
   return { all, whole, t, old, record, shut };
 }
 const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded', swat: 'Took the bait' };
@@ -287,7 +288,7 @@ function finish() {
   }
   if (Race.room) return; // a race win is saved when the race ends
   const i = save.level, { all, whole, t, old, record, shut } = chalk(i, finished());
-  const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !save.best[l.id]);
+  const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !best(j));
   band('win', g.L.cheer || g.attached ? g.L.cheer || 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
     { marks: [[true, 'Got away'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
 }
@@ -399,7 +400,7 @@ function about() {
   if (asked === null) return tell(`Level ${save.level + 1}`, `Playing as ${r.name}. ${touch ? 'Tap' : 'Click'} a level or a toy to see more.`);
   if (peeking()) return tell(`Level ${asked + 1} is locked`, `Beat level ${asked} to open it.`);
   const l = LEVELS[save.level], b = best(save.level), n = save.tries[l.id] || 0, count = `${n} ${n === 1 ? 'try' : 'tries'}`;
-  tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'} in ${b.t.toFixed(1)} seconds${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}`);
+  tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'}${b.t ? ` in ${b.t.toFixed(1)} seconds` : ''}${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}`);
 }
 $('riders').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.r; asked = 'rider';
@@ -540,8 +541,8 @@ function feel(fall) {
   const w = g.soles[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.theme(g.L).stitch];
   if (g.grounded) {
     if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .2 + s * .4, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
-    flying = 0; const beat = Math.floor(-w.getAngle() * w.u.r * 2.1 / Math.PI); if (beat !== paces) { paces = beat; if (vx > .8 || vx < -.8) hiss(.05, 420, Math.min(.16, .05 + Math.abs(vx) * .01)); } const skid = g.input.back && vx > 3;
-    if (skid ? g.t % .05 < DT : vx > 6 && g.t % .11 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
+    flying = 0; const beat = Math.floor(g.beat / Math.PI - .5); if (beat !== paces) { paces = beat; if (vx > .8 || vx < -.8) hiss(.05, 420, Math.min(.16, .05 + Math.abs(vx) * .01)); } const skid = g.input.back && vx > 3;
+    if (skid ? g.t % .05 < DT : vx > 4 && g.t % .14 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
   } else flying += DT;
 }
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
@@ -570,7 +571,7 @@ function move(dt) {
   if (dt > 0) { const vx = g.ch.getLinearVelocity().x, push = g.attached && g.grounded ? Math.max(-14, Math.min(14, (vx - lastV) / dt)) : 0; lastV = vx; tipV += ((push * .0055 - tip) * 130 - tipV * 15) * dt; tip += tipV * dt; g.tilt = calm ? 0 : tip; }
   Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6);
   if (cardAt > 0 && mode === 'play') { cardAt -= real; if (cardAt <= 0) finish(); }
-  if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 40)) demo();
+  if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 60)) demo();
   still = mode === 'play' && g.state === 'play' && g.started && g.input.go && Math.abs(g.parts.torso.getLinearVelocity().x) < .5 ? still + dt : 0;
   snap(false, dt);
 }
