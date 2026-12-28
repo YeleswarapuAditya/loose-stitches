@@ -2,7 +2,7 @@
 // The player who opened the race (seat 0) is in charge of the start, the clock and the result, and passes everyone's position on.
 {
 const { RIDERS, LEVELS } = Sim;
-const VERSION = 19, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
+const VERSION = 21, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so a code never spells anything
 const PLAYERS = [{ name: 'Blue', col: '#2f6fe4' }, { name: 'Purple', col: '#8b4fd0' }, { name: 'Orange', col: '#e8701a' }, { name: 'Pink', col: '#d9488f' }];
 const PARTS = ['torso', 'head', 'uaF', 'laF', 'ulF', 'llF', 'uaB', 'laB', 'ulB', 'llB'];
@@ -71,7 +71,7 @@ function greet(c) {
     }
     const s = seats[id]; if (s?.conn !== c) return; s.seen = performance.now();
     if (m.k === 'rider' && whole(m.rider, RIDERS.length) && !(room.racing && s.racing)) { s.rider = m.rider; tell(); }
-    if (m.k === 'pose' && s.racing && m.n === room.round && goodPose(m, s.rider)) { s.best = Math.max(s.best, m.b); hear(id, m); all({ ...m, id }, id); }
+    if (m.k === 'pose' && s.racing && m.n === room.round && goodPose(m)) { s.best = Math.max(s.best, m.b); hear(id, m); all({ ...m, id }, id); }
     if (m.k === 'won' && m.n === room.round) claim(id, m.t);
     if (m.k === 'bye') drop(id);
   });
@@ -116,14 +116,14 @@ function join(text, rider) {
 }
 const goodList = l => Array.isArray(l) && l.length <= SEATS && l.every(p => p && whole(p.id, SEATS) && whole(p.rider, RIDERS.length) && whole(p.wins, 1e6));
 function listen(m, code) {
-  if (m.k === 'no') return fail(m.why === 'full' ? 'That race is full. Four riders is the limit.' : 'One of you has an older version of the game. Reload the page on both devices.');
+  if (m.k === 'no') return fail(m.why === 'full' ? 'That race is full. Four players is the limit.' : 'One of you has an older version of the game. Reload the page on both devices.');
   if (m.k === 'room' && whole(m.you, SEATS) && whole(m.level, LEVELS.length) && goodList(m.players)) {
     clearTimeout(timers.join); room = { round: 0, ...room, code, me: m.you, host: false, players: m.players, level: m.level, racing: !!m.racing };
     for (const id in ghosts) if (!m.players.some(p => p.id === +id)) delete ghosts[id]; on.room(); return;
   }
   if (!room) return;
   if (m.k === 'start' && whole(m.level, LEVELS.length) && goodList(m.players) && whole(m.n, 1e6)) { room.round = m.n; room.level = m.level; room.players = m.players; begin(m); }
-  if (m.k === 'pose' && whole(m.id, SEATS) && m.n === room.round) { const p = room.players.find(q => q.id === m.id); if (p && goodPose(m, p.rider)) hear(m.id, m); }
+  if (m.k === 'pose' && whole(m.id, SEATS) && m.n === room.round) { const p = room.players.find(q => q.id === m.id); if (p && goodPose(m)) hear(m.id, m); }
   if (m.k === 'end' && whole(m.winner + 1, SEATS + 1) && Array.isArray(m.best) && m.best.every(b => b && whole(b.id, SEATS) && whole(b.at, 101))) ended(m);
   if (m.k === 'bye') fail('The race was closed.');
 }
@@ -136,7 +136,7 @@ function begin(m) {
 function ended(m) { if (!room.running) return; room.running = false; on.end(m); }
 function hear(id, m) { ghosts[id]?.add(m); }
 
-const cut = v => Math.round(v * 1000) / 1000, count = r => 3 * (1 + r.wheels.length + (r.crank ? 1 : 0) + PARTS.length);
+const cut = v => Math.round(v * 1000) / 1000, POSE = 3 * (1 + Sim.SOLES.length + PARTS.length);
 let lastPose = 0;
 function pose(g, life, best) {
   const now = performance.now(); if (!room?.running || now - lastPose < 48) return; lastPose = now;
@@ -145,15 +145,15 @@ function pose(g, life, best) {
   const m = { k: 'pose', n: room.round, t: Math.round(now), l: life, b: best, s: ['play', 'dead', 'won'].indexOf(g.state), d: cut(Math.max(0, g.dodge)), c: cut(g.fold || 0), f, at };
   if (room.host) { seats[0].best = Math.max(seats[0].best, best); all({ ...m, id: 0 }); } else send(up, m);
 }
-const goodPose = (m, rider) => Array.isArray(m.at) && m.at.length === count(RIDERS[rider]) && m.at.every(Number.isFinite) && [m.t, m.d, m.c].every(Number.isFinite) && whole(m.l, 1e6) && whole(m.b, 101) && whole(m.s, 3) && whole(m.f, 16384);
+const goodPose = m => Array.isArray(m.at) && m.at.length === POSE && m.at.every(Number.isFinite) && [m.t, m.d, m.c].every(Number.isFinite) && whole(m.l, 1e6) && whole(m.b, 101) && whole(m.s, 3) && whole(m.f, 16384);
 function won(t) { if (!room?.running) return; if (room.host) claim(0, t); else send(up, { k: 'won', n: room.round, t }); }
 
 // Another player's rider: enough of a Game for Draw to paint it, moved by the positions they send, a tenth of a second behind.
 class Ghost {
   constructor(rider, who) {
     const R = this.R = RIDERS[rider], still = { length: () => 0 }, body = u => ({ px: 0, py: 0, pa: 0, x: 0, y: 0, u, getPosition() { return this; }, getAngle() { return this.pa; }, getLinearVelocity: () => still });
-    this.who = who; this.ch = body({}); this.wheels = R.wheels.map(w => body({ r: w[2] })); this.crank = R.crank ? body({}) : null;
-    this.parts = Object.fromEntries(PARTS.map(k => [k, body({})])); this.all = [this.ch, ...this.wheels, ...(this.crank ? [this.crank] : []), ...PARTS.map(k => this.parts[k])];
+    this.who = who; this.ch = body({}); this.soles = Sim.SOLES.map(() => body({}));
+    this.parts = Object.fromEntries(PARTS.map(k => [k, body({})])); this.all = [this.ch, ...this.soles, ...PARTS.map(k => this.parts[k])];
     this.started = true; this.state = 'play'; this.attached = true; this.dodge = 0; this.fold = 0; this.progress = 0; this.got = []; this.lag = Infinity; this.ready = false;
   }
   add(m) {

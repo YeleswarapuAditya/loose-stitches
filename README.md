@@ -1,6 +1,6 @@
 # Loose Stitches
 
-Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a felt and thread style. It runs in the browser on a computer or a phone.
+A very difficult ragdoll platform game in a felt and thread style, with a nod to Happy Wheels. Half-sewn toys run for it on their own two feet, and each has a power of its own. It runs in the browser on a computer or a phone.
 
 **Play:** https://loosestitches.app/
 
@@ -9,15 +9,29 @@ Happy Wheels inspired game: a very difficult ragdoll stunt-vehicle game in a fel
 | Key | Action |
 | --- | --- |
 | Right / Left, or D / A | Forward / back (slows you down, then reverses) |
-| Space, Up or W | Jump, or let go of a loose thread |
+| Space, Up or W | Jump, or let go of a loose thread. Press or hold it again in the air for the toy's own power |
 | Down or S | Duck, or drop fast in mid-air |
 | C or Q | Dodge (Shift, E and X work too) |
-| Z | Bail out |
-| P or Esc | Pause: restart, levels, sound, bail out |
+| P or Esc | Pause: restart, levels, sound |
 | R | Restart |
 | H | Show or hide the controls |
 
 On a phone, use the on-screen arrows and the Dodge button. On a computer, the controls are named on screen until you have used each one a few times. Show controls in the pause menu names them again on both.
+
+## The toys and their powers
+
+Everybody has the same body and much the same speed. What sets a toy apart is one power, which recharges: a white bar over its head shows how far along it is, and it fills while the toy stands on something or holds a thread.
+
+| Toy | Power | Recharges in |
+| --- | --- | --- |
+| Pip | **Double jump**: a second jump in mid-air | 1.5 s |
+| Baron Suds | **Soap jet**: hold to shoot forward on suds | 1.6 s |
+| Nan Tuck | **Steam lift**: hold, and her iron blows her upward | 1.6 s |
+| Monty (60 coins) | **Tail swing**: hooks the rafters with his tail and swings | 3 s |
+| Dot (150 coins) | **Parasol**: hold on the way down to float | 1.6 s |
+| Sir Fluff (300 coins) | **Armour**: takes one hit by itself, then mends, even in the air | 12 s |
+
+Losing a leg to pins or a blade leaves a slow hobble with a weaker jump. Losing both, or being knocked over, leaves a toy that can only flop and wriggle. The numbers are in `RIDERS` at the top of `sim.js`, which is the code's name for the toys.
 
 ## Levels, coins and riders
 
@@ -27,17 +41,15 @@ The factory also cheats. Each of these tricks waits for the thing you would norm
 
 - **Holes that move** (`slip`): the floor past a hole slides over to fill it, so the hole ends up where you were going to land.
 - **Bad landings** (`lid` with a small `at`): the ground gives way just where a jump over the pins comes down.
-- **Waiting areas** (`rest`): ground that holds anyone riding over it, but not anyone who stops there to wait for a guard. The notices beside them lie.
-- **Coins on strings** (`bait`): jump for one and the arm holding it comes down. Ride underneath and it leaves you alone.
+- **Waiting areas** (`rest`): ground that holds anyone running over it, but not anyone who stops there to wait for a guard. The notices beside them lie.
+- **Coins on strings** (`bait`): jump for one and the arm holding it comes down. Run underneath and it leaves you alone.
 - **Exits** (`end`, `fake`, `back`): they run away up to three times, turn out to be cardboard, or jump back over your head.
 
-No two tries are the same. Each one deals its own hand (`deal` in `sim.js`): which tricks are armed, when they spring (a slamming press or falling needle always comes down: some tries as you arrive, some just behind you or on you if you stop underneath), which ordinary traps change places with others you get past the same way, and three to five surprises on bare stretches (`DECK` lists the kinds, no two alike in one try). The nastiest ones (`MEAN`) use what the player has learned: a press that slams again as it lifts, pins that jump when you do, a second false floor where you land, a coin on a false floor, a tangle that swaps ride and brake. The floor may drop one step before the exit, and one of the flag's stops may look exactly like winning (`gloat`). In solo tries the next hand also knows where the last one ended (`sore`): what got you often goes quiet, and something new waits just past it. Everything dealt can be reacted to or jumped, and gaps are only cut where there is room to land. A coin on a string is now and then just a coin, and the exit sometimes stays put. The course itself keeps its shape. In a race, everyone's first try gets the same hand, everyone's second try the same, and so on.
+No two tries are the same. Each one deals its own hand (`deal` in `sim.js`): which tricks are armed, when they spring (a slamming press or falling needle always comes down: some tries as you arrive, some just behind you or on you if you stop underneath), which ordinary traps change places with others you get past the same way, and three to five surprises on bare stretches (`DECK` lists the kinds, no two alike in one try). The nastiest ones (`MEAN`) use what the player has learned: a press that slams again as it lifts, pins that jump when you do, a second false floor where you land, a coin on a false floor, a tangle that swaps forward and back. The floor may drop one step before the exit, and one of the flag's stops may look exactly like winning (`gloat`). In solo tries the next hand also knows where the last one ended (`sore`): what got you often goes quiet, and something new waits just past it. Everything dealt can be reacted to or jumped, and gaps are only cut where there is room to land. A coin on a string is now and then just a coin, and the exit sometimes stays put. The course itself keeps its shape. In a race, everyone's first try gets the same hand, everyone's second try the same, and so on.
 
 When a trick gets you, the line after the crash owns up to it.
 
-Losing both wheels leaves the ride lying on its belly, almost helpless. Flying still reloads there, slowly, and a feeble hop is enough to take off.
-
- Hold jump to reach a loose thread, grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
+Hold jump to reach a loose thread, grab it and swing across. Green threads hold, red ones snap after a moment. Hot dye rises, falls and sometimes leaps at you, and leaking pipes drip it on whoever is underneath.
 
 The toys are escaping the factory half sewn, because a finished toy can't move any more. That is why every rider has an eye missing, plain cloth where the colour should be, and pencil marks for the parts nobody got to. Some of the factory's staff mind, and so do the Chief Toys, who are one seam short of finished and want you to be perfect:
 
@@ -55,7 +67,7 @@ Level 10 is the way out. Levels 11 to 13 go back in for everybody else:
 - **The shredder** (level 12) pulls the belt back into its teeth, harder on every siren. Slow down beside the three bins to free the toys inside, and the way out opens.
 - **The Head Chief** (level 13) herds you towards locked gates. A gate only gives while the guard's torch holds the Head Chief still.
 
-A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more riders: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in, and can be matched across devices (see below).
+A coin pays 5 the first time you ever grab it and 1 after that, and you keep it even if you crash. Coins unlock three more toys: Monty (60), Dot (150) and Sir Fluff (300). Progress is saved in the browser you play in, and can be matched across devices (see below).
 
 To look at every level and rider without earning them, add `?preview` to the address.
 

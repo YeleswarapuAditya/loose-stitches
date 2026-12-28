@@ -60,12 +60,12 @@ for (const [key, T] of Object.entries(THEMES)) if (!['bobbin', 'blackout', 'vent
 });
 const theme = L => THEMES[L.key] || THEMES.hem;
 const LOOK = {
-  pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
-  baron: { skin: '#b8785a', thread: '#26437a', top: '#26437a', low: '#b8785a', shoe: '#b8785a', order: ['armB', 'legB', 'legF', 'torso', 'head', 'ride', 'armF'] },
-  nan: { skin: '#eab594', thread: '#4b3a86', top: '#e88bb0', low: '#4b3a86', shoe: '#f4f1ff', order: ['ride', 'armB', 'legB', 'torso', 'head', 'legF', 'over', 'armF'] },
-  monty: { skin: '#9c7f6c', thread: '#a34d12', top: '#f3e3c8', low: '#9c7f6c', shoe: '#f3e3c8', order: ['armB', 'legB', 'ride', 'legF', 'torso', 'head', 'armF'] },
-  dot: { skin: '#f7d9bd', thread: '#27406e', top: '#2d8fc4', low: '#f7f4ff', shoe: '#27406e', order: ['armB', 'legB', 'legF', 'parasol', 'torso', 'head', 'ride', 'armF'] },
-  fluff: { skin: '#b67c45', thread: '#3d4a68', top: '#8f9bb8', low: '#8f9bb8', shoe: '#7a4f28', order: ['armB', 'legB', 'ride', 'torso', 'head', 'legF', 'armF'] },
+  pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'torso', 'head', 'legF', 'armF'] },
+  baron: { skin: '#b8785a', thread: '#26437a', top: '#26437a', low: '#b8785a', shoe: '#b8785a', order: ['armB', 'legB', 'gear', 'legF', 'torso', 'head', 'armF'] },
+  nan: { skin: '#eab594', thread: '#4b3a86', top: '#e88bb0', low: '#4b3a86', shoe: '#f4f1ff', order: ['armB', 'legB', 'gear', 'torso', 'head', 'legF', 'armF'] },
+  monty: { skin: '#9c7f6c', thread: '#a34d12', top: '#f3e3c8', low: '#9c7f6c', shoe: '#f3e3c8', order: ['armB', 'legB', 'gear', 'legF', 'torso', 'head', 'armF'] },
+  dot: { skin: '#f7d9bd', thread: '#27406e', top: '#2d8fc4', low: '#f7f4ff', shoe: '#27406e', order: ['armB', 'legB', 'legF', 'gear', 'torso', 'head', 'armF'] },
+  fluff: { skin: '#b67c45', thread: '#3d4a68', top: '#8f9bb8', low: '#8f9bb8', shoe: '#7a4f28', order: ['armB', 'legB', 'torso', 'head', 'legF', 'armF'] },
 };
 // The riders got away before anyone finished them, and a finished toy can't move. Plain cloth is a part nobody has coloured yet, and dashes are the maker's pencil marks.
 const RAW = '#f1e8d6', PENCIL = '#6d83ad';
@@ -157,21 +157,27 @@ function head(id, mood, t = 0) {
     c.beginPath(); c.moveTo(-.3, .16); c.bezierCurveTo(-.39, .1, -.27, .03, -.34, -.06); c.bezierCurveTo(-.38, -.12, -.29, -.15, -.32, -.21); line('#a5a1b6', .026); c.lineCap = 'butt';
   }
 }
-// Pip's legs turn the pedals in step with the back wheel. Coming off the bike, they ease into the loose rag doll.
-const turn = g => { const w = g.wheels[0]; return (w.pa + (w.getAngle() - w.pa) * alpha) * .36; };
 const near = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-function pedal(g, side) {
-  const A = g.parts['ul' + side], B = g.parts['ll' + side], left = g.attached ? 1 : 1 - (g.t - g.offT) / .2; if (A.u.torn || B.u.torn || !(left > 0)) return [];
-  const spot = (b, x, y) => { const p = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
-  const f = turn(g) + (side === 'B' ? Math.PI : 0), [cx, cy, cr] = g.R.crank, h = spot(g.parts.torso, 0, -.26), e = spot(g.ch, cx + cr * Math.cos(f), cy + cr * Math.sin(f) + .03);
+const spot = (b, x, y) => { const p = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
+// How the legs are moving right now. The soles roll along unseen, so how far they have turned is how far the toy has run.
+function gait(g) {
+  const w = g.soles[0], f = -(w.pa + (w.getAngle() - w.pa) * alpha) * Sim.SOLES[0][2] * 2.1, s = g.gait ||= { f, t: clock, go: 0, air: 0 }, dt = clock - s.t;
+  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = Math.abs(f - s.f) / dt / 2.1; s.go += (Math.min(1, v / 5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; } else if (dt < 0) s.go = s.air = 0;
+  s.f = f; s.t = clock; s.limp = ['F', 'B'].filter(q => g.parts['ul' + q].u.torn || g.parts['ll' + q].u.torn).length; return s;
+}
+// Where each leg is drawn: running, tucked up in the air, or dangling. Knocked over, they ease into the loose rag doll.
+function step(g, side) {
+  const A = g.parts['ul' + side], B = g.parts['ll' + side], left = g.film ? 0 : g.attached ? 1 : 1 - (g.t - g.offT) / .2; if (A.u.torn || B.u.torn || !(left > 0)) return [];
+  const s = g.gait || gait(g), F = side === 'F', f = s.f + (F ? 0 : Math.PI), run = s.go * (1 - (g.fold || 0) * .35), hang = g.hang || g.jet, up = hang ? (F ? [.12, .1] : [-.1, .02]) : F ? [.3, .26] : [-.32, .16], mix = (a, b) => a + (b - a) * s.air;
+  const x = mix((F ? .07 : -.07) * (1 - run) + Math.cos(f) * .44 * run, up[0]), y = mix(Math.max(0, -Math.sin(f)) * .32 * run, up[1]), h = spot(g.parts.torso, 0, -.26), e = spot(g.ch, x, Sim.FOOT + y); if (!s.limp) e[1] -= g.bob || 0; // the body bounces, the feet stay on the ground
   const l1 = .4, l2 = .42, dx = e[0] - h[0], dy = e[1] - h[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
-  const k = [h[0] + l1 * Math.sin(a1), h[1] - l1 * Math.cos(a1)], a2 = Math.atan2(e[1] - k[1], e[0] - k[0]) + Math.PI / 2, m = left * left * (3 - 2 * left);
-  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, (k[0] + e[0]) / 2, (k[1] + e[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(r, a, m)]; });
+  const k = [h[0] + l1 * Math.sin(a1), h[1] - l1 * Math.cos(a1)], a2 = Math.atan2(h[1] + dy / Math.hypot(dx, dy) * d - k[1], h[0] + dx / Math.hypot(dx, dy) * d - k[0]) + Math.PI / 2, end = [k[0] + l2 * Math.sin(a2), k[1] - l2 * Math.cos(a2)], m = left * left * (3 - 2 * left);
+  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, (k[0] + end[0]) / 2, (k[1] + end[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(r, a, m)]; });
 }
 function limb(g, id, side, arm) {
   const L = LOOK[id], [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' ? L.skin : L.top) : L.low;
   const raw = UNDONE[id], lo = raw.includes(b + side) && dark(RAW, shade), up = raw.includes(a + side) && dark(RAW, shade);
-  const ride = arm ? hot.arm(g, side) : id === 'pip' ? pedal(g, side) : [];
+  const pose = arm ? hot.arm(g, side) : step(g, side);
   at(P[b + side], () => {
     if (lo) { // not coloured in yet: no shoe, no glove, just the pencil marks and the stitches holding it on
       capsule(arm ? .32 : .4, arm ? .13 : .15, lo, PENCIL);
@@ -180,8 +186,8 @@ function limb(g, id, side, arm) {
     else if (arm) { capsule(.32, .13, dark(col, shade)); circ(0, -.19, .09); fill(dark(L.skin, .7 * shade)); circ(0, -.185, .075); fill(dark(L.skin, shade)); }
     else { capsule(.4, .15, dark(id === 'nan' || id === 'dot' ? L.skin : col, shade)); c.beginPath(); c.ellipse(.07, -.23, .16, .085, 0, 0, TAU); fill(dark(L.shoe, .75 * shade)); c.beginPath(); c.ellipse(.07, -.215, .145, .07, 0, 0, TAU); fill(dark(L.shoe, shade)); }
     if (P[b + side].u.torn) tuft(0, .2, .1 * swell(g, P[b + side].u));
-  }, ride[1]);
-  at(P[a + side], () => { capsule(arm ? .32 : .38, arm ? .15 : .19, up || dark(col, shade), up ? PENCIL : undefined); if (lo && !P[b + side].u.torn) { const w = arm ? .05 : .07; c.lineCap = c.lineJoin = 'round'; poly([-1, -.5, 0, .5, 1].map((x, i) => [x * w, i % 2 ? -.1 : -.15]), false); line(L.thread, .022); c.lineCap = 'butt'; c.lineJoin = 'miter'; } if (P[a + side].u.torn) tuft(0, .18, .12 * swell(g, P[a + side].u)); if (P[b + side].u.torn) tuft(0, -.18, .1 * swell(g, P[b + side].u)); }, ride[0]);
+  }, pose[1]);
+  at(P[a + side], () => { capsule(arm ? .32 : .38, arm ? .15 : .19, up || dark(col, shade), up ? PENCIL : undefined); if (lo && !P[b + side].u.torn) { const w = arm ? .05 : .07; c.lineCap = c.lineJoin = 'round'; poly([-1, -.5, 0, .5, 1].map((x, i) => [x * w, i % 2 ? -.1 : -.15]), false); line(L.thread, .022); c.lineCap = 'butt'; c.lineJoin = 'miter'; } if (P[a + side].u.torn) tuft(0, .18, .12 * swell(g, P[a + side].u)); if (P[b + side].u.torn) tuft(0, -.18, .1 * swell(g, P[b + side].u)); }, pose[0]);
 }
 function torso(g, id) {
   const L = LOOK[id];
@@ -192,7 +198,7 @@ function torso(g, id) {
     if (id === 'nan') for (const y of [.16, .02, -.12]) button(.13, y, .036, '#ffffff');
     if (id === 'monty') { rr(-.185, -.31, .38, .34, .1); fill(L.skin); for (const y of [.1, .2]) { c.beginPath(); c.moveTo(-.18, y); c.lineTo(.19, y); line('#ff8f3f', .05); } }
     if (id === 'dot') { c.beginPath(); c.arc(.02, .3, .16, Math.PI, 0); c.closePath(); fill('#fff'); for (const [x, y] of [[.08, .06], [-.06, -.02], [.1, -.12], [-.04, -.2]]) { circ(x, y, .03); fill('#fff'); } }
-    if (id === 'fluff') { rr(-.13, -.02, .28, .28, .08); fill('#c3cde0'); circ(.01, .12, .075); fill('#2f6fe4'); rr(-.19, -.12, .39, .08, .02); fill('#5c3414'); if (g.R.armour && g.armour === false) { poly([[-.02, .27], [.06, .16], [-.02, .1], [.07, -.03]], false); line(INK, .03); } }
+    if (id === 'fluff') { rr(-.13, -.02, .28, .28, .08); fill('#c3cde0'); circ(.01, .12, .075); fill('#2f6fe4'); rr(-.19, -.12, .39, .08, .02); fill('#5c3414'); if (g.armour === false) { poly([[-.02, .27], [.06, .16], [-.02, .1], [.07, -.03]], false); line(INK, .03); } }
     // The back half is plain cloth, tacked on, with a gap where the stuffing shows.
     c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = ink(RAW); c.fillRect(-.2, -.32, .19, .66); c.restore();
     if (!g.parts.torso.u.burst) { for (const [y, r] of [[.17, .05], [.1, .065], [.03, .05]]) { circ(-.2, y, r); fill('#fff'); } }
@@ -201,85 +207,34 @@ function torso(g, id) {
     if (g.parts.torso.u.burst) { tuft(.02, .02, .19); tuft(.1, -.14, .12); }
   });
 }
-function wheel(b, id) {
-  at(b, () => {
-    const r = b.u.r, blur = Math.max(0, Math.min(1, (Math.abs(b.getAngularVelocity?.() || 0) - 9) / 16)), base = c.globalAlpha;
-    if (blur) { // at speed the spokes melt into rings
-      circ(0, 0, r); fill(id === 'baron' ? '#8a5426' : id === 'pip' ? '#22131f' : INK); circ(0, 0, r * (id === 'nan' ? .72 : .82)); fill(id === 'baron' ? '#8fa3c8' : '#dfe5ef');
-      if (id === 'pip') { circ(0, 0, r * .57); line('#b2b7bf', r * .08); circ(0, 0, r * .29); line('#a3a8b2', r * .16); } else if (id === 'baron') { circ(0, 0, r * .5); line('#7b8fb8', r * .3); circ(0, 0, r * .2); fill('#5c3414'); } else { circ(0, 0, r * .34); fill('#aab1c0'); }
-      if (blur === 1) return; c.globalAlpha = base * (1 - blur);
-    }
-    if (id === 'pip') { circ(0, 0, r); fill('#22131f'); button(0, 0, r * .84, '#dfe5ef'); }
-    else if (id === 'baron') { circ(0, 0, r); fill('#8a5426'); circ(0, 0, r * .82); fill('#8fa3c8'); for (let i = 1; i < 4; i++) { circ(0, 0, r * i * .2); line('#5c71a0', .02); } circ(0, 0, r * .2); fill('#5c3414'); seg(0, 0, r * .8, 0, '#fff', .025); }
-    else { circ(0, 0, r); fill(INK); circ(0, 0, r * .72); fill('#dfe5ef'); seg(-r * .6, 0, r * .6, 0, STEEL, .04); seg(0, -r * .6, 0, r * .6, STEEL, .04); }
-    c.globalAlpha = base;
-  });
-}
-const lc = (p, q) => [p[0] + (q[0] - p[0]) * .5, p[1] + (q[1] - p[1]) * .5];
-// After a crash each piece of the ride is the same drawing, cut to its own outline.
-function vehicle(g, id) {
-  if (!g.pieces) return rideArt(g, id);
-  for (const { b, cut } of g.pieces) at(b, () => { poly(cut); c.clip(); whole = true; rideArt(g, id); if (id === 'nan') armrest(g); whole = false; });
-}
-// Dot's parasol: shut on her shoulder, open while she floats.
+// Dot's parasol: slung shut across her back, open while she floats.
 function parasol(g) {
-  if (g.pieces || !g.attached) return; const k = g.para = (g.para || 0) + ((g.jet ? 1 : 0) - (g.para || 0)) * .25;
+  if (!g.attached) return; const k = g.para = (g.para || 0) + ((g.jet ? 1 : 0) - (g.para || 0)) * .25;
   at(g.parts.torso, () => {
-    c.rotate(.12 - .5 * (1 - k)); seg(-.08, .1, -.08, 1.62, '#7a4f28', .05); const w = .16 + .94 * k, y = 1.18 + .1 * k, top = 1.62 + .08 * k;
+    c.translate(-.12 * (1 - k), -.42 * (1 - k)); c.rotate(.12 + .33 * (1 - k)); seg(-.08, .1 + .45 * (1 - k), -.08, 1.62, '#7a4f28', .05); const w = .16 + .94 * k, y = 1.18 + .1 * k, top = 1.62 + .08 * k;
     c.beginPath(); c.moveTo(-.08 - w, y); c.quadraticCurveTo(-.08 - w * .8, top, -.08, top); c.quadraticCurveTo(-.08 + w * .8, top, -.08 + w, y); for (let i = 3; i >= -3; i -= 2) c.quadraticCurveTo(-.08 + w * i / 4, y + .1 * k, -.08 + w * (i - 1) / 4, y); c.closePath(); fill('#2d8fc4');
     c.beginPath(); c.moveTo(-.08 - w * .5, y + .02); c.quadraticCurveTo(-.08 - w * .42, top - .06, -.08, top); c.quadraticCurveTo(-.08 + w * .42, top - .06, -.08 + w * .5, y + .02); c.closePath(); fill('#f7f4ff'); circ(-.08, top, .045); fill('#27406e');
   });
 }
-function rideArt(g, id) {
-  if (id === 'pip' && g.crank && !whole) at(g.crank, () => { c.rotate(turn(g) - (g.crank.pa + (g.crank.getAngle() - g.crank.pa) * alpha)); circ(0, 0, .1); line('#22131f', .04); seg(-.13, 0, .13, 0, '#22131f', .045); });
-  at(g.ch, () => {
-    if (id === 'pip') {
-      const s = '#ff8f3f', d = '#a84d12'; c.lineCap = 'round'; c.lineJoin = 'round';
-      const fr = () => { c.beginPath(); c.moveTo(-.62, 0); c.lineTo(-.27, .5); c.lineTo(.42, .54); c.lineTo(.04, .06); c.lineTo(-.62, 0); c.moveTo(-.29, .56); c.lineTo(.04, .06); c.moveTo(.66, 0); c.lineTo(.42, .72); };
-      fr(); line(d, .13); fr(); line(s, .085); fr(); dash('rgba(255,255,255,.7)', .018, .05, .06);
-      c.beginPath(); c.moveTo(.42, .72); c.lineTo(.4, .84); c.lineTo(.54, .83); line('#22131f', .06);
-      c.beginPath(); c.ellipse(-.28, .58, .17, .055, .08, 0, TAU); fill('#22131f');
-      c.lineCap = 'butt'; rr(.56, .42, .44, .34, .05); fill('#8a5426'); rr(.58, .44, .4, .3, .04); fill('#c98a48');
-      for (let x = .66; x < .98; x += .09) seg(x, .45, x, .73, '#8a5426', .022); poly([[.62, .74], [.94, .74], [.98, .94], [.66, .94]]); fill('#fff'); poly([[.66, .94], [.81, .82], [.98, .94]], false); line(STEEL, .025);
-    } else if (id === 'baron') {
-      const shell = () => { c.beginPath(); c.moveTo(-1.02, .8); c.bezierCurveTo(-1, .1, -.85, .1, -.6, .1); c.lineTo(.6, .1); c.bezierCurveTo(.85, .1, 1, .1, 1.02, .8); c.closePath(); };
-      for (const [x, y, r] of [[-.75, .86, .14], [-.05, .84, .12], [.2, .88, .16], [.5, .87, .19], [.76, .86, .13]]) { circ(x, y, r); fill('#eafaff'); circ(x - r * .3, y + r * .3, r * .25); fill('#fff'); }
-      shell(); fill('#b9c6da'); c.save(); shell(); c.clip(); c.beginPath(); c.moveTo(-1.02, .9); c.lineTo(1.1, .9); c.lineTo(1, .3); c.quadraticCurveTo(0, .16, -.95, .34); fill('#fff'); c.restore();
-      c.beginPath(); c.moveTo(-.86, .52); c.quadraticCurveTo(0, .3, .86, .52); dash('#26437a', .03, .1, .08);
-      rr(-1.1, .76, 2.2, .1, .05); fill('#8fa3c8'); rr(-1.1, .75, 2.2, .035, .02); fill('#5c71a0');
-      c.lineCap = 'round'; c.beginPath(); c.moveTo(.95, .84); c.lineTo(.95, 1.08); c.lineTo(.78, 1.08); c.lineTo(.78, 1.0); line('#8c98b4', .07); c.lineCap = 'butt';
-    } else if (id === 'monty') {
-      c.lineCap = 'round'; seg(.62, .02, .44, 1.12, '#12325c', .12); seg(.62, .02, .44, 1.12, '#3f7fc9', .075); seg(.36, 1.13, .56, 1.15, INK, .08); c.lineCap = 'butt';
-      rr(-.74, .02, 1.36, .17, .08); fill('#12325c'); rr(-.71, .06, 1.3, .11, .05); fill('#3f7fc9'); rr(-.6, .16, .98, .035, .015); fill(INK); c.beginPath(); c.moveTo(-.62, .1); c.lineTo(.5, .1); dash('#fff', .02, .07, .06);
-      circ(.6, .12, .08); fill('#ff8f3f');
-    } else if (id === 'dot') {
-      c.beginPath(); c.arc(-.66, .56, .2, 1.2, 5); line('#a9b7d6', .11); c.beginPath(); c.arc(-.66, .56, .2, 1.2, 5); line('#fff', .06);
-      const cup = () => { c.beginPath(); c.moveTo(-.72, .92); c.quadraticCurveTo(-.66, .2, -.34, .1); c.lineTo(.34, .1); c.quadraticCurveTo(.66, .2, .72, .92); c.closePath(); };
-      cup(); fill('#a9b7d6'); c.save(); cup(); c.clip(); c.beginPath(); c.moveTo(-.68, 1); c.lineTo(.8, 1); c.lineTo(.6, .26); c.quadraticCurveTo(0, .14, -.5, .3); fill('#fff'); c.fillStyle = ink('#2d8fc4'); c.fillRect(-1, .72, 2, .07); c.restore();
-      for (const [x, y] of [[-.34, .5], [.02, .44], [.36, .5]]) { for (let i = 0; i < 5; i++) { circ(x + Math.cos(i * 1.257) * .065, y + Math.sin(i * 1.257) * .065, .042); fill('#e88bb0'); } circ(x, y, .035); fill('#fff'); }
-      rr(-.77, .87, 1.54, .09, .045); fill('#fff'); rr(-.77, .865, 1.54, .03, .015); fill('#a9b7d6'); rr(-.6, .04, 1.2, .09, .045); fill('#a9b7d6');
-    } else if (id === 'fluff') {
-      const b = '#efe4d2', d = '#a08a6c', m = '#27406e'; c.lineCap = 'round'; for (const x of [-.4, .34]) { seg(x, .44, x * 1.3, .06, d, .19); seg(x, .44, x * 1.3, .06, b, .13); } seg(-.62, .02, .62, .02, '#5c3414', .12); seg(-.62, .035, .62, .035, '#8a5426', .06); c.lineCap = 'butt';
-      c.beginPath(); c.moveTo(-.5, .7); c.quadraticCurveTo(-.9, .8, -.84, .32); c.quadraticCurveTo(-.7, .5, -.5, .5); c.closePath(); fill(m);
-      const neck = () => { c.beginPath(); c.moveTo(.16, .7); c.quadraticCurveTo(.5, .85, .54, 1.24); c.lineTo(.62, 1.42); c.lineTo(.72, 1.27); c.quadraticCurveTo(.98, 1.14, 1.06, .97); c.quadraticCurveTo(1.02, .85, .88, .9); c.quadraticCurveTo(.72, .96, .68, .8); c.lineTo(.52, .42); c.closePath(); };
-      neck(); line(d, .06); neck(); fill(b); rr(-.58, .36, 1.14, .4, .19); fill(d); rr(-.55, .39, 1.08, .34, .16); fill(b);
-      c.beginPath(); c.moveTo(.1, .74); c.quadraticCurveTo(.42, .9, .5, 1.34); c.lineTo(.6, 1.3); c.quadraticCurveTo(.56, .9, .34, .68); c.closePath(); fill(m); circ(.76, 1.12, .035); fill(INK); circ(1, .97, .018); fill(INK);
-      rr(-.32, .4, .4, .36, .05); fill('#2f6fe4'); c.beginPath(); c.moveTo(-.3, .45); c.lineTo(.06, .45); dash('#fff', .025, .06, .05); c.beginPath(); c.moveTo(.86, 1.06); c.quadraticCurveTo(.6, .92, .36, .98); line('#5c3414', .035);
-    } else {
-      c.save(); if (g.fold) { c.translate(-.5, .2); c.rotate(1.25 * g.fold); c.scale(1, 1 - .45 * g.fold); c.translate(.5, -.2); }
-      rr(-1.02, .55, .28, .36, .08); fill('#8c98b4'); rr(-.99, .58, .22, .3, .06); fill('#d5dcea'); seg(-.88, .9, -.88, 1.0, '#22131f', .06); seg(-.8, .82, -.7, .9, '#8c98b4', .06);
-      c.beginPath(); c.moveTo(-.76, .1); c.lineTo(-.86, 1.24); c.quadraticCurveTo(-.84, 1.5, -.58, 1.46); c.quadraticCurveTo(-.4, 1.42, -.38, 1.2); c.lineTo(-.3, .1); c.closePath(); fill('#3c2d78'); 
-      c.beginPath(); c.moveTo(-.7, .14); c.lineTo(-.79, 1.22); c.quadraticCurveTo(-.76, 1.42, -.6, 1.4); c.quadraticCurveTo(-.45, 1.36, -.43, 1.2); c.lineTo(-.36, .14); c.closePath(); fill('#6a55c2');
-      for (const y of [.8, 1.05, 1.28]) button(-.54, y, .045, '#ffffff');
-      c.restore();
-      rr(-.72, .06, 1.2, .48, .12); fill('#3c2d78'); rr(-.68, .3, 1.15, .22, .1); fill('#8a76dd'); rr(-.68, .1, 1.12, .2, .06); fill('#6a55c2'); c.beginPath(); c.moveTo(-.6, .2); c.lineTo(.36, .2); dash('#fff', .02, .07, .06);
-    }
-  });
+// What the others carry on their backs to do their trick with. main.js blows the suds and the steam out of the same places.
+function bottle(g) { // Baron's bath soap
+  at(g.parts.torso, () => { c.translate(-.3, -.02); c.rotate(-.12); rr(-.15, -.27, .3, .48, .09); fill('#26437a'); rr(-.12, -.24, .24, .42, .07); fill('#8fd3e8'); rr(-.12, -.12, .24, .16, .01); fill('#fff'); circ(-.03, -.04, .045); line('#26437a', .018); circ(.05, -.01, .025); line('#26437a', .015); seg(0, .2, 0, .3, '#26437a', .07); seg(-.13, .31, .04, .31, '#f79bbb', .07); });
 }
-function armrest(g) { at(g.ch, () => { rr(-.42, .5, .74, .2, .1); fill('#3c2d78'); rr(-.4, .54, .72, .15, .08); fill('#8a76dd'); circ(.25, .61, .1); fill('#6a55c2'); circ(.25, .61, .05); line('#fff', .018); }); }
+function iron(g) { // Nan's steam iron, point down
+  at(g.parts.torso, () => { c.translate(-.3, -.02); const hull = r => { c.beginPath(); c.moveTo(-.15 - r, .22 + r); c.lineTo(.09 + r, .22 + r); c.lineTo(.09 + r, -.3 - r); c.quadraticCurveTo(-.15 - r, -.2, -.15 - r, .22 + r); c.closePath(); }; c.beginPath(); c.moveTo(-.1, .16); c.bezierCurveTo(-.32, .14, -.32, -.1, -.13, -.08); line(INK, .1); c.beginPath(); c.moveTo(-.1, .16); c.bezierCurveTo(-.32, .14, -.32, -.1, -.13, -.08); line('#8a76dd', .055); hull(.03); fill(INK); hull(0); fill('#6a55c2'); rr(.03, -.3, .07, .54, .02); fill('#dfe5ef'); circ(-.05, .1, .035); fill('#fff'); });
+}
+// Monty's tail curls behind him, and goes up into the rafters when he swings.
+function tail(g) {
+  const T = g.parts.torso, r = g.hang?.r.tail && g.hang.r, [x, y] = spot(T, -.15, -.24), w = Math.sin(clock * 5) * .06, v = g.attached && g.gait ? g.gait.go : 0; let go;
+  if (r) { const k = Math.min(1, (g.t - g.hang.t) / .08), ex = x + (r.x - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(r.x + .13, r.y, .13, Math.PI, -1.2, true); }; }
+  else go = () => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - .4, y - .22 + v * .2, x - .62, y + .1 + v * .12 + w, x - .5, y + .4 + w); c.quadraticCurveTo(x - .4, y + .6 + w, x - .26, y + .46 + w); };
+  c.lineCap = c.lineJoin = 'round'; go(); line(dark(LOOK.monty.skin, .62), .15); go(); line(LOOK.monty.skin, .1); go(); dash('#ff8f3f', .1, .06, .22); c.lineCap = 'butt'; c.lineJoin = 'miter';
+  if (r) { circ(r.x, r.y, .11); fill(INK); circ(r.x, r.y, .06); fill(STEEL2); }
+}
+const GEAR = { baron: bottle, nan: iron, monty: tail, dot: parasol };
 
-let alpha = 1, clock = 0, S = 1, tilt = null, whole = false;
-function at(b, f, pose) { if (whole) return f(); if (b.u?.dyed) { const k = 1 - (clock - b.u.dyed) / .7; if (k <= 0) return; const g = f; f = () => { c.globalAlpha *= Math.min(1, k * 1.6); c.scale(.4 + .6 * k, .4 + .6 * k); g(); }; } c.save(); if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
+let alpha = 1, clock = 0, S = 1, tilt = null;
+function at(b, f, pose) { if (b.u?.dyed) { const k = 1 - (clock - b.u.dyed) / .7; if (k <= 0) return; const g = f; f = () => { c.globalAlpha *= Math.min(1, k * 1.6); c.scale(.4 + .6 * k, .4 + .6 * k); g(); }; } c.save(); if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
 const now = b => { const p = b.getPosition(); return { x: b.px + (p.x - b.px) * alpha, y: b.py + (p.y - b.py) * alpha }; };
 // A soft shadow on whatever is underneath: ground, shelf, lift or bridge. It fades with height, so jumps are easier to judge.
 function shadow(o, g) {
@@ -287,16 +242,16 @@ function shadow(o, g) {
   for (const b of g.shelves) { const p = now(b); if (Math.abs(p.x - q.x) < b.u.w / 2 && p.y + .2 < q.y + .3) y = Math.max(y, p.y + .2); }
   for (const b of g.props) if (b.u.k === 'plank') { const p = now(b); if (Math.abs(p.x - q.x) < b.u.w / 2 + .1 && p.y < q.y + .3) y = Math.max(y, p.y + .1); }
   const h = Math.max(0, q.y - y), k = 1 - h / 7; if (k <= 0) return;
-  c.save(); c.globalAlpha = .3 * k; c.beginPath(); c.ellipse(q.x, y - .05, 1.05 * (.55 + .45 * k), .1, Math.atan2(ground(g.L, q.x + .5) - ground(g.L, q.x - .5), 1) * (h < 1.5 && Math.abs(y - ground(g.L, q.x)) < .1 ? 1 : 0), 0, TAU); fill('#0b1020'); c.restore();
+  c.save(); c.globalAlpha = .3 * k; c.beginPath(); c.ellipse(q.x, y - .05, .55 * (.55 + .45 * k), .1, Math.atan2(ground(g.L, q.x + .5) - ground(g.L, q.x - .5), 1) * (h < 1.5 && Math.abs(y - ground(g.L, q.x)) < .1 ? 1 : 0), 0, TAU); fill('#0b1020'); c.restore();
 }
 // Hot dye eats a toy away in small bites, from the bottom up. What is left glows red along the edge, and the bites float off as crumbs.
 const MELT = 1.15, BITE = .11, HALF = 2.3, TALL = 3.9; let vat;
 function dissolve(g) {
   const s = Math.min(1.2, g.melted / MELT), q = now(g.attached ? g.ch : g.parts.torso), x0 = q.x - HALF, y0 = q.y - 1.1, m = c.getTransform(), k = Math.hypot(m.a, m.b), w = Math.ceil(HALF * 2 * k), h = Math.ceil(TALL * k), out = c;
-  // Anything lying further off, like a ride already left behind, stays as it is
+  // Anything lying further off, like a limb already lost, stays as it is
   c.save(); c.beginPath(); c.rect(x0 - 60, y0 - 60, 120 + HALF * 2, 120 + TALL); c.rect(x0, y0, HALF * 2, TALL); c.clip('evenodd'); figure(g); c.restore(); if (s >= 1.2) return;
   vat ||= document.createElement('canvas'); if (vat.width < w || vat.height < h) { vat.width = w; vat.height = h; } c = vat.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, vat.width, vat.height);
-  c.setTransform(k, 0, 0, -k, -x0 * k, (y0 + TALL) * k); figure(g); c.lineCap = 'butt'; const edge = new Path2D(), gone = new Path2D(), spots = g.connected.map(b => [now(b), b === g.ch ? .8 : .3]), was = g.eaten ?? 0; g.eaten = s;
+  c.setTransform(k, 0, 0, -k, -x0 * k, (y0 + TALL) * k); figure(g); c.lineCap = 'butt'; const edge = new Path2D(), gone = new Path2D(), spots = g.connected.map(b => [now(b), .3]), was = g.eaten ?? 0; g.eaten = s;
   for (let i = 0; i * BITE < HALF * 2; i++) for (let j = 0; j * BITE < TALL; j++) {
     const n = seed(i * 57 + j * 131 + 7), at = .08 + .5 * Math.max(0, Math.min(1, (j * BITE - .5) / 2.3)) + .42 * n, x = x0 + (i + .5) * BITE, y = y0 + (j + .5) * BITE; if (s < at - .14) continue;
     const r = BITE * (.72 + .5 * seed(i * 13 + j * 71)), a = n * 6, bite = s < at ? edge : gone; bite.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); for (let e = 1; e < 5; e++) bite.lineTo(x + Math.cos(a + e * 1.257) * r, y + Math.sin(a + e * 1.257) * r); bite.closePath();
@@ -305,23 +260,18 @@ function dissolve(g) {
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = s < .5 ? `rgba(229,52,47,${s * .5})` : 'rgba(229,52,47,.25)'; c.fillRect(x0, y0, HALF * 2, TALL); c.fillStyle = '#ff6a5c'; c.fill(edge); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(gone); c.globalCompositeOperation = 'source-over';
   c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
 }
-// A dive throws Dot's head forward. It stays behind the rim of the cup instead of coming out through the front.
-function inCup(g) {
-  if (!g.attached || g.pieces) return null; const b = g.parts.head, q = now(b), p = now(g.ch), a = g.ch.pa + (g.ch.getAngle() - g.ch.pa) * alpha, s = Math.sin(a), k = Math.cos(a), dx = q.x - p.x, dy = q.y - p.y, x = dx * k + dy * s, y = dy * k - dx * s, most = .26 + Math.max(0, y - 1.1);
-  return x > most ? [q.x - (x - most) * k, q.y - (x - most) * s, b.pa + (b.getAngle() - b.pa) * alpha] : null;
-}
 const doll = g => { if (g.melted >= 0) return dissolve(g); flash = g.t - (g.flash ?? -9) < .04; figure(g); flash = false; };
 function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
   c.save(); if (away) { c.translate(q.x, q.y + .35 * away); c.scale(1 - .22 * away, 1 - .22 * away); c.translate(-q.x, -q.y); c.globalAlpha = 1 - .45 * away; }
   tilt = g.tilt && g.attached ? { x: q.x, y: q.y, a: g.tilt } : null;
-  if (g.squash && g.attached) { const s = Math.max(-.14, Math.min(.16, g.squash)), y = q.y - g.wheels[0].u.r; c.translate(q.x, y); c.scale(1 + s * .6, 1 - s); c.translate(-q.x, -y); }
-  for (const w of g.wheels) if (id !== 'pip') wheel(w, id);
+  if (g.squash && g.attached) { const s = Math.max(-.14, Math.min(.16, g.squash)), y = q.y - Sim.SOLES[0][2]; c.translate(q.x, y); c.scale(1 + s * .6, 1 - s); c.translate(-q.x, -y); }
+  if (g.attached) { const s = gait(g); g.bob = g.film ? 0 : Math.abs(Math.cos(s.f)) * (s.limp ? .16 : .05) * s.go * (1 - s.air); c.translate(0, g.bob); }
   const paint = {
     armB: () => limb(g, id, 'B', 1), armF: () => limb(g, id, 'F', 1), legB: () => limb(g, id, 'B', 0), legF: () => limb(g, id, 'F', 0),
-    torso: () => torso(g, id), head: () => at(g.parts.head, () => { head(id, mood); if (g.parts.head.u.torn) tuft(0, -.27, .1 * swell(g, g.parts.head.u)); }, id === 'dot' ? inCup(g) : null),
-    ride: () => { if (id === 'pip') g.wheels.forEach(w => wheel(w, id)); vehicle(g, id); }, over: () => g.pieces || armrest(g), parasol: () => parasol(g),
+    torso: () => torso(g, id), head: () => at(g.parts.head, () => { head(id, mood); if (g.parts.head.u.torn) tuft(0, -.27, .1 * swell(g, g.parts.head.u)); }),
+    gear: () => GEAR[id](g),
   };
   // Threads still holding a torn part: they stretch thin, snap, and spring back
   for (const h of g.threads || []) {

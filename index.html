@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Loose Stitches</title>
-<meta name="claude:search" content="Loose Stitches is a ragdoll physics obstacle game for keyboard and touch. Collect coins to unlock six stuffed-doll riders, from a mail bike and a bathtub to a scooter and a toy horse, and get through split routes and locked gates in thirteen extremely difficult felt-and-thread levels where you jump, duck and dodge ambush traps, pin guns, hot presses, collapsing bridges, pins, rotary cutters, needles and shears. Limbs pop off in puffs of cotton. A side-scrolling stunt vehicle game in a calm, flat craft style where red hurts, yellow is for collecting and green helps.">
+<meta name="claude:search" content="Loose Stitches is a ragdoll physics obstacle game for keyboard and touch. Run as one of six half-sewn toys, each with a power of its own that recharges, from a double jump to a soap jet and a tail swing. Collect coins to unlock three of them, and get through split routes and locked gates in thirteen extremely difficult felt-and-thread levels where you jump, duck and dodge ambush traps, pin guns, hot presses, collapsing bridges, pins, rotary cutters, needles and shears. Limbs pop off in puffs of cotton. A side-scrolling platform game in a calm, flat craft style where red hurts, yellow is for collecting and green helps.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" id="tint" content="#17303c">
 <meta name="description" content="Half-sewn toys on the run from the factory. A very difficult stunt game for your phone or computer.">
@@ -49,7 +49,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #play{width:100%;margin-top:14px}
 
 #hud{position:fixed;inset:var(--st) var(--sr) var(--sb) var(--sl);pointer-events:none}#hud button{pointer-events:auto}
-/* While riding there is only a thin line for how far you are and a pause button. Everything else turns up when it is needed and leaves again. */
+/* While playing there is only a thin line for how far you are and a pause button. Everything else turns up when it is needed and leaves again. */
 #stat{position:absolute;left:12px;top:12px;display:flex;gap:8px;font-weight:600;font-variant-numeric:tabular-nums}
 #stat span{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:17px;color:#fff;background:rgba(27,35,51,.5);white-space:nowrap}
 #clock{font-weight:800;font-size:18px}#coins{opacity:0;transform:translateY(-8px)}#coins.on{opacity:1;transform:none}
@@ -133,7 +133,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #count{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:clamp(90px,20cqw,190px);line-height:1;font-weight:800;letter-spacing:-.05em;-webkit-text-stroke:clamp(10px,1.5cqw,18px) #fff;paint-order:stroke fill;white-space:nowrap}
 @container (max-height:500px) and (orientation:landscape){#room{padding:8px 12px;margin-bottom:8px}#code{font-size:22px}#players{margin-top:6px}:is(#join,#sync) .sheet{padding:16px}:is(#join,#sync) p{margin-bottom:10px}:is(#join,#sync) label{margin-top:10px}#sync #sstat,#sync .two{margin-top:8px}#join #jsay{min-height:24px;margin-top:8px}}
 </style>
-<script src="move.js?v=54"></script>
+<script src="move.js?v=56"></script>
 </head>
 <body>
 <canvas id="stage" aria-label="Game view"></canvas>
@@ -147,11 +147,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 <section id="how" class="pop" role="dialog" aria-labelledby="htitle" hidden><div class="sheet">
   <h2 id="htitle">Reach the finish with your head on</h2>
   <dl>
-    <dt><kbd class="kb">&larr; A</kbd><kbd class="kb">&rarr; D</kbd><span class="tc">&larr; &rarr;</span></dt><dd>Forward to ride. Back slows you down, then reverses.</dd>
+    <dt><kbd class="kb">&larr; A</kbd><kbd class="kb">&rarr; D</kbd><span class="tc">&larr; &rarr;</span></dt><dd>Run. Back slows you down first, then turns you round.</dd>
     <dt><kbd class="kb">Space</kbd><kbd class="kb">&uarr; W</kbd><span class="tc">&uarr;</span></dt><dd>Over pins, blades and gaps. Hold it to go higher. It also lets go of a loose thread.</dd>
+    <dt><span class="kb"><kbd>Space</kbd> <kbd>Space</kbd></span><span class="tc">&uarr; &uarr;</span></dt><dd>Press jump again in the air, or hold it, for your toy’s own power. The white bar shows it recharging.</dd>
     <dt><kbd class="kb">&darr; S</kbd><span class="tc">&darr;</span></dt><dd>Under hot presses and high shots. In the air, it drops you fast.</dd>
     <dt><kbd class="kb">C</kbd><kbd class="kb">Q</kbd><span class="tc">Dodge</span></dt><dd>Slip through anything sharp for half a second</dd>
-    <dt><i style="background:#e5342f"></i><i style="background:#ffc21a"></i><i style="background:#16a870"></i></dt><dd>Red hurts, green helps, and yellow coins unlock new riders. You keep them even when you crash.</dd>
+    <dt><i style="background:#e5342f"></i><i style="background:#ffc21a"></i><i style="background:#16a870"></i></dt><dd>Red hurts, green helps, and yellow coins unlock new toys. You keep them even when you crash.</dd>
     <dt><kbd class="kb">H</kbd><kbd class="kb">P</kbd><span class="tc">Pause</span></dt><dd><span class="kb">Show the controls again, or pause to restart</span><span class="tc">Restart, or show the button names again</span></dd>
   </dl>
   <div class="two"><button class="go" id="howok">Got it</button><button class="alt" id="watch">Watch the opening</button></div>
@@ -159,7 +160,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 
 <section id="join" class="pop" role="dialog" aria-labelledby="jtitle" hidden><div class="sheet">
   <h2 id="jtitle">Race a friend</h2>
-  <p>Two to four riders, each on their own phone or computer.</p>
+  <p>Two to four players, each on their own phone or computer.</p>
   <button class="go" id="jhost">Start a new race</button>
   <label for="jcode">Got a code?</label>
   <form id="jform"><input id="jcode" maxlength="5" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="alt">Join</button></form>
@@ -221,19 +222,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div><h2 id="btitle"></h2><p id="bsay"></p></div>
   <div><div id="track"><u></u><i></i><b></b><span></span></div><ul id="marks"></ul>
   <div id="acts"><button id="bmain"><span></span><kbd></kbd></button><button id="bretry">Restart</button><button id="blevels">Levels</button></div>
-  <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bail">Bail out<kbd>Z</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
+  <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=54"></script>
-<script src="sim.js?v=54"></script>
-<script src="dye.js?v=54"></script>
-<script src="villains.js?v=54"></script>
-<script src="intro.js?v=54"></script>
-<script src="draw.js?v=54"></script>
-<script src="race.js?v=54"></script>
-<script src="replay.js?v=54"></script>
-<script src="update.js?v=54"></script>
-<script src="sync.js?v=54"></script>
-<script src="main.js?v=54"></script>
+<script src="planck.min.js?v=56"></script>
+<script src="sim.js?v=56"></script>
+<script src="dye.js?v=56"></script>
+<script src="villains.js?v=56"></script>
+<script src="intro.js?v=56"></script>
+<script src="draw.js?v=56"></script>
+<script src="race.js?v=56"></script>
+<script src="replay.js?v=56"></script>
+<script src="update.js?v=56"></script>
+<script src="sync.js?v=56"></script>
+<script src="main.js?v=56"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ const Villains = pen => {
     circ(x, y, r + .07); fill(INK); circ(x, y, r); fill('#fff'); c.save(); c.clip(); circ(x + look * r * .4, y - r * .05, r * .52); fill(iris); circ(x + look * r * .45, y - r * .05, r * .26); fill(INK); circ(x + look * r * .3 - r * .12, y + r * .14, r * .1); fill('#fff');
     if (lid > 0) { c.fillStyle = RED2; c.fillRect(x - r, y + r - 2 * r * lid, r * 2, r * 2 * lid); seg(x - r, y + r - 2 * r * lid, x + r, y + r - 2 * r * lid, INK, .06); } c.restore();
   };
-  const tag = (x, y, s, size, col) => { c.save(); c.translate(x, y); c.scale(1, -1); c.font = `800 ${size}px Lexend, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, 0, 0); c.restore(); };
+  const tag = (x, y, s, size, col, snug) => { c.save(); c.translate(x, y); c.scale(1, -1); c.font = `800 ${size}px Lexend, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; let d = 0; if (snug) { const f = c.font; c.font = '800 100px Lexend, sans-serif'; const m = c.measureText(s); d = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 200 * size; c.font = f; } c.fillText(s, 0, d); c.restore(); }; // snug: centred on the letters themselves, because browsers disagree on where the middle of a line is
   const target = (x, y, w, k) => { c.globalAlpha = .35 + .5 * k; rr(x - w, y - .03, w * 2, .12, .04); fill(RED); c.globalAlpha = 1; for (const s of [-1, 1]) poly([[x + s * w, y + .1], [x + s * (w + .32 * (1.4 - k)), y + .5], [x + s * (w + .1), y + .5]]), fill(RED); };
 
   // A conveyor belt laid over the floor, its slats running back the way you came
@@ -91,7 +91,7 @@ const Villains = pen => {
     // While it is lit the torch turns with the beam and stays level. It only droops once the light is out.
     const q = u.cone, a = Math.abs(f), lit = a > DIM, sag = lit ? 0 : 1 - a / DIM, wide = lit ? a : DIM + (1 - DIM) * sag, slim = Math.max(.3, wide), hx = q.mouth * wide - .5 * slim - sag * .1, hy = q.y - sag * .05; c.save(); c.translate(u.x + shake, u.y); c.scale(way, 1); seg(-.1, 1.85, hx, hy + .06, INK, .34); seg(-.1, 1.85, hx, hy + .06, BLUE, .22);
     c.save(); c.translate(hx, hy); c.scale(slim, 1); c.rotate(-sag * .9); rr(-.26, -.13, .56, .26, .07); fill(INK); poly([[.2, -.13], [.5, -.24], [.5, .24], [.2, .13]]); fill(INK); poly([[.25, -.08], [.44, -.15], [.44, .15], [.25, .08]]); fill('#d8b04a'); rr(.43, -.19, .08, .38, .03); fill(lit ? '#fff3b8' : STEEL2); c.restore(); circ(hx, hy + .02, .16); fill(INK); circ(hx, hy + .02, .11); fill(SKIN); c.restore();
-    if (soon) { circ(u.x, u.y + 3.5, .46); fill('#fff'); tag(u.x, u.y + 3.46, '!', .8, RED); } else if (nod > .9) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); for (const [o, col] of [[.04, INK], [0, '#fff']]) tag(u.x + .5 + k * .9 + o, u.y + 2.8 + k * 1.1 - o, 'z', .4 + k * .4, col); c.globalAlpha = 1; }
+    if (soon) { circ(u.x, u.y + 3.5, .46); fill('#fff'); tag(u.x, u.y + 3.5, '!', .64, RED, true); } else if (nod > .9) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); for (const [o, col] of [[.04, INK], [0, '#fff']]) tag(u.x + .5 + k * .9 + o, u.y + 2.8 + k * 1.1 - o, 'z', .4 + k * .4, col); c.globalAlpha = 1; }
   }
   // Exactly the shape that counts as being seen: one cone from the torch. See inBeam() in sim.js.
   // Light that gives the toy away has a red edge from the start, because red means it hurts. Drawn just inside the shape, so it never looks bigger than it is.
