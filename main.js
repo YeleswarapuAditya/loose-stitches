@@ -230,7 +230,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[1, 'jjgggjjjgggjggggggcggjjccjggjdddjjjgggjggggggggdddddgggggjggjxbbggjcjjgjggjgjjggcggjggjkgbjggjbbgbjejgbgggggggggggggbbgbgggggjgggggggggggggxbcgkggbggggggggjjgjgjggjjdjjggjgggjjgdgxbbgdgbdcggjjgjdjggggdggggejjjjgjjjebg'], [0, 'ggggggdggggegdgggjjcjbcegeddddgjjjggggggggggggggggggddddgggggggggxbbgggjjgjggggggggggggggjggdbgdjggbbggdgbbbbgcgcggggggggggggggggggbgxbgggggbbbbcggjxbbbggggjdgggjggjjjgggggggjjjddddcggggegggggggkggjjggjgggcgggxbgggggjggjjjjgggggggdgggjggggjjdjjgggegggggg']];
+const RUNS = [[1, 'ggggcggbgggggggggggggjjjjgjjgdcdjjjgjggcgggggggggdbgddddggdjggcgggxbbgggjjgggjjgjggggjjjjjcjbgjggggggggbeggggkegggggbgxgggggdggbbjggjxdcbbbbbggbggggbggggggggkggbjjjggjjggjeddgdjgggjgggjggjgjjjgggjggxbbbggdggbgggggggggggjjjdgggddgdgggggggjjjgggccjgce'], [0, 'gggggggckggkgkgggggdgggggjbggggggdddddjjjgbdbgbbgbbbgbggggggegggggggggddddkjgggggjggxdggjjgbgjgggggggjggekggbgjgjgggbkbbgcggggdggbbbggxgggggdggddddbgdbcgbgjggdgxgggggbbbbbbggcgxbjbdbbgggggggggggbggdjjggggggdgjgddddggggjgggggjjgjgggggggxgbcggegggddjjgggggbgggggggggcgdgjcgjgdgggggddgg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
