@@ -100,7 +100,8 @@ const Villains = pen => {
     const a = Math.abs(u.f), q = u.cone; if (a <= DIM) return; const hot = u.seen > 0, col = k => hot ? `rgba(255,86,62,${k})` : `rgba(255,230,120,${k})`;
     c.save(); c.beginPath(); c.rect(u.x - 6, u.y, 12, 8); c.clip(); c.translate(u.x, u.y); c.scale(Math.sign(u.f) * a, 1);
     const m = q.mouth - q.x, k = c.createRadialGradient(q.x, q.y, m, q.x, q.y, q.len); k.addColorStop(0, hot ? 'rgba(255,170,150,.8)' : 'rgba(255,250,215,.95)'); k.addColorStop(.25, col(hot ? .5 : .74)); k.addColorStop(1, col(hot ? .3 : .42));
-    c.beginPath(); c.moveTo(q.mouth, q.y + m * Math.tan(q.up)); c.lineTo(q.mouth, q.y + m * Math.tan(q.down)); c.arc(q.x, q.y, q.len, q.down, q.up); c.closePath(); fill(k); edge(); c.beginPath(); c.ellipse(q.mouth, q.y, .07, .19, 0, 0, TAU); fill('#fffbe6');
+    const shape = () => { c.beginPath(); c.moveTo(q.mouth, q.y + m * Math.tan(q.up)); c.lineTo(q.mouth, q.y + m * Math.tan(q.down)); c.arc(q.x, q.y, q.len, q.down, q.up); c.closePath(); };
+    shape(); fill(k); if (pen.air) { c.save(); c.clip(); pen.air.beam(c, u, pen.clock, hot); c.restore(); shape(); } edge(); c.beginPath(); c.ellipse(q.mouth, q.y, .07, .19, 0, 0, TAU); fill('#fffbe6');
     const far = q.x + Math.sqrt(q.len ** 2 - q.y ** 2), near = q.x - q.y / Math.tan(q.down); c.beginPath(); c.ellipse((far + near) / 2, .02, (far - near) / 2, .09, 0, 0, TAU); fill(hot ? 'rgba(255,90,70,.9)' : 'rgba(255,250,215,.95)'); c.restore();
   }
   // The factory's claw. It takes stray toys back in one piece. Unfinished toys don't get a box, only a label.
