@@ -170,10 +170,11 @@ const tries = () => save.tries[LEVELS[save.level].id] || 1;
 const BACK = ['No box for you. Boxes are for finished toys.', 'They\'ll finish you this time.', 'Back to the bench.', 'One stray toy, returned.', 'Your spot on the shelf was still warm.'];
 const JEERS = ['That looked expensive.', 'You were warned.', 'It saw you coming.', 'So close. Not really, though.', 'Somebody fetch a needle and thread.', 'The seams never stood a chance.', 'Maybe brake next time.', 'Maybe don\'t brake next time.'];
 // When a trick got you, own up to it, so that it never looks like a bug
+const CHASED = ['It was right behind you.', 'Maybe don\'t brake next time.', 'You were warned.', 'It never stops for a rest.', 'It saw you coming.'];
 const OWN = { lid: ['That wasn\'t floor.', 'It looked like floor. That was the idea.'], slip: ['The hole moved.', 'The hole knew where you\'d land.'], rest: ['You waited. The floor didn\'t.', 'Nobody rests here.'], bait: ['Coins don\'t hang on strings.', 'It was holding that coin for you.'], decoy: ['That exit was cardboard.', 'The real one is a bit further on.'], again: ['There were two of them.', 'You landed exactly where it wanted.'], purse: ['That coin was there for a reason.', 'You paid for that coin.'], rug: ['One step from the exit.', 'It let you see the exit first.'], twice: ['It had one more in it.', 'You went when it told you to.'], leap: ['Pins can jump too.', 'It waited for you to jump.'], cross: ['Your threads were crossed. Ride was brake.', 'Wrong way. Or was it?'], gloat: ['You hadn\'t won yet.', 'You celebrated early.'], home: ['The exit went back without you.', 'You had already passed it.'] };
 const fooled = () => {
   const q = g.trick, ago = q ? g.endT - q.t : 9; if (g.glee && g.endT - g.glee < 2.6) return 'gloat';
-  if (q && (q.k === 'twice' ? g.killer === 'slam' && ago < .7 : q.k === 'leap' ? g.killer === 'pins' && ago < 1 : (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && ago < 1.5) && ago < 4)) return q.k;
+  if (q && (q.k === 'twice' ? g.killer === 'slam' && ago < .7 : q.k === 'leap' ? g.killer === 'pins' && ago < 3 || g.killer === 'chased' && ago < 2 : (g.why === 'fell' || g.killer === 'dye' || g.killer === 'swat' || g.killer === 'ground' && ago < 1.5) && ago < 4)) return q.k;
   return g.crossed && g.endT - g.crossed < .5 ? 'cross' : null;
 };
 const best = i => save.best[LEVELS[i].id];
@@ -279,7 +280,7 @@ function finish() {
   const id = g.L.id;
   if (g.state === 'dead') {
     const { at, far } = bank();
-    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (q => q[(tries() - 1) % q.length])(g.why === 'caught' ? BACK : OWN[fooled()] || JEERS) + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
+    return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (q => q[(tries() - 1) % q.length])(g.why === 'caught' ? BACK : OWN[fooled()] || (g.killer === 'chased' ? CHASED : JEERS)) + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   if (Race.room) return; // a race win is saved when the race ends
   const i = save.level, { all, whole, t, old, record, shut } = chalk(i, finished());
@@ -585,7 +586,7 @@ function hud() {
 // Dodge and jet refill on two small bars over the rider's head, seen only while they are refilling
 let bars = [];
 function gauges() {
-  const ready = 1 - g.dodgeCool / (g.R.slip || 2.4), on = g.attached && g.state === 'play', a = Math.min(1, acc / DT), h = g.parts.head, q = h.getPosition(), x = (h.px + (q.x - h.px) * a - cam.x) * cam.z + cam.ox + cam.sx; let y = (cam.y - h.py - (q.y - h.py) * a) * cam.z + cam.oy + cam.sy - cam.z * .8 - 8;
+  const ready = 1 - g.dodgeCool / (g.R.slip || 2.4), on = g.attached && g.state === 'play', a = Math.min(1, acc / DT), h = g.parts.head, q = h.getPosition(), x = (h.px + (q.x - h.px) * a - cam.x) * cam.z + cam.ox + cam.sx; let y = (cam.y - h.py - (q.y - h.py) * a) * cam.z + cam.oy + cam.sy - cam.z * (.8 + .6 * (g.para || 0)) - 8; // above the parasol when it is open
   [[touch ? 1 : ready, '#2f6fe4'], [g.R.jet ? g.fuel : 1, '#ffffff']].forEach(([v, col], i) => {
     bars[i] = Math.max(0, Math.min(1, (bars[i] || 0) + (on && v < .99 ? .2 : -.1))); if (!bars[i]) return;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = bars[i]; ctx.lineCap = 'round';
