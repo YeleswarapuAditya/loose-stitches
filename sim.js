@@ -234,9 +234,9 @@ function deal(level, seed, sore = 0) {
     if (kind === 'exit') { hole(x + 4.5, 3.4); put('decoy', 0, 0); put('lid', 4.5, 0, { w: 3.4, at: from(2.4, 3.5), off: !odds(.7) }); }
     if (kind === 'slip') { hole(x, 11); put('slip', 0, 0, { w: 4, run: 7, off: !odds(.7) }); }
     if (kind === 'hole') hole(x, 4);
-    if (kind === 'coin') { put('bait', 1, 3.4, { off: !odds(.6) }); put('button', 1, 3.4, { string: true }); }
+    if (kind === 'coin') { put('bait', 1, 3.4, { off: !odds(.6) }); put('button', 1, 3.4, { string: true, extra: true }); }
     if (kind === 'again') { hole(x, 8.4); put('lid', 0, 0, { w: 3.4, at: from(3, 4.6) }); put('lid', 3.4, 0, { w: 5, land: .26, as: 'again' }); }
-    if (kind === 'purse') { hole(x, 5); put('lid', 0, 0, { w: 5, at: -.4, lag: .18, as: 'purse' }); put('button', 2.2, .8); }
+    if (kind === 'purse') { hole(x, 5); put('lid', 0, 0, { w: 5, at: -.4, lag: .18, as: 'purse' }); put('button', 2.2, .8, { extra: true }); }
     if (kind === 'leap') put('leap', 0, 0, { w: 1.6 });
     if (kind === 'cross') put('cross', .5, 0);
     if (kind === 'twice') put('slam', 0, 0, { w: 2, twice: true });
@@ -247,7 +247,8 @@ function deal(level, seed, sore = 0) {
     if (kind === 'wind') put('fan', 0, 0, { w: 8, ax: odds(.5) ? -6.5 : 9 });
     if (kind !== 'exit' && odds(.35) && !D.items.some(i => (i.type === 'flag' || i.type === 'decoy') && Math.abs(i.x - x + 2) < 5)) put('notice', -2, 0, { text: [SAYS[rnd() * SAYS.length | 0]] });
   }
-  D.top = surface(D.chains); D.spots = D.items.filter(i => i.type === 'flag').map(i => i.x).concat(D.finish, D.home || []); D.nButtons = D.items.filter(i => i.type === 'button').length;
+  D.top = surface(D.chains); D.spots = D.items.filter(i => i.type === 'flag').map(i => i.x).concat(D.finish, D.home || []); D.nButtons = D.items.filter(i => i.type === 'button' && !i.extra).length; // coins that belong to a trick aren't counted, or the total would give the trick away
+ 
   hands.id = id; return hands.L = D;
 }
 // Stretches of flat, empty ground with room to see something coming, to land after it and to run up to a wide gap or into a headwind, as [start, end]
@@ -268,7 +269,7 @@ const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y
 const SLIP = 2.4, CLEAR = 1.7, HEAD = 1.5, DIP = .13, QUICK = .19, HAZ = 2, HAZARDS = { pins: 1, cutter: 1, needle: 1, shears: 1, press: 1, curtain: 1, bolt: 1, swing: 1, slam: 1, stitcher: 1, stamp: 1, sealer: 1, drip: 1, swat: 1 };
 // What a guard on duty does, over and over: [where the torch points, for how long]. -1 is back the way you came, 1 is ahead, 0 is asleep.
 const REACH = 3.9; // a chaser starts to dodge this far ahead, so its face and scissors have faded by the time they get there
-const TRAIL = 8.5; // how far behind a chaser shows itself, in metres: near enough to be seen
+const TRAIL = 8.5, CLOSE = 3; // how far ahead of a chaser you can get before it follows at your pace, in metres, and how much faster than you it then runs at most
 const SHIFTS = {
   doze: [[0, 1.9], [-1, 1.2], [1, 1]],
   nap: [[0, 1.5], [-1, 1.1], [1, 1]],
@@ -311,7 +312,7 @@ class Game {
     for (const c of this.L.chains) g.createFixture({ shape: new pl.Chain(c.map(p => V(p[0], p[1]))), friction: this.L.slick || .95 });
     for (const i of this.L.items) this['add_' + i.type]?.(i);
   }
-  add_button(i) { this.buttons.push({ x: i.x, y: i.y, got: false, string: i.string }); }
+  add_button(i) { this.buttons.push({ x: i.x, y: i.y, got: false, string: i.string, extra: i.extra }); }
   add_pins(i) {
     const b = this.body('static', i.x, i.y, 0, { k: 'pins', w: i.w }), n = Math.round(i.w / .4);
     b.u.n = n;
@@ -419,31 +420,22 @@ class Game {
   add_chaser(i) {
     let x = i.x; const stop = (this.L.items.find(k => k.type === 'sealer')?.x ?? 1e9) - 9; // even the chaser stays out of the Vacuum Sealer's room
     const gy = q => groundAt(this.L.top, Math.max(q, .1)) + 2.2; let y = gy(x);
-    let b; b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who, lost: 0 }, t => { if (b && this.started && this.state === 'play') x = this.stalk(b.u, x, i.v, stop, this.parts.torso.getPosition().x); y += (gy(x) - y) * .06; return [x, y + (b ? this.soar(b.u, x, y - 2.2) : 0), -x / 1.2]; });
+    let b; b = this.chaser = this.mover(i, { k: 'chaser', r: 2.6, who: i.who }, t => { if (b && this.started && this.state === 'play') x = this.stalk(b.u, x, i.v, stop, this.parts.torso.getPosition().x); y += (gy(x) - y) * .06; return [x, y + (b ? this.soar(b.u, x, y - 2.2) : 0), -x / 1.2]; });
     b.createFixture({ shape: new pl.Circle(V(0, 0), 2.6), isSensor: true });
   }
-  // Where a chaser at x goes next, when the rider is at px. Two things move here. u.due is the chase itself: a steady run that decides when anyone is caught.
-  // The chaser you see is never behind that, but it won't stay out of sight: it follows TRAIL metres back, and prowls there until u.due comes up and takes it the rest of the way.
-  // So it shows itself far more without catching anyone sooner. It never closes in faster than its own run, except from off the screen.
+  // Where a chaser at x goes next, when the rider is at px. It runs at its own speed v and never eases off: stopping for a press or a guard costs you those metres.
+  // Only a gap makes it wait. A rider who gets more than TRAIL metres ahead is followed at a little over their own pace, so the chaser is never far off screen.
   stalk(u, x, v, stop, px) {
     u.pace = (u.pace || 0) + ((px - (u.px ?? px)) / DT - (u.pace || 0)) * .05; u.px = px;
-    const was = u.hold; u.hold = 0; if (this.t - (u.back ?? -9) < .7) return u.due = x + Math.max(-30 * DT, Math.min(30 * DT, px - 9 - x)); // thrown off by armour
-    if (u.wait) return u.due = Math.max(px, x - 10 * DT);
-    if (u.hop < -.6) return u.due = x; // coming back up after a swoop
+    const was = u.hold; u.hold = 0; if (this.t - (u.back ?? -9) < .7) return x + Math.max(-30 * DT, Math.min(30 * DT, px - 9 - x)); // thrown off by armour
+    if (u.wait) return Math.max(px, x - 10 * DT);
+    if (u.hop < -.6) return x; // coming back up after a swoop
     // At a gap it waits on the edge to see whether the rider makes it, then flies over, no faster than it runs, and needs a moment to find its feet when it lands. Anyone who lingers in the gap gets fetched.
-    const T = this.L.top, n = T.findIndex((c, k) => T[k + 1] && (u.due ?? x) < T[k + 1][0][0] && px > c[c.length - 1][0] - .3 && px < T[k + 1][0][0] + .3), a = n < 0 ? 0 : T[n][T[n].length - 1][0], b = n < 0 ? 0 : T[n + 1][0][0], edge = a - 1.7;
+    const T = this.L.top, n = T.findIndex((c, k) => T[k + 1] && x < T[k + 1][0][0] && px > c[c.length - 1][0] - .3 && px < T[k + 1][0][0] + .3), a = n < 0 ? 0 : T[n][T[n].length - 1][0], b = n < 0 ? 0 : T[n + 1][0][0], edge = a - 1.7;
     if (n >= 0 && u.gap !== n) { u.gap = n; u.watched = 0; }
-    const waits = (q, w) => n >= 0 && q <= edge + .3 && q + w * DT >= edge && !this.footing((a + b) / 2) && u.watched < 2.5 + (b - a) * .12;
-    let due = u.due ?? x; const on = this.footing(due); if (on && u.aloft) u.down = this.t; u.aloft = !on;
-    if (waits(due, v)) { u.watched += DT; u.lost += v * DT; }
-    else {
-      const s = this.t - (u.down ?? -9), step = v * DT * (s < .9 ? .35 + .65 * s / .9 : px - due > 14 && u.lost > 0 ? 1.2 : 1); u.lost += v * DT - step;
-      if (px - 32 > due + step) u.lost = 0; // it never falls further behind than this, so there is nothing left to win back
-      due = Math.max(due + step, px - 32);
-    }
-    u.due = due = Math.min(stop, due);
-    const far = px - TRAIL - x, run = Math.min(far / DT, Math.max(v, u.pace + Math.min(4, far * .5))) * Math.min(1, .35 + .65 * (this.t - (u.landed ?? -9)) / .9);
-    const to = Math.max(due, far <= 0 || waits(x, run) ? x : Math.min(stop, x + run * DT)); if (to === x && this.footing(x)) u.hold = was + DT; u.quick = Math.max(1, (to - x) / DT / v); return to; // over a gap it hovers instead
+    const far = px - TRAIL - x, run = (u.fly ? v : Math.max(v, Math.min(v + far / DT, u.pace + Math.min(CLOSE, far * .5)))) * Math.min(1, .35 + .65 * (this.t - (u.landed ?? -9)) / .9);
+    if (n >= 0 && x <= edge + .3 && x + run * DT >= edge && !this.footing((a + b) / 2) && u.watched < 2.5 + (b - a) * .12) { u.watched += DT; u.hold = was + DT; return x; }
+    u.quick = Math.max(1, run / v); return Math.min(Math.max(x, stop), Math.max(x + run * DT, px - 32)); // never further behind than this, which is well off the screen
   }
   // How far off the ground a chaser at x is, with y the height it would walk at. It takes off at the edge of a gap, clears every platform in it and lands on the far side.
   soar(u, x, y) {
@@ -464,8 +456,9 @@ class Game {
       || this.shelves.some(b => { const p = b.getPosition(); return b.u.k === 'shelf' && x > p.x - b.u.w / 2 - REACH && x < p.x + b.u.w / 2 + 1.8 && p.y > y + 1 && p.y < y + 5.5; });
   }
   // Wings and dodges, for anyone who chases. u.air and u.slip run from 0 to 1, and only change how the villain looks.
-  dodgy(u, x, y) {
-    const slip = this.amid(x, y); if (slip && !u.slipping) this.emit('sidestep', x, y + 2.4); u.slipping = slip;
+  // Close enough to catch someone, it is always solid: see-through has to mean that it can't hurt you. Between two hazards it stays faded, so it doesn't flicker.
+  dodgy(u, x, y, close) {
+    if (this.amid(x, y)) u.amid = this.t; const slip = !close && this.t - (u.amid ?? -9) < .45; if (slip && !u.slipping) this.emit('sidestep', x, y + 2.4); u.slipping = slip;
     u.peer = (u.peer || 0) + ((u.hold ? 1 : 0) - (u.peer || 0)) * .12; u.lean = (u.lean || 0) + ((u.eyed ? 1 : u.hold ? .35 : 0) - (u.lean || 0)) * .15; u.air = Math.max(0, Math.min(1, (u.air || 0) + (!(u.fly > .4) && this.footing(x) && this.footing(x + 1.4) ? -5 : 7) * DT)); u.slip = Math.max(0, Math.min(1, (u.slip || 0) + (slip ? 9 : -7) * DT));
   }
   // Ambush traps: they wait until the rider is close, strike, then reset. Bait them, back off, go.
@@ -981,11 +974,11 @@ class Game {
     for (const b of Object.values(this.parts)) if (b.j && b.u.kind !== 'torso' && b.j.getReactionForce(1 / dt).length() > 700) this.sever(b);
 
     const hp = this.parts.head.getPosition();
-    for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; this.got++; this.emit('button', b.x, b.y, { i }); }
+    for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; if (!b.extra) this.got++; this.emit('button', b.x, b.y, { i }); }
     if (this.key && !this.key.got && this.state === 'play' && Math.min(Math.hypot(tp.x - this.key.x, tp.y + .4 - this.key.y), Math.hypot(hp.x - this.key.x, hp.y - this.key.y)) < 1.4) { this.key.got = true; this.gate.setActive(false); this.gate.u.open = this.t; this.emit('key', this.key.x, this.key.y); }
     const p = T.getPosition();
     if (this.chaser) { // It leaps for anyone above it and swoops on anyone below it in a gap, so there is no way behind. But it has to get there first.
-      const c = this.chaser.getPosition(), u = this.chaser.u, play = this.state === 'play', dx = p.x - c.x, up = p.y - c.y, open = !this.footing(c.x) || dx < 1 && up < -4; this.dodgy(u, c.x, c.y - 2.2); u.hop = u.hop || 0;
+      const c = this.chaser.getPosition(), u = this.chaser.u, play = this.state === 'play', dx = p.x - c.x, up = p.y - c.y, open = !this.footing(c.x) || dx < 1 && up < -4; this.dodgy(u, c.x, c.y - 2.2, dx < 5 || this.killer === 'chased'); u.hop = u.hop || 0;
       const under = play && open && !u.hold && dx < 2.6 && up < -1.8; if (under && !u.eyed) this.emit('eyed', c.x, c.y); u.eyed = under ? (u.eyed || 0) + DT : 0; // it hangs over you with the scissors out for a moment, which is your chance to get away
       if (under) { if (u.eyed > .5) u.hop = Math.max(u.hop - 14 * DT, up + .6); else u.hop -= u.hop * .1; }
       else if (play && u.hop < 0) u.hop = Math.min(0, u.hop + 5 * DT);
@@ -994,7 +987,7 @@ class Game {
       u.wait = play && dx < .5 && !near; // hangs over (or under) the rider until it can reach
       if (play && near && this.t - (u.back ?? -9) > .7) if (this.attached && this.shield()) u.back = this.t; /* thrown off by the armour */ else { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; }
     }
-    for (const u of this.villains) if ((u.k === 'chief' || u.k === 'head') && u.met) this.dodgy(u, u.x, groundAt(this.L.top, u.x));
+    for (const u of this.villains) if ((u.k === 'chief' || u.k === 'head') && u.met) this.dodgy(u, u.x, groundAt(this.L.top, u.x), Math.abs(p.x - u.x) < 5);
     if (this.state === 'play') {
       if (this.L.home ? this.turned && this.t - this.fled > .7 && p.x < this.L.home + .4 : p.x > this.L.finish) { this.state = 'won'; this.endT = this.t; this.emit('won', p.x, p.y); }
       else if (p.y < groundAt(this.L.top, p.x) - 9) (this.killer = 'fell', this.die('fell'));
