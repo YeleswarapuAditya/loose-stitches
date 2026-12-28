@@ -247,11 +247,13 @@ function tail(g) {
 }
 const GEAR = { baron: bottle, nan: iron, monty: tail, dot: parasol };
 
+let air = null; // the soft light, when it is on
 let alpha = 1, clock = 0, S = 1, tilt = null;
 function at(b, f, pose) { if (b.u?.dyed) { const k = 1 - (clock - b.u.dyed) / .7; if (k <= 0) return; const g = f; f = () => { c.globalAlpha *= Math.min(1, k * 1.6); c.scale(.4 + .6 * k, .4 + .6 * k); g(); }; } c.save(); if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
 const now = b => { const p = b.getPosition(); return { x: b.px + (p.x - b.px) * alpha, y: b.py + (p.y - b.py) * alpha }; };
 // A soft shadow on whatever is underneath: ground, shelf, lift or bridge. It fades with height, so jumps are easier to judge.
 function shadow(o, g) {
+  if (air) return air.toy(c, o, g);
   const q = now(o.attached ? o.ch : o.parts.torso); let y = solid(g.L, q.x, 0) ? ground(g.L, q.x) : -1e9; if (y > q.y + .5) return;
   for (const b of g.shelves) { const p = now(b); if (Math.abs(p.x - q.x) < b.u.w / 2 && p.y + .2 < q.y + .3) y = Math.max(y, p.y + .2); }
   for (const b of g.props) if (b.u.k === 'plank') { const p = now(b); if (Math.abs(p.x - q.x) < b.u.w / 2 + .1 && p.y < q.y + .3) y = Math.max(y, p.y + .1); }
@@ -351,6 +353,12 @@ const CLOTHES = [
   (w, col) => { rr(-w * .5, 0, w, w * 1.5, w * .06); fill(col); c.globalAlpha *= .5; for (const y of [1.18, 1.3]) { c.fillStyle = '#fff'; c.fillRect(-w * .5, w * y, w, w * .06); } },
   (w, col) => { c.beginPath(); c.moveTo(-w * .16, 0); c.lineTo(w * .16, 0); c.lineTo(w * .16, w * .6); c.quadraticCurveTo(w * .5, w * .7, w * .46, w * .9); c.quadraticCurveTo(w * .4, w, w * .1, w * .96); c.quadraticCurveTo(-w * .16, w * .94, -w * .16, w * .7); c.closePath(); fill(col); },
 ];
+// How far down the scenery can be seen, on screen. Unless there is a gap in view, the ground hides everything below its lowest point, and painting that would only cost time.
+function horizon(L, x0, x1, H, cam) {
+  const i = L.top.findIndex((p, i) => (!i || p[0][0] < x0 - 1) && (i === L.top.length - 1 || p[p.length - 1][0] > x1 + 1)); if (i < 0) return H;
+  let y = Math.min(ground(L, x0 - 1), ground(L, x1 + 1)); for (const q of L.top[i]) if (q[0] > x0 - 1 && q[0] < x1 + 1) y = Math.min(y, q[1]);
+  return Math.max(0, Math.min(H, Math.ceil(cam.oy + cam.sy + (cam.y - y) * S) + 3));
+}
 function backdrop(W, H, T, cam, t) {
   const z = S / 40, u = Math.max(H, 380), near = (q, par) => (q - cam.x * par) * z + cam.ox, far = (x, par) => (x - cam.ox) / z + cam.x * par; // each layer is measured from the camera's own spot, so zooming never makes it slide
   c.fillStyle = fade(0, H * .75, T.sky); c.fillRect(0, 0, W, H);
@@ -359,10 +367,14 @@ function backdrop(W, H, T, cam, t) {
     for (let k = k0; near(k * st, 3) < W + 20; k++) { const x = near(k * st, 3); if (T.paper === 'stripes') c.fillRect(x, 0, st * .5 * z, H); else for (let y = -1; y < H / (st * z); y++) { const py = (y + (T.paper === 'dots' && k & 1 ? .5 : 0)) * st * z + dy % (st * z); if (T.paper === 'tiles') { rr(x, py, st * z * .92, st * z * .92, 3); c.fill(); } else { circ(x, py, 4.5 * z); c.fill(); } } }
     c.globalAlpha = 1;
   }
+  const panes = [], place = (l, li, f) => { // panes: where the glass is. place: goes along the things that stand on a shelf
+    for (let k = Math.floor(far(-200, l.par) / l.gap) - 1; near(k * l.gap, l.par) < W + 200; k++) if (seed(k + li * 31) >= l.skip) f(k, near(k * l.gap + seed(k + li) * l.gap * .45, l.par), z * l.size * (.72 + .5 * seed(k + 12)));
+  }, shelfTop = l => H * l.base + cam.y * l.par * .55;
+  if (air && !T.land[0].roll) place(T.land[0], 0, (k, x, h) => air.behind(c, x, shelfTop(T.land[0]), h, .42)); // before the windows, since no shadow falls on glass
   if (T.window) { // tall windows let the light in
     const w = 230, h = 290, st = 640; for (let k = Math.floor(far(-w * z * 2, 4) / st); near(k * st, 4) < W + 60; k++) {
       const x = near(k * st + 180, 4), y = H * .5 - (h + 28) * z + cam.y * 2.2, a = w * z, b = h * z, f = 11 * z; if (x > W + 60) continue; glow(x + a / 2, y + b / 2, b * 1.15, T.window[1], T.moon ? .18 : .3);
-      rr(x - f, y - f, a + f * 2, b + f * 2, 8 * z); fill(T.wood[1]); c.fillStyle = fade(y, y + b, T.window); c.fillRect(x, y, a, b);
+      rr(x - f, y - f, a + f * 2, b + f * 2, 8 * z); fill(T.wood[1]); c.fillStyle = fade(y, y + b, T.window); c.fillRect(x, y, a, b); panes.push([x, y, a, b]);
       if (T.moon) { for (let i = 0; i < 9; i++) { circ(x + a * seed(k * 9 + i), y + b * seed(k * 7 + i + 50) * .9, (1 + seed(i + k) * 1.2) * z); fill('rgba(255,250,225,.6)'); } if (k % 2 === 0) { const X = x + a * .74, Y = y + b * .64; glow(X, Y, 60 * z, '#f3efd9', .25); circ(X, Y, 19 * z); fill('#f3efd9'); } }
       seg(x + a / 2, y, x + a / 2, y + b, T.wood[1], f * .8); seg(x, y + b * .5, x + a, y + b * .5, T.wood[1], f * .8); rr(x - f * 2, y + b, a + f * 4, f * 1.5, 4 * z); fill(T.wood[0]);
     }
@@ -372,12 +384,15 @@ function backdrop(W, H, T, cam, t) {
     const y = q => H * .13 + cam.y * 3.4 + 16 * z * Math.sin(q * .0085), p = []; for (let x = -40; x <= W + 60; x += 40) p.push([x, y(far(x, 8))]); c.beginPath(); soft(p); line('#ffffff', 2.5 * z);
     for (let k = Math.floor(far(-80, 8) / 92); near(k * 92, 8) < W + 80; k++) { if (seed(k + 14) < .2) continue; c.save(); c.translate(near(k * 92, 8), y(k * 92)); c.rotate(.09 * Math.sin(t * 1.7 + k)); CLOTHES[seed(k + 3) * 3 | 0]((34 + seed(k + 8) * 12) * z, T.threads[(seed(k + 21) * T.threads.length) | 0]); c.restore(); }
   }
+  if (air && !T.fluffy) air.lint(c, W, H, z, cam, t, T.stitch, panes);
   for (const [li, l] of T.land.entries()) {
     const top = H * l.base + cam.y * l.par * .55, at = q => top - (l.roll ? z * l.roll * wave(q, l.f, li * 1.7 + 1) : 0);
+    if (air && li && !l.roll) { const y = shelfTop(T.land[li - 1]); c.save(); c.beginPath(); c.rect(0, y, W, Math.max(0, H - y)); c.clip(); place(l, li, (k, x, h) => air.behind(c, x, top, h, .32)); c.restore(); } // and these fall on the shelf behind
     if (l.stand) for (let k = Math.floor(far(-200, l.par) / l.gap) - 1; near(k * l.gap, l.par) < W + 200; k++) { if (seed(k + li * 31) < l.skip) continue; const q = k * l.gap + seed(k + li) * l.gap * .45; c.save(); c.translate(near(q, l.par), at(q) + (l.roll ? 4 : 1) * z); STAND[l.stand[(seed(k + 70) * l.stand.length) | 0]](Math.floor(seed(k + 40) * 997), z * l.size * (.72 + .5 * seed(k + 12)), T); c.restore(); }
     c.fillStyle = T.sky[1]; c.globalAlpha = li ? .07 : .14; c.fillRect(0, 0, W, Math.max(0, top + (l.roll || 0) * z)); c.globalAlpha = 1; // the veil: further things are fainter
-    c.beginPath(); if (l.roll) { const p = []; for (let x = -40; x <= W + 60; x += 26) { const q = Math.floor(far(x, l.par) / 26) * 26; p.push([near(q, l.par), at(q)]); } soft(p); c.lineTo(W + 90, H + 20); c.lineTo(-90, H + 20); } else c.rect(0, top, W, Math.max(0, H - top)); c.closePath(); fill(fade(top, top + 170 * z, [l.col, l.foot]));
+    c.beginPath(); if (l.roll) { const p = []; for (let x = -40; x <= W + 60; x += 26) { const q = Math.floor(far(x, l.par) / 26) * 26; p.push([near(q, l.par), at(q)]); } soft(p); c.lineTo(W + 90, H + 20); c.lineTo(-90, H + 20); } else { const next = T.land[li + 1], low = next && !next.roll ? Math.min(H, shelfTop(next) + 1) : H; c.rect(0, top, W, Math.max(0, low - top)); } c.closePath(); fill(air && !l.roll ? air.board(c, top, z, l.col, l.foot, mix) : fade(top, top + 170 * z, [l.col, l.foot]));
     if (l.lip) { c.fillStyle = l.lip; c.fillRect(0, top, W, 7 * z); c.globalAlpha = .25; c.fillStyle = '#fff'; c.fillRect(0, top, W, 2 * z); c.globalAlpha = 1; }
+    if (air && !l.roll) place(l, li, (k, x, h) => air.foot(c, x, top, h, z));
   }
 }
 // Distance along the drawn ground, so that seams never crawl as the view moves
@@ -692,16 +707,18 @@ function flag(g, who, mine, taken) {
   c.restore();
 }
 
-const foes = Villains({ dodging, get alpha() { return alpha; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, GLOW, fill, line, dash, circ, rr, poly, seg, seed, now });
+const softly = Soft({ seed, solid, ground, now, TAU });
+const foes = Villains({ dodging, get alpha() { return alpha; }, get air() { return air; }, get clock() { return clock; }, ground, INK, RED, RED2, STEEL, STEEL2, SHINE, GREEN, GREEN2, GLOW, fill, line, dash, circ, rr, poly, seg, seed, now });
 const scene = Intro({ foes, get c() { return c; }, INK, STEEL2, fill, line, circ, rr, seg });
 window.Draw = {
+  soft: true, // the soft light of soft.js. Set to false to compare with the plain look.
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
   frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
-    c = ctx; alpha = a; clock = g.t; S = cam.z; const T = theme(g.L), t = g.t;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(W, H, T, cam, t);
+    c = ctx; alpha = a; clock = g.t; S = cam.z; const T = theme(g.L), t = g.t; air = this.soft ? softly : null;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, t); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
-    const x0 = cam.x - cam.ox / S, x1 = x0 + W / S, bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    const bottom = cam.y - (H - cam.oy) / S - 1;
+    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
