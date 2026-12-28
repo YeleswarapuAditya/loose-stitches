@@ -161,23 +161,37 @@ const near = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const spot = (b, x, y) => { const p = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
 // How the legs are moving right now. The soles roll along unseen, so how far they have turned is how far the toy has run.
 function gait(g) {
-  const w = g.soles[0], f = -(w.pa + (w.getAngle() - w.pa) * alpha) * Sim.SOLES[0][2] * 2.1, s = g.gait ||= { f, t: clock, go: 0, air: 0 }, dt = clock - s.t;
-  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = Math.abs(f - s.f) / dt / 2.1; s.go += (Math.min(1, v / 5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; } else if (dt < 0) s.go = s.air = 0;
-  s.f = f; s.t = clock; s.limp = ['F', 'B'].filter(q => g.parts['ul' + q].u.torn || g.parts['ll' + q].u.torn).length; return s;
+  const x = now(g.ch).x, s = g.gait ||= { f: g.beat || 0, x, t: clock, go: 0, air: 0, loll: 0, spin: 0 }, dt = clock - s.t, dx = x - s.x;
+  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = dx / dt; s.go += (Math.min(1, Math.abs(v) / 5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; if (g.beat === undefined && Math.abs(dx) < 2) s.f += dx * Sim.stride(v); } else if (dt < 0) s.go = s.air = 0;
+  if (g.beat !== undefined) s.f = g.pace + (g.beat - g.pace) * alpha || 0;
+  s.x = x; s.t = clock; s.limp = ['F', 'B'].filter(q => g.parts['ul' + q].u.torn || g.parts['ll' + q].u.torn).length;
+  // A stuffed toy doesn't run so much as bound along: up on every step, tipping from one foot to the other, with the head flopping along after.
+  const land = 1 - s.air, up = Math.abs(Math.cos(s.f)), low = 1 - (g.fold || 0) * .7; s.hop = (.08 + .13 * up) * s.go * land * low; s.rock = (Math.sin(s.f) * .17 * Math.min(1, s.go * 2.5) + .03 * s.go) * land * low; s.puff = (up - .6) * .1 * s.go * land * low;
+  if (dt > 0) { const q = Math.min(dt, .05), to = -Math.sin(s.f * 2 - .9) * .16 * s.go * land; s.spin += ((to - s.loll) * 190 - s.spin * 11) * q; s.loll = Math.max(-.4, Math.min(.4, s.loll + s.spin * q)); }
+  return s;
 }
-// Where each leg is drawn: running, tucked up in the air, or dangling. Knocked over, they ease into the loose rag doll.
+// Where each leg is drawn: bounding, tucked up in the air, or dangling. The legs are stuffed, so they swing from the hip and hardly bend. Knocked over, they ease into the loose rag doll.
 function step(g, side) {
   const A = g.parts['ul' + side], B = g.parts['ll' + side], left = g.film ? 0 : g.attached ? 1 : 1 - (g.t - g.offT) / .2; if (A.u.torn || B.u.torn || !(left > 0)) return [];
-  const s = g.gait || gait(g), F = side === 'F', f = s.f + (F ? 0 : Math.PI), run = s.go * (1 - (g.fold || 0) * .35), hang = g.hang || g.jet, up = hang ? (F ? [.12, .1] : [-.1, .02]) : F ? [.3, .26] : [-.32, .16], mix = (a, b) => a + (b - a) * s.air;
-  const x = mix((F ? .07 : -.07) * (1 - run) + Math.cos(f) * .44 * run, up[0]), y = mix(Math.max(0, -Math.sin(f)) * .32 * run, up[1]), h = spot(g.parts.torso, 0, -.26), e = spot(g.ch, x, Sim.FOOT + y); if (!s.limp) e[1] -= g.bob || 0; // the body bounces, the feet stay on the ground
+  const s = g.gait || gait(g), F = side === 'F', f = s.f + (F ? 0 : Math.PI), run = s.go * (1 - (g.fold || 0) * .35), hang = g.hang || g.jet, up = hang ? (F ? [.12, .1] : [-.1, .02]) : F ? [.3, .26] : [-.32, .16], mix = (a, b) => a + (b - a) * s.air, h = spot(g.parts.torso, 0, -.26);
+  const kick = Math.cos(f) * .8 * run, fore = Math.max(0, -Math.sin(f)), x = mix((F ? .07 : -.07) * (1 - run) + Math.sin(kick) * .78, up[0]), y = mix(((1 - Math.cos(kick)) * .5 + fore * .13) * (run > .02 ? 1 : 0), up[1]), e = spot(g.ch, x, Sim.FOOT + y);
+  if (g.bob !== undefined && s.rock) { const u = e[0] - h[0], v = e[1] - h[1] - s.hop * .75, a = s.rock; e[0] = h[0] + u * Math.cos(a) - v * Math.sin(a); e[1] = h[1] + u * Math.sin(a) + v * Math.cos(a); }
   const l1 = .4, l2 = .42, dx = e[0] - h[0], dy = e[1] - h[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
   const k = [h[0] + l1 * Math.sin(a1), h[1] - l1 * Math.cos(a1)], a2 = Math.atan2(h[1] + dy / Math.hypot(dx, dy) * d - k[1], h[0] + dx / Math.hypot(dx, dy) * d - k[0]) + Math.PI / 2, end = [k[0] + l2 * Math.sin(a2), k[1] - l2 * Math.cos(a2)], m = left * left * (3 - 2 * left);
   return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, (k[0] + end[0]) / 2, (k[1] + end[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(r, a, m)]; });
 }
+// Stuffed arms have no elbow to speak of. On the run they swing straight from the shoulder, and the paw flops along a little late.
+function flap(g, side) {
+  const A = g.parts['ua' + side], B = g.parts['la' + side], s = g.gait; if (!g.attached || !s || g.film || A.u.torn || B.u.torn) return [];
+  const m = Math.min(1, s.go * 1.6) * (1 - s.air) * (1 - Math.min(1, (g.fold || 0) * 1.5)); if (m < .01) return [];
+  const f = s.f + (side === 'F' ? 0 : Math.PI), lift = .28 * Math.abs(Math.cos(s.f - .5)), a1 = .3 + lift - Math.cos(f - .35) * (.45 + .6 * s.go), a2 = .4 + lift - Math.cos(f - 1.1) * (.5 + .75 * s.go);
+  const h = spot(g.parts.torso, side === 'F' ? .05 : -.03, .22), l = .34, k = [h[0] + l * Math.sin(a1), h[1] - l * Math.cos(a1)];
+  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, k[0] + l / 2 * Math.sin(a2), k[1] - l / 2 * Math.cos(a2), a2]].map(([b, x, y, a]) => { const p = now(b); return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(b.pa + (b.getAngle() - b.pa) * alpha, a, m)]; });
+}
 function limb(g, id, side, arm) {
   const L = LOOK[id], [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' ? L.skin : L.top) : L.low;
   const raw = UNDONE[id], lo = raw.includes(b + side) && dark(RAW, shade), up = raw.includes(a + side) && dark(RAW, shade);
-  const pose = arm ? hot.arm(g, side) : step(g, side);
+  let pose = arm ? hot.arm(g, side) : step(g, side); if (arm && !pose.length) pose = flap(g, side);
   at(P[b + side], () => {
     if (lo) { // not coloured in yet: no shoe, no glove, just the pencil marks and the stitches holding it on
       capsule(arm ? .32 : .4, arm ? .13 : .15, lo, PENCIL);
@@ -267,10 +281,11 @@ function figure(g) {
   c.save(); if (away) { c.translate(q.x, q.y + .35 * away); c.scale(1 - .22 * away, 1 - .22 * away); c.translate(-q.x, -q.y); c.globalAlpha = 1 - .45 * away; }
   tilt = g.tilt && g.attached ? { x: q.x, y: q.y, a: g.tilt } : null;
   if (g.squash && g.attached) { const s = Math.max(-.14, Math.min(.16, g.squash)), y = q.y - Sim.SOLES[0][2]; c.translate(q.x, y); c.scale(1 + s * .6, 1 - s); c.translate(-q.x, -y); }
-  if (g.attached) { const s = gait(g); g.bob = g.film ? 0 : Math.abs(Math.cos(s.f)) * (s.limp ? .16 : .05) * s.go * (1 - s.air); c.translate(0, g.bob); }
+  let loll = 0;
+  if (g.attached) { const s = gait(g); g.bob = 0; if (!g.film) { const [hx, hy] = spot(g.parts.torso, 0, -.26), y = q.y - Sim.SOLES[0][2]; loll = s.loll; g.bob = s.hop; c.translate(0, s.hop); c.translate(q.x, y); c.scale(1 - s.puff * .7, 1 + s.puff); c.translate(-q.x, -y); c.translate(hx, hy); c.rotate(-s.rock); c.translate(-hx, -hy); } }
   const paint = {
     armB: () => limb(g, id, 'B', 1), armF: () => limb(g, id, 'F', 1), legB: () => limb(g, id, 'B', 0), legF: () => limb(g, id, 'F', 0),
-    torso: () => torso(g, id), head: () => at(g.parts.head, () => { head(id, mood); if (g.parts.head.u.torn) tuft(0, -.27, .1 * swell(g, g.parts.head.u)); }),
+    torso: () => torso(g, id), head: () => at(g.parts.head, () => { if (loll) { c.translate(0, -.24); c.rotate(loll); c.translate(0, .24); } head(id, mood); if (g.parts.head.u.torn) tuft(0, -.27, .1 * swell(g, g.parts.head.u)); }),
     gear: () => GEAR[id](g),
   };
   // Threads still holding a torn part: they stretch thin, snap, and spring back
