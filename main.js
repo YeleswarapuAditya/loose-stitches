@@ -542,7 +542,7 @@ function feel(fall) {
   if (g.grounded) {
     if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .2 + s * .4, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
     flying = 0; const beat = Math.floor(g.beat / Math.PI - .5); if (beat !== paces) { paces = beat; if (vx > .8 || vx < -.8) hiss(.05, 420, Math.min(.16, .05 + Math.abs(vx) * .01)); } const skid = g.input.back && vx > 3;
-    if (skid ? g.t % .05 < DT : vx > 5 && g.t % .14 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
+    if (skid ? g.t % .05 < DT : vx > 4 && g.t % .14 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
   } else flying += DT;
 }
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }

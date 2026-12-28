@@ -162,7 +162,7 @@ const spot = (b, x, y) => { const p = now(b), a = b.pa + (b.getAngle() - b.pa) *
 // How the legs are moving right now. The soles roll along unseen, so how far they have turned is how far the toy has run.
 function gait(g) {
   const x = now(g.ch).x, s = g.gait ||= { f: g.beat || 0, x, t: clock, go: 0, air: 0, loll: 0, spin: 0 }, dt = clock - s.t, dx = x - s.x;
-  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = dx / dt; s.go += (Math.min(1, Math.abs(v) / 5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; if (g.beat === undefined && Math.abs(dx) < 2) s.f += dx * Sim.stride(v); } else if (dt < 0) s.go = s.air = 0;
+  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = dx / dt; s.go += (Math.min(1, Math.abs(v) / 4.5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; if (g.beat === undefined && Math.abs(dx) < 2) s.f += dx * Sim.stride(v); } else if (dt < 0) s.go = s.air = 0;
   if (g.beat !== undefined) s.f = g.pace + (g.beat - g.pace) * alpha || 0;
   s.x = x; s.t = clock; s.limp = ['F', 'B'].filter(q => g.parts['ul' + q].u.torn || g.parts['ll' + q].u.torn).length;
   // A stuffed toy doesn't run so much as bound along: up on every step, tipping from one foot to the other, with the head flopping along after.
