@@ -38,9 +38,10 @@ window.Soft = pen => {
       for (const s of g.springs) if (s.x > x0 - 2 && s.x < x1 + 2) lay(c, g, s.x, 1.2, .6, s.y + .3, .36);
     },
     // Things on the shelves: a blurred shape on the wall behind, away from the window, and a dark patch where they stand
-    behind(c, x, y, h, a) { c.globalAlpha = a; c.drawImage(slab(), x - h * .52, y - h * .98, h * 1.35, h * 1.25); c.globalAlpha = 1; },
+    behind(c, x, y, h, a) { c.globalAlpha = a; c.drawImage(slab(), size * .42, 0, size * .58, size * .8, x + h * .05, y - h * .98, h * .78, h); c.globalAlpha = 1; }, // the left half would be hidden anyway
     foot(c, x, y, h, z) { c.globalAlpha = .6; c.drawImage(blob(), 0, size / 2, size, size / 2, x - h * .75, y, h * 1.5, 20 * z); c.globalAlpha = 1; },
-    ledge(c, y, W, z) { const f = c.createLinearGradient(0, y, 0, y + 46 * z); f.addColorStop(0, 'rgba(6,10,24,.5)'); f.addColorStop(.35, 'rgba(6,10,24,.2)'); f.addColorStop(1, 'rgba(6,10,24,0)'); c.fillStyle = f; c.fillRect(0, y, W, 46 * z); },
+// The front of a shelf, darkest just under its lip
+    board(c, y, z, col, foot, mix) { const f = c.createLinearGradient(0, y, 0, y + 170 * z), at = (k, d) => f.addColorStop(k, mix(mix(col, foot, k), '#060a18', d)); at(0, .5); at(.04, .5); at(.13, .2); at(.31, 0); at(1, 0); return f; },
     // Dust in a torch beam. The caller has already clipped to the exact shape that catches a toy, so none of this can spill past its edge.
     // It only ever lightens the beam, never so much that its colour is lost: yellow is searching, red has seen you.
     beam(c, u, t, hot) {
@@ -54,6 +55,15 @@ window.Soft = pen => {
         const X = (seed(i + 300) * 12 + t * (.1 + .16 * seed(i + 9))) % 12 - 6, y = ((seed(i + 500) * 4.6 - t * (.05 + .1 * seed(i + 77))) % 4.6 + 4.6) % 4.6 + .1 * Math.sin(t * 1.1 + i), x = X / dir; if (x < q.mouth || x > q.len + 1) continue;
         c.globalAlpha = (.55 + .4 * Math.sin(t * (1 + seed(i)) + i * 2)) * (1 - .45 * x / q.len); c.beginPath(); c.ellipse(x, y, (.02 + .035 * seed(i + 40) ** 2) / Math.max(.3, Math.abs(dir)), .02 + .035 * seed(i + 40) ** 2, 0, 0, TAU); c.fillStyle = '#fffbe8'; c.fill();
       }
+      c.restore();
+    },
+    // The same for the big torches that shine down on a patch of floor. The caller has clipped to the light here too.
+    shaft(c, hx, hy, x, y, r, t, hot) {
+      t *= slow; c.save(); const f = c.createLinearGradient(hx, hy, x, y), a0 = c.globalAlpha; f.addColorStop(0, `rgba(255,${hot ? '190,170' : '240,190'},.34)`); f.addColorStop(1, 'rgba(255,236,185,.06)'); c.fillStyle = f;
+      for (let i = 0; i < 5; i++) { const m = x + r * (-.8 + .4 * i + .12 * Math.sin(t * .5 + i * 2.3)), w = r * (.08 + .06 * seed(i + 4)); c.beginPath(); c.moveTo(hx, hy); c.lineTo(m - w, y); c.lineTo(m + w, y); c.closePath(); c.fill(); }
+      const w = Math.abs(hx - x) + r * 2, h = hy - y, left = Math.min(hx, x) - r; c.fillStyle = '#fffbe8'; // specks belong to the room, not the beam, so they are counted from the start of the level
+      const cell = 1.3, i0 = Math.floor(left / cell), i1 = Math.ceil((left + w) / cell), j1 = Math.ceil(Math.min(h, 9) / cell);
+      for (let i = i0; i < i1; i++) for (let j = 0; j < j1; j++) { const n = i * 13.7 + j * 71.3, X = (i + seed(n) + .4 * Math.sin(t * .3 + n)) * cell, Y = y + (j + seed(n + 5) + .4 * Math.sin(t * .23 + n * 2)) * cell; c.globalAlpha = a0 * (.45 + .35 * Math.sin(t * (1 + seed(n + 2)) + n)); c.beginPath(); c.arc(X, Y, .025 + .04 * seed(n + 8) ** 2, 0, TAU); c.fill(); }
       c.restore();
     },
     // Lint and loose ends in the air of the room. It hangs behind the track and everything on it, and stays pale and small, so it is never taken for a coin or a pin.

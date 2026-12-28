@@ -104,6 +104,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `villains.js`: art for the villains
 - `intro.js`: the opening scene
 - `dye.js`: art for dye pools, pipes and threads
+- `soft.js`: the soft light, which is blurred shadows, dust in torch beams and lint. Paint only, never physics.
 - `planck.min.js`: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2 physics engine (MIT license)
 - `peerjs.min.js`: [PeerJS](https://github.com/peers/peerjs) 1.5.5 (MIT license)
 
