@@ -17,6 +17,7 @@ const RIDERS = [
 // The body, measured from a point between the soles. The soles are two small rollers nobody sees: they carry the weight and do the running. The legs are only along for the ride, and draw.js moves them in step.
 const SOLES = [[-.2, 0, .2], [.2, 0, .2]], HIP = [0, .64], FOOT = -.08, COM = [0, .16], LEAN = .1, SPIN = 4.8, SQUAT = .36, FOLD = .95; // SQUAT, FOLD: how far a duck lowers the hips and folds the back
 const HOBBLE = .55; // how fast one leg is, next to two
+const HALT = .8; // how hard the feet dig in once forward and back are let go, next to braking with back
 // How far round the stride goes for each metre at speed v: short, quick steps to set off, long bounding ones at a run. One full turn is a step with each foot.
 const stride = v => 1.7 + 1.5 * Math.max(0, 1 - Math.abs(v) / 4.5);
 
@@ -526,7 +527,7 @@ class Game {
   add_belt(i) { this.belts.push({ x: i.x, y: i.y, w: i.w, ax: i.ax }); }
   // Shredder teeth waiting at the bottom of a gap
   add_jaws(i) { this.jaws.push({ x: i.x, y: i.y, w: i.w }); }
-  drag(ax) { if (this.grounded || !this.attached) for (const q of this.connected) q.applyForce(V(ax * q.getMass(), 0), q.getWorldCenter(), true); }
+  drag(ax) { this.shoved = this.t; if (this.grounded || !this.attached) for (const q of this.connected) q.applyForce(V(ax * q.getMass(), 0), q.getWorldCenter(), true); }
   add_crate(i) { this.crates.push({ x: i.x, y: i.y }); }
   // The Inspector looks up from the clipboard now and then. Anything still moving gets the stamp.
   add_inspector(i) {
@@ -570,7 +571,7 @@ class Game {
       const inside = x > u.x0 && x < u.x0 + u.w, keep = q => Math.max(u.x0 + 1, Math.min(u.x0 + u.w - 1, q)); if (inside && !u.met) { u.met = t; this.emit('meet', x, u.y0, { who: u.k }); }
       if (u.k === 'stitcher') {
         const s = t - u.t0; if (!inside) continue;
-        if (this.grounded || !this.attached) for (const q of this.connected) q.applyForce(V(u.belt * q.getMass(), 0), q.getWorldCenter(), true);
+        this.drag(u.belt);
         if (s > 1.25 && t > u.next) { u.n++; u.x = keep(x + v.x * (u.n % 3 ? .8 : .3)); u.t0 = t; u.next = t + (u.n % 3 ? 1.3 : 1.8); this.emit('aim', u.x, u.y0); } // two where you're going, then one where you are
         else if (s > 1.25) u.x += Math.max(-14 * DT, Math.min(14 * DT, keep(x + v.x * .5) - u.x));
         if (s >= .8 && s < .8 + DT) this.emit('stitch', u.x, u.y0);
@@ -632,7 +633,7 @@ class Game {
         const to = (sp, q) => { u.x += Math.max(-sp * DT, Math.min(sp * DT, keep(q) - u.x)); };
         if (u.mode === 'hunt') { to(6.3, x + v.x * .35); if (s > 1.3 * quick) { go('suck'); this.emit('suck', u.x, u.y0); } }
         else if (u.mode === 'suck') {
-          to(3 + n, x); const d = u.x - x, near = Math.max(0, 1 - Math.abs(d) / 9); if (inside) for (const q of this.connected) q.applyForce(V(Math.max(-1, Math.min(1, d)) * (near && 3 + 6 * near) * q.getMass(), (Math.abs(d) < 1.6 ? 9 : 0) * q.getMass()), q.getWorldCenter(), true);
+          to(3 + n, x); const d = u.x - x, near = Math.max(0, 1 - Math.abs(d) / 9); if (inside) this.shoved = t; if (inside) for (const q of this.connected) q.applyForce(V(Math.max(-1, Math.min(1, d)) * (near && 3 + 6 * near) * q.getMass(), (Math.abs(d) < 1.6 ? 9 : 0) * q.getMass()), q.getWorldCenter(), true);
           if (s > 1.1 * quick) { go('slam'); u.t0 = t; this.emit('aim', u.x, u.y0); }
         } else { if (s >= .74 && s < .74 + DT) this.emit('seal', u.x, u.y0); if (s > 1.6) go('hunt'); }
         const p = this.plugs[n]; // one at a time, in order
@@ -719,7 +720,7 @@ class Game {
   // Take hold of a thread, or of the rafters by the tail. The catch turns a fall into a swing, without a jerk.
   hook(r) {
     const ch = this.ch, c = ch.getWorldCenter(), l = Math.hypot(c.x - r.x, c.y - r.y), ux = (r.y - c.y) / l, uy = (c.x - r.x) / l, v = ch.getLinearVelocity(), along = v.x * ux + v.y * uy, k = Math.sign(along) * Math.min(this.brisk(r), Math.abs(along) + .5 * (v.length() - Math.abs(along)));
-    for (const b of this.all) b.setLinearVelocity(V(ux * k, uy * k));
+    for (const b of this.connected) b.setLinearVelocity(V(ux * k, uy * k));
     this.hang = { r, t: this.t, len: l, j: this.w.createJoint(new pl.RopeJoint({ maxLength: l, localAnchorA: V(r.x, r.y), localAnchorB: V(...COM), collideConnected: true }, this.ground, ch)) };
     this.rise = false; this.want = 0;
   }
@@ -790,7 +791,7 @@ class Game {
       for (const [b, to, t] of [[this.parts['ua' + s], ua, tq], [this.parts['la' + s], la, tq * .4]]) if (b.u.on && b.j) { b.j.setMotorSpeed(Math.max(-14, Math.min(14, (to - b.j.getJointAngle()) * 14))); b.j.setMaxMotorTorque(t); }
     }
   }
-  get connected() { return this.attached ? this.all : Object.values(this.parts).filter(b => b.u.on); }
+  get connected() { return (this.attached ? this.all : Object.values(this.parts)).filter(b => this.own(b)); }
   // A limb that has come off can roll, burn or be crushed anywhere without that touching the toy.
   own(b) { return b.u.k !== 'part' || b.u.on; }
   legs() { return ['F', 'B'].filter(s => this.parts['ul' + s].u.on && this.parts['ll' + s].u.on).length; }
@@ -801,7 +802,7 @@ class Game {
   letGo(why) {
     if (!this.attached || this.whole) return;
     this.unhook(); this.attached = false; this.offT = this.t;
-    for (const j of [...this.grips, this.seat]) this.w.destroyJoint(j);
+    for (const j of [...this.grips, this.seat]) if (j) this.w.destroyJoint(j);
     this.grips = []; for (const b of [this.ch, ...this.soles]) b.setActive(false); // off its feet: from here on there is only the rag doll
     for (const { u, j } of Object.values(this.parts)) if (j && u.kind !== 'head') { j.setMotorSpeed(0); j.setMaxMotorTorque({ ua: .25, la: .18, ul: .25, ll: .18 }[u.kind]); }
     for (const k of ['ulF', 'ulB', 'llF', 'llB']) this.parts[k].getFixtureList().setFriction(.55);
@@ -812,7 +813,8 @@ class Game {
     const p = b.getWorldPoint(V(0, u.kind === 'head' ? -.24 : .18));
     this.threads.push({ a: b.j.getBodyA(), b, p: b.j.getLocalAnchorA().clone(), q: b.j.getLocalAnchorB().clone(), t: this.t, snap: 0 });
     this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true; u.tornT = this.t;
-    const kid = { ua: 'la', ul: 'll' }[u.kind]; if (kid) this.parts[kid + u.id.slice(-1)].u.on = false;
+    const kid = { ua: 'la', ul: 'll' }[u.kind], side = u.id.slice(-1); if (kid) this.parts[kid + side].u.on = false;
+    const grip = u.id[1] === 'l' && this.grips['FB'.indexOf(side)]; if (grip) { this.w.destroyJoint(grip); this.grips['FB'.indexOf(side)] = null; for (const q of [this.parts['ul' + side], this.parts['ll' + side]]) if (!q.u.on) { q.getFixtureList().setFriction(.55); for (let c = q.getContactList(); c; c = c.next) c.contact.resetFriction(); } } // a torn leg stays behind instead of being dragged along
     b.applyAngularImpulse(Math.sin(this.t * 91) * .06);
     this.emit('rip', p.x, p.y, { part: u.kind, dyed: u.dyed });
     if (u.kind === 'head') this.die('head'); else if (!this.legs() && this.state === 'play') this.letGo('legs');
@@ -897,23 +899,24 @@ class Game {
     this.dodgeCool -= dt;
     if (I.dodge && !this.heldDodge && this.dodgeCool <= 0 && play0) {
       this.dodge = .5; this.dodgeCool = SLIP; for (const b of this.all) this.filter(b, -1, 1, 0xffff & ~HAZ);
-      if (this.attached) for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(Math.min(9.5, v.x + 2.5), v.y)); }
+      if (this.attached) for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(Math.min(9.5, v.x + 2.5), v.y)); }
       const p = T.getPosition(); this.emit('dodge', p.x, p.y);
     } else if (this.dodge > 0 && (this.dodge -= dt) <= 0) for (const b of this.all) this.filter(b, -1, 1, 0xffff);
     this.heldDodge = I.dodge;
     for (const f of this.fans) if (f.per) { const on = this.blowing(f); if (on && f.was === false && front > f.x - 14 && front < f.x + f.w) this.emit('puff', f.x + f.w / 2, f.y); f.was = on; }
     for (const b of this.looms) { const on = (this.t + b.u.ph) % b.u.per < b.u.per * b.u.on; if (on !== b.isActive()) { b.setActive(on); const p = b.getPosition(); if (on && Math.abs(p.x - front) < 12) this.emit('ambush', p.x, p.y); } }
-    { const p = (this.attached ? ch : T).getPosition(); for (const f of this.fans) if (this.blowing(f) && p.x > f.x && p.x < f.x + f.w && p.y > f.y - .5 && p.y < f.y + f.h) for (const b of this.connected) { const m = b.getMass(), up = f.ay > 0 && b.getLinearVelocity().y > (f.h < 9 ? 11 : 7) ? 0 : f.ay; b.applyForce(V(f.ax * m, up * m), b.getWorldCenter(), true); } }
+    { const p = (this.attached ? ch : T).getPosition(); for (const f of this.fans) if (this.blowing(f) && p.x > f.x && p.x < f.x + f.w && p.y > f.y - .5 && p.y < f.y + f.h) { if (f.ax) this.shoved = this.t; for (const b of this.connected) { const m = b.getMass(), up = f.ay > 0 && b.getLinearVelocity().y > (f.h < 9 ? 11 : 7) ? 0 : f.ay; b.applyForce(V(f.ax * m, up * m), b.getWorldCenter(), true); } } }
     this.shoot(front); this.soak(front); this.sway();
     const play = this.state === 'play';
     if (this.attached) {
       let ground = 0;
       const limp = this.legs() < 2, pace = R.speed * (limp ? HOBBLE : 1);
+      const coast = this.dodge > 0 || this.t - (this.shoved ?? -9) < .05; // a dodge, wind, a belt or a boost still carries a toy that is standing still
       for (const w of this.soles) {
         for (let c = w.getContactList(); c; c = c.next) if (c.contact.isTouching()) { ground++; break; }
         const drive = I.go ? 1 : I.back ? -.45 : 0, sp = w.getAngularVelocity(), want = -drive * pace / w.u.r;
         w.j.setMotorSpeed(drive ? want : 0);
-        w.j.setMaxMotorTorque(drive ? ((drive > 0 ? sp < want : sp > want) ? (this.t - (this.zip ?? -9) < 1.5 ? .5 : R.torque * w.u.r) : R.torque * w.u.r * 1.65) : .12);
+        w.j.setMaxMotorTorque(drive ? ((drive > 0 ? sp < want : sp > want) ? (this.t - (this.zip ?? -9) < 1.5 ? .5 : R.torque * w.u.r) : R.torque * w.u.r * 1.65) : coast ? .12 : R.torque * HALT); // no key, no running: the feet plant, on a slope too
         if (I.back && ch.getLinearVelocity().x > 1.5) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
       }
       this.grounded = ground; { const v = ch.getLinearVelocity().x; this.beat = (this.pace = this.beat || 0) + v * stride(v) * dt; } // legs, arms and footsteps all keep this beat
@@ -922,20 +925,20 @@ class Game {
       else if (!ground) ch.applyTorque(-w * 2.2, true);
       this.jet = false; this.crouch(I.duck); this.jetWait = (this.jetWait || 0) - dt;
       this.air = ground ? 0 : this.air + dt; 
-      const press = I.jump && !this.held, lift = vy => { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, Math.max(v.y * .3, 0) + vy)); } const p = ch.getPosition(); this.emit('hop', p.x, p.y - .3); };
+      const press = I.jump && !this.held, lift = vy => { for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x, Math.max(v.y * .3, 0) + vy)); } const p = ch.getPosition(); this.emit('hop', p.x, p.y - .3); };
       // On a thread: forward and back pump the swing, jump flings you off it, duck lets go.
       let flung = false;
       if (this.hang) {
         const a = this.hang.r.a, pump = (I.go ? 5 : 0) - (I.back ? 5 : 0); this.jetWait = .25; this.air = 1;
-        if (pump && (ch.getLinearVelocity().length() < this.brisk(this.hang.r) || pump * this.hang.r.w < 0)) for (const b of this.all) b.applyForce(V(Math.cos(a) * pump * b.getMass(), Math.sin(a) * pump * b.getMass()), b.getWorldCenter(), true);
-        if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.all) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
+        if (pump && (ch.getLinearVelocity().length() < this.brisk(this.hang.r) || pump * this.hang.r.w < 0)) for (const b of this.connected) b.applyForce(V(Math.cos(a) * pump * b.getMass(), Math.sin(a) * pump * b.getMass()), b.getWorldCenter(), true);
+        if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
       }
       if (press && !flung) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
       if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift((R.hop || 6.6) * (limp ? .8 : 1)); }
       else if (this.want > 0 && R.power === 'hop' && this.fuel >= 1 && this.cool <= 0) { this.fuel = 0; this.cool = .12; this.want = 0; this.rise = false; lift(6); this.emit('power', ch.getPosition().x, ch.getPosition().y); }
       else if (this.want > 0 && R.power === 'tail' && this.fuel >= 1 && this.cool <= 0 && !flung && !this.hang) { this.fuel = 0; this.reach(); }
       else if (R.last && I.jump && !press && !I.duck && !ground && this.jetWait < 0 && this.fuel > 0) {
-        const v = ch.getLinearVelocity(), push = (x, y) => { this.jet = true; this.fuel = Math.max(0, this.fuel - dt / R.last); for (const b of this.all) b.applyForce(V(x * b.getMass(), y * b.getMass()), b.getWorldCenter(), true); };
+        const v = ch.getLinearVelocity(), push = (x, y) => { this.jet = true; this.fuel = Math.max(0, this.fuel - dt / R.last); for (const b of this.connected) b.applyForce(V(x * b.getMass(), y * b.getMass()), b.getWorldCenter(), true); };
         if (R.power === 'soap') push(v.x < 10 ? 12 : 0, 7); else if (R.power === 'steam') push(3, v.y < 2.5 ? 19 : 8);
         else if (v.y < 0) push(v.x < 7 ? 3 : 0, Math.max(0, Math.min(40, (-1.4 - v.y) * 12 + (this.L.g || G))));
       }
@@ -943,7 +946,7 @@ class Game {
       // Let go early for a lower jump: the climb eases off. Duck in the air to drop straight back down.
       const vy = ch.getLinearVelocity().y; if (vy <= 0) this.rise = false;
       const pull = !ground && this.air > .02 ? (I.duck ? (vy > -7 ? 34 : 0) : this.rise && !I.jump ? 16 : 0) : 0;
-      if (pull) for (const b of this.all) b.applyForce(V(0, -pull * b.getMass()), b.getWorldCenter(), true);
+      if (pull) for (const b of this.connected) b.applyForce(V(0, -pull * b.getMass()), b.getWorldCenter(), true);
       const f = this.seat.getReactionForce(1 / dt); if (f.length() > 2600) this.letGo('force');
     } else if (play) {
       // On your own: flop, roll and wriggle toward the finish.
@@ -964,7 +967,7 @@ class Game {
         this.emit('spring', s.x, s.y);
       }
     }
-    for (const s of this.boosts) if (tp.x > s.x && tp.x < s.x + s.w && Math.abs(tp.y - s.y) < 1.2) for (const b of this.connected) { const v = b.getLinearVelocity(); this.zip = this.t; if (v.x < 13) b.setLinearVelocity(V(v.x + 34 * dt, v.y)); if (this.t % .1 < dt) this.emit('zip', tp.x, tp.y - .3); }
+    for (const s of this.boosts) if (tp.x > s.x && tp.x < s.x + s.w && Math.abs(tp.y - s.y) < 1.2) { this.shoved = this.t; for (const b of this.connected) { const v = b.getLinearVelocity(); this.zip = this.t; if (v.x < 13) b.setLinearVelocity(V(v.x + 34 * dt, v.y)); if (this.t % .1 < dt) this.emit('zip', tp.x, tp.y - .3); } }
 
     if (play) { const v = (this.attached ? ch : T).getLinearVelocity(); this.rush.x += (v.x - this.rush.x) * .15; this.rush.y += (v.y - this.rush.y) * .15; } // speed over the last tenth of a second, for the crash
     this.tug(); if (this.why === 'caught') this.hoist();
@@ -1050,7 +1053,7 @@ class Game {
     if (o.k === 'cutter' || o.k === 'swing' || o.k === 'curtain' || o.k === 'bolt' || o.k === 'drip') { if (o.k === 'drip') o.spent = true; if (this.dodge <= 0) o.k === 'drip' ? this.scald(a) : this.hurt(a, 200); return; }
     if (FLATTENS[o.k]) { if (!n) { this.hurt(a, u.kind === 'head' ? 100 : major ? 70 : 60); if (this.attached) this.letGo('press'); } return; }
     if (o.k === 'pins' && !n) { // one leg gone is a hobble, two is a flop
-      this.hurt(a, major ? 60 : 90); if (this.attached && !leg) this.letGo(); if (this.attached) for (const q of this.all) { const v = q.getLinearVelocity(); q.setLinearVelocity(V(v.x, Math.max(v.y, 3.5))); } return;
+      this.hurt(a, major ? 60 : 90); if (this.attached && !leg) this.letGo(); if (this.attached) for (const q of this.connected) { const v = q.getLinearVelocity(); q.setLinearVelocity(V(v.x, Math.max(v.y, 3.5))); } return;
     }
     if (o.k === 'shears' && !n) { if (b.getAngularVelocity() ** 2 > .2) this.hurt(a, major ? 75 : 200); return; }
     if (!n) return;
