@@ -176,6 +176,25 @@ const LEVELS = [
     t.curve(16, -6).put('boost', 0, 0, { w: 4 }).flat(4).ramp(6, 2.2).buttons(3, 3, 3, 3).put('jaws', 0, 0, { w: 12 }).gap(12, -1.4).curve(11, -3).flat(10).put('pins', 0, 0, { w: 2 }).flat(9).put('curtain', 0, 0).end('lid', 'slam', 'creep');
   } },
 ];
+// The way behind the wall. Every level has one seam that has come loose: dodge right on it and you slip through, onto the parcel belt that runs behind the scenery.
+// The belt is much faster than any toy, and its traps come at that speed. 'at' is where the seam is, 'h' how far off the ground (0 is a toy standing there), 'to' where you come out again.
+// The main course never changes because of these. Nothing behind the wall exists until somebody gets there.
+const SEAMS = {
+  hem: { at: 43.6, to: 75, h: 0, make: t => t.put('pins', 13.5, 0, { w: 1.6 }).put('press', 20, 0, { w: 1.4 }).put('pins', 25.5, 0, { w: 1.6 }) },
+  pins: { at: 69, to: 118, h: 0, make: t => t.put('pins', 14, 0, { w: 2 }).put('pins', 22, 0, { w: 2.4 }).put('press', 32, 0, { w: 1.4 }).put('pins', 38.5, 0, { w: 2 }) },
+  rotary: { at: 60, to: 108, h: 0, make: t => t.put('cutter', 14, .5, { r: .8, ay: 0 }).put('press', 20.5, 0, { w: 1.4 }).put('cutter', 30, 3.3, { r: 1, ay: 2.8, sp: 2.4 }).flat(36).gap(5) },
+  bobbin: { at: 66.5, to: 115, h: 0, make: t => t.flat(13).gap(7).put('needle', 8, 0, { per: 1.5 }).put('needle', 12, 0, { per: 1.5, ph: .5 }).put('press', 18, 0, { w: 1.4 }).put('pins', 23, 0, { w: 1.6 }) },
+  unravel: { at: 96, to: 142, h: 1.5, make: t => t.put('pins', 14, 0, { w: 2.4 }).put('press', 21, 0, { w: 1.2 }).put('curtain', 29, 0).put('pins', 32.5, 0, { w: 2 }).put('press', 38, 0, { w: 1.4 }) },
+  laundry: { at: 265, to: 325, h: 4, make: t => t.flat(18).gap(6).put('swing', 9, 6.4, { len: 5.2, amp: 1, sp: 2.6, r: .8 }).put('pins', 14.5, 0, { w: 2 }).put('press', 20, 0, { w: 1.4 }).flat(23).gap(6).put('pins', 4.5, 0, { w: 1.6 }) },
+  satin: { at: 352, to: 409, h: 0, make: t => t.flat(13).gap(8).put('pins', 5, 0, { w: 2.4 }).put('cutter', 14, 3.3, { r: 1, ay: 2.8, sp: 2.6 }).put('press', 20, 0, { w: 1.4 }).flat(25).gap(7) },
+  blackout: { at: 148.5, to: 223.5, h: 1.5, make: t => t.put('pins', 14, 0, { w: 2 }).put('press', 21, 0, { w: 1.4 }).flat(27).gap(6).put('curtain', 10, 0).put('pins', 15, 0, { w: 2 }).put('cutter', 25, .5, { r: .8, ay: 0 }).put('press', 32, 0, { w: 1.4 }) },
+  moon: { at: 128, to: 179.5, h: 0, make: t => t.put('pins', 14, 0, { w: 7 }).put('press', 26, 0, { w: 1.4 }).put('pins', 30.5, 0, { w: 1.6 }).flat(37).gap(9) },
+  thread: { at: 236, to: 296, h: 1.5, make: t => t.flat(14).gap(5).put('pins', 5, 0, { w: 2 }).put('press', 10.5, 0, { w: 1.4 }).put('curtain', 16, 0).put('pins', 20, 0, { w: 2 }).flat(26).gap(6) },
+  vents: { at: 229, to: 313, h: 0, make: t => t.flat(14).gap(6).put('press', 5, 0, { w: 1.4 }).put('pins', 10, 0, { w: 2 }).put('swing', 22, 6.4, { len: 5.2, amp: 1, sp: 2.6, r: .8 }).put('curtain', 29, 0).flat(35).gap(8).put('cutter', 8, .5, { r: .8, ay: 0 }).put('press', 14, 0, { w: 1.4 }) },
+  rejects: { at: 57, to: 130.5, h: 1.5, make: t => t.flat(14).put('jaws', 0, 0, { w: 5 }).gap(5).flat(4).put('jaws', 0, 0, { w: 6 }).gap(6).put('press', 5, 0, { w: 1.4 }).put('pins', 10, 0, { w: 2 }).put('press', 15.5, 0, { w: 1.4 }).put('curtain', 20, 0).flat(26).put('jaws', 0, 0, { w: 9 }).gap(9) },
+  uprising: { at: 54, to: 107, h: 0, make: t => t.put('pins', 13, 0, { w: 1.6 }).put('press', 19, 0, { w: 1.4 }).put('pins', 24, 0, { w: 1.6 }).put('press', 30, 0, { w: 1.4 }).flat(35).gap(6).put('pins', 5, 0, { w: 1.6 }) },
+};
+const BELT = 4.4, SLIT = .75; // how fast the belt runs, and how close to the seam a dodge has to start
 for (const L of LEVELS) {
   L.key = L.id.replace(/-\d+$/, ''); // the part that never changes: progress, looks and tunes hang on this, not on the level's place in the list
   const t = new Track(); L.make(t);
@@ -186,6 +205,10 @@ for (const L of LEVELS) {
   L.home = L.items.find(i => i.type === 'home')?.x; if (L.home) L.spots.push(L.home); // the last stop can be behind you
   L.nButtons = L.items.filter(i => i.type === 'button').length;
   L.minY = Math.min(...L.top.flat().map(p => p[1]));
+  { const q = SEAMS[L.key], y = L.minY - 120, b = new Track(), x = q.at - 5; // far below everything else, at the same distance along the level
+    b.x = x; b.y = y; b.pts = [[x, y + 9], [x, y]]; b.chains = [b.pts]; b.flat(5); q.make(b); b.flat(q.to + 5 - b.x); b.pts.push([b.x, y + 9]);
+    const top = surface(b.chains); for (const i of b.items) i.y = groundAt(top, i.x) + i.h;
+    L.seam = { x: q.at, to: q.to, y: groundAt(L.top, q.at) + q.h, chains: b.chains, top, items: b.items }; }
 }
 
 // Every try is dealt a fresh hand of tricks. The course keeps its shape, but which tricks are armed, when they spring and where the extra
@@ -263,7 +286,7 @@ function deal(level, seed, sore = 0) {
 }
 // Stretches of flat, empty ground with room to see something coming, to land after it and to run up to a wide gap or into a headwind, as [start, end]
 function spare(L) {
-  const busy = [[-99, 5], [L.finish - 5, 1e9]], out = [];
+  const busy = [[-99, 5], [L.finish - 5, 1e9], [L.seam.x - 1, L.seam.x + 1], [L.seam.to - 1, L.seam.to + 5]], out = []; // the seam, and where it lets you out
   for (const i of L.items) if (!['button', 'sign', 'notice', 'flag', 'home', 'finish', 'chaser', 'boost'].includes(i.type)) { const e = { watch: 4.6, press: 1, cutter: 1, swing: 3, drip: .4, loom: .3, slam: 1, gun: .8, decoy: 9 }[i.type] || 0; if (i.type === 'gun') busy.push([i.x - 12, i.x]); if (i.type === 'fan' && i.ax < 0) busy.push([i.x - 12, i.x]); busy.push([i.x - e, i.x + (['press', 'slam', 'tile', 'lift'].includes(i.type) ? 0 : (i.w || 0) + (i.run || 0)) + e + (i.type === 'creep' ? 4 : 0)]); }
   for (const i of L.items) if (i.type === 'boost') busy.push([i.x, i.x + 45]);
   for (const [n, c] of L.top.entries()) { const e = c[c.length - 1][0], to = L.top[n + 1]?.[0][0] ?? 1e9; busy.push([e - (to - e > 20 ? 12 : to - e > 8 ? 5 : 0), to]); for (let k = 0; k < c.length - 1; k++) if (c[k][1] !== c[k + 1][1]) busy.push([c[k][0], c[k + 1][0]]); }
@@ -295,6 +318,7 @@ const AGAIN = 1.15, CROSSED = 1.6; // seconds until a press slams again, and how
 const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light has you: closes on the toy, stops dangling it and pulls away, is out of sight
 const FLATTENS = { press: 1, slam: 1, swat: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut
 const SOLID = { ground: 1, shelf: 1, lift: 1, tile: 1, lid: 1, slip: 1, plank: 1 }; // things to stand on
+const PLACES = ['movers', 'props', 'shelves', 'traps', 'springs', 'boosts', 'latent', 'bridges', 'lids', 'slips', 'arms', 'decoys', 'knots', 'looms', 'fans', 'villains', 'watches', 'crates', 'bins', 'belts', 'jaws', 'plugs', 'dyes', 'pipes', 'drops', 'ropes', 'guns', 'bolts']; // everything that belongs to a place, not to the toy
 class Game {
   constructor(level, rider, seed = 0, sore = 0, R = RIDERS[rider]) { // R: the toy with a power that has been worked on, if it has
     this.L = deal(level, seed, sore); this.R = R;
@@ -686,6 +710,38 @@ class Game {
     }
   }
 
+  /* ---------- Behind the wall ---------- */
+  // Through the loose seam. The level is put aside just as it is, and the belt takes its place until the toy comes out.
+  slipIn() {
+    const q = this.L.seam, L = this.L; this.unhook(); this.front = { L, chaser: this.chaser }; this.found = this.t; this.chaser = null;
+    for (const k of PLACES) { this.front[k] = this[k]; this[k] = []; }
+    for (const b of [...this.front.movers, ...this.front.bolts, ...this.front.drops]) { b.setLinearVelocity(V(0, 0)); b.setAngularVelocity(0); }
+    this.L = Object.assign(Object.create(L), { chains: q.chains, top: q.top, items: q.items, rail: undefined, look: 'lining', dark: false, slick: 0, home: undefined });
+    const g = this.body('static', 0, 0, 0, { k: 'ground' }); for (const c of q.chains) g.createFixture({ shape: new pl.Chain(c.map(p => V(p[0], p[1]))), friction: .95 });
+    const was = this.ground; this.ground = g; this.front.ground = was; for (const i of q.items) this['add_' + i.type](i);
+    for (const b of this.traps) if (HAZARDS[b.u.k]) this.filter(b, 0, b.u.k === 'pins' ? SPIKES : HAZ, 0xffff);
+    this.shift(L, 'seam');
+  }
+  slipOut() {
+    const f = this.front, L = this.L; this.unhook(); for (const b of this.movers) b.setLinearVelocity(V(0, 0)); this.front = null; this.out = this.t; this.zip = -9; // solid floor again: the feet grip at once
+   
+    for (const k of PLACES) this[k] = f[k]; this.L = f.L; this.ground = f.ground; this.chaser = f.chaser; this.shift(L, 'unseam');
+    if (this.chaser) Object.assign(this.chaser.u, { px: undefined, pace: 0 });
+    for (const b of this.movers) { const [x, y, a] = b.f(this.t); b.setTransform(V(x, y), a || 0); b.px = x; b.py = y; b.pa = a || 0; }
+  }
+  // From one floor to the other, as high above it as before
+  shift(from, type) {
+    const { x, y } = (this.attached ? this.ch : this.parts.torso).getPosition(), dy = groundAt(this.L.top, x) - groundAt(from.top, x);
+    for (const b of this.connected) { const p = b.getPosition(); b.setTransform(V(p.x, p.y + dy), b.getAngle()); b.py += dy; }
+    this.emit(type, x, y + dy, { dy });
+  }
+  // The belt carries whatever stands on it, on top of its own running. It ends just before the way out, where the toy drops back to its own pace, so there is time to see what comes next.
+  haul(drive, pace, ground) {
+    const v = this.ch.getLinearVelocity().x; this.zip = this.shoved = this.t; if (!ground) return;
+    const off = this.ch.getPosition().x > this.L.seam.to - 4.5; if (off && v < pace) return;
+    const a = off ? Math.max(-14, (pace - v) * 9) : Math.max(-20, Math.min(20, (BELT + drive * pace - v) * 9)); for (const b of this.connected) b.applyForce(V(a * b.getMass(), 0), b.getWorldCenter(), true);
+  }
+
   /* ---------- Hot dye and loose threads ---------- */
   soak(front) {
     for (const d of this.dyes) {
@@ -934,7 +990,8 @@ class Game {
     if (I.dodge && !this.heldDodge && this.dodgeCool <= 0 && play0) {
       this.dodge = .5; this.dodgeCool = SLIP; for (const b of this.all) this.filter(b, -1, 1, 0xffff & ~(HAZ | SPIKES));
       if (this.attached) for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(this.dir * Math.min(9.5, v.x * this.dir + 2.5), v.y)); }
-      const p = T.getPosition(); this.emit('dodge', p.x, p.y);
+      const p = T.getPosition(), q = ch.getPosition(), s = this.L.seam; this.emit('dodge', p.x, p.y);
+      if (this.attached && !this.found && Math.abs(q.x - s.x) < SLIT && q.y > s.y - .5 && q.y < s.y + 1.3) this.slipIn();
     } else if (this.dodge > 0 && (this.dodge -= dt) <= 0) { this.slick = false; for (const b of this.all) this.filter(b, -1, 1, 0xffff); }
     this.heldDodge = I.dodge;
     for (const f of this.fans) if (f.per) { const on = this.blowing(f); if (on && f.was === false && front > f.x - 14 && front < f.x + f.w) this.emit('puff', f.x + f.w / 2, f.y); f.was = on; }
@@ -955,6 +1012,7 @@ class Game {
           w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
       }
       this.grounded = ground; { const v = ch.getLinearVelocity().x; this.beat = (this.pace = this.beat || 0) + v * stride(v) * dt; } // legs, arms and footsteps all keep this beat
+      if (this.front) this.haul(I.go ? 1 : I.back ? -1 : 0, pace, ground);
       const w = ch.getAngularVelocity();
       if (lean) { const e = lean * SPIN - w; ch.applyTorque(Math.max(-34, Math.min(34, e * 14)), true); }
       else if (!ground) ch.applyTorque(-w * 2.2, true);
@@ -1013,6 +1071,7 @@ class Game {
     // Seams that are stretched too far give way.
     if (!this.attached || this.t - (this.spun ?? -9) > .25) for (const b of Object.values(this.parts)) if (b.j && b.u.kind !== 'torso' && b.j.getReactionForce(1 / dt).length() > 700) this.sever(b);
 
+    if (this.front && this.state === 'play' && tp.x > this.L.seam.to) this.slipOut();
     const hp = this.parts.head.getPosition();
     for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; if (!b.extra) this.got++; this.emit('button', b.x, b.y, { i }); }
     if (this.key && !this.key.got && this.state === 'play' && Math.min(Math.hypot(tp.x - this.key.x, tp.y + .4 - this.key.y), Math.hypot(hp.x - this.key.x, hp.y - this.key.y)) < 1.4) { this.key.got = true; this.gate.setActive(false); this.gate.u.open = this.t; this.emit('key', this.key.x, this.key.y); }
