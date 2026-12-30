@@ -134,11 +134,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #players i{width:14px;height:14px;border-radius:50%}
 #levels button:disabled{cursor:default}#levels button:disabled:not([aria-pressed=true]){opacity:.45}
 .go:disabled{box-shadow:none;background:#eef1f6;color:var(--soft);cursor:default;transform:none}
+#gap{position:absolute;left:50%;top:40px;transform:translateX(-50%);height:24px;padding:0 10px;border-radius:12px;background:rgba(27,35,51,.5);color:#fff;font-size:13px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}#gap.up{color:#8ff0c0}.touch #gap{top:32px}
 #way b{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid #fff}
 #count{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:clamp(90px,20cqw,190px);line-height:1;font-weight:800;letter-spacing:-.05em;-webkit-text-stroke:clamp(10px,1.5cqw,18px) #fff;paint-order:stroke fill;white-space:nowrap}
 @container (max-height:500px) and (orientation:landscape){#room{padding:8px 12px;margin-bottom:8px}#code{font-size:22px}#players{margin-top:6px}:is(#join,#sync) .sheet{padding:16px}:is(#join,#sync) p{margin-bottom:10px}:is(#join,#sync) label{margin-top:10px}#sync #sstat,#sync .two{margin-top:8px}#join #jsay{min-height:24px;margin-top:8px}}
 </style>
-<script src="move.js?v=63"></script>
+<script src="move.js?v=65"></script>
 </head>
 <body>
 <canvas id="stage" aria-label="Game view"></canvas>
@@ -206,7 +207,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 
 <div id="hud" hidden>
   <div id="stat"><span id="clock" hidden></span><span id="coins"><i class="coin"></i><b id="got">0</b></span></div>
-  <div id="way"><u></u><i></i></div>
+  <div id="way"><u></u><i></i></div><div id="gap" hidden></div>
   <div id="count" aria-live="assertive" hidden></div>
   <button id="pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   <button id="stuck" hidden></button>
@@ -228,21 +229,22 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div><h2 id="btitle"></h2><p id="bsay"></p></div>
   <div><div id="track"><u></u><i></i><b></b><span></span></div><ul id="marks"></ul>
   <div id="acts"><button id="bmain"><span></span><kbd></kbd></button><button id="bretry">Restart</button><button id="blevels">Levels</button></div>
-  <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
+  <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bsound"></button><button id="bmusic"></button><button id="bghost"></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=63"></script>
-<script src="sim.js?v=63"></script>
-<script src="dye.js?v=63"></script>
-<script src="villains.js?v=63"></script>
-<script src="intro.js?v=63"></script>
-<script src="soft.js?v=63"></script>
-<script src="shop.js?v=63"></script>
-<script src="draw.js?v=63"></script>
-<script src="race.js?v=63"></script>
-<script src="replay.js?v=63"></script>
-<script src="update.js?v=63"></script>
-<script src="sync.js?v=63"></script>
-<script src="main.js?v=63"></script>
+<script src="planck.min.js?v=65"></script>
+<script src="sim.js?v=65"></script>
+<script src="dye.js?v=65"></script>
+<script src="villains.js?v=65"></script>
+<script src="intro.js?v=65"></script>
+<script src="soft.js?v=65"></script>
+<script src="shop.js?v=65"></script>
+<script src="draw.js?v=65"></script>
+<script src="race.js?v=65"></script>
+<script src="ghost.js?v=65"></script>
+<script src="replay.js?v=65"></script>
+<script src="update.js?v=65"></script>
+<script src="sync.js?v=65"></script>
+<script src="main.js?v=65"></script>
 </body>
 </html>
