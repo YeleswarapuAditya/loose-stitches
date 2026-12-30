@@ -78,6 +78,12 @@ What is on sale, the prices and the art are in `shop.js`. Progress is saved in t
 
 To look at every level and rider without earning them, add `?preview` to the address.
 
+## Loose seams
+
+Every level has one seam in its wall that has come loose: a thin dark line with slack stitches and a hanging thread. Dodge right on it and you slip behind the wall, onto the parcel belt. It is much faster than running, its traps come at that speed, and it lets you out further on. In some levels the seam is off the ground, so you have to jump first. Once you have found one, the level's description says so.
+
+`SEAMS` in `sim.js` says where each one is, where it lets you out, and what is on the belt. The belt is only built when somebody slips in, far below the level, so a run that never goes there plays out exactly as if it did not exist. While a toy is behind the wall, `g.front` holds everything in the level itself. Any new kind of thing that a level keeps in a list of its own has to be added to `PLACES`, or it stays active behind the wall.
+
 ## The same progress on every device
 
 **Sync devices** on the title screen gives a private ten-character code. Enter it on another device, or open the link there, and the two saves are combined: levels, best times, coins, riders and workshop buys from both. After that they stay matched. The game still saves on the device first, so it works offline and catches up later. There are no accounts. Sound, the chosen rider and level, what each toy is wearing, and which controls are still named on screen stay separate on each device.

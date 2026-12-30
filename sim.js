@@ -298,7 +298,7 @@ function spare(L) {
 // Two places in each level to bank the coins picked up so far, about a third and two thirds of the way along, on clear ground and with a coin or two before the first.
 // They are found after the tricks are dealt, so they never stand in the way of one, and nothing about them touches the physics.
 function stops(D) {
-  if (Object.hasOwn(D, 'stops')) return D.stops; const busy = [];
+  if (Object.hasOwn(D, 'stops')) return D.stops; const busy = [[D.seam.x - 5, D.seam.x + 4], [D.seam.to - 3, D.seam.to + 7]]; // a tin would give the loose seam away, and nobody could duck in time where it lets you out
   for (const i of D.items) {
     if (['chaser', 'fan', 'belt'].includes(i.type) && !(i.type === 'fan' && (i.ay < 0 || i.vent || i.ax < 0))) { if (i.type !== 'chaser') busy.push([i.x - 1, i.x + i.w + 1]); continue; }
     if (i.type === 'spring' || i.type === 'boost') busy.push([i.x - 2, i.x + (i.type === 'boost' ? 30 : 10)]); // they carry you past before you could duck
@@ -1097,7 +1097,7 @@ class Game {
     const hp = this.parts.head.getPosition();
     for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; if (!b.extra) this.got++; if (this.state === 'play') this.bag++; this.emit('button', b.x, b.y, { i }); }
     // Duck beside a tin to bank the bag. Carry it past instead and the tin shuts, but what is in the bag grows.
-    if (this.state === 'play') for (const s of this.stops) if (!s.done) {
+    if (this.state === 'play' && !this.front) for (const s of this.stops) if (!s.done) {
       if (!this.bag) { s.due = false; s.hold = 0; continue; } // coins found beyond a tin were never carried past it
       s.hold = I.duck && Math.abs(tp.x - s.x) < 1.7 && Math.abs(tp.y - s.y) < 2.4 ? s.hold + dt : 0;
       if (s.hold > .15) { s.done = 'banked'; s.at = this.t; this.emit('banked', s.x, s.y, { grown: this.grown }); this.bag = this.grown = 0; }
