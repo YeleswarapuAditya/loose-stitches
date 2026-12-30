@@ -67,7 +67,7 @@ Level 10 is the way out. Levels 11 to 13 go back in for everybody else:
 - **The shredder** (level 12) pulls the belt back into its teeth, harder on every siren. Slow down beside the three bins to free the toys inside, and the way out opens.
 - **The Head Chief** (level 13) herds you towards locked gates. A gate only gives while the guard's torch holds the Head Chief still.
 
-A gold coin pays 5 the first time and is yours even if you crash. After that it is grey and pays 1 each time, but only if you finish the level, so running at the first coin over and over earns nothing. A new layout of a level doesn't turn its coins gold again. Each level's three marks (beaten, all the coins, in one piece) pay 25 the first time.
+A gold coin is worth 5. Once it has paid out it is grey and worth 1. Coins you pick up ride in a **bag**, and only pay when you bank them or finish the level. Two **coin tins** stand on each level, about a third and two thirds of the way along (`stops` in `sim.js` finds clear ground for them after the tricks are dealt). Duck beside a tin to bank the bag, or carry it past: the tin shuts and the bag is worth half as much again, up to double after both. A crash or a restart loses what is in the bag, and gold coins lost that way are still gold on the next try. A new layout of a level doesn't turn its coins gold again. Each level's three marks (beaten, all the coins, in one piece) pay 25 the first time.
 
 Coins buy toys (prices in the table above) and things in the **Workshop**, the button at the top of the level list:
 
@@ -88,6 +88,12 @@ To look at every level and rider without earning them, add `?preview` to the add
 
 After a crash or a finish, the run plays again behind the choices: the last few seconds first if you crashed, then the whole run. Retry, next level and quit work straight away. Races have no replays. A replay is the recorded key presses run through the physics again, so `sim.js` has to stay repeatable: no `Math.random` and no clock time in it.
 
+## Racing your own ghost
+
+Finish a level and the fastest run you have finished there plays beside your next tries, see-through, with how far ahead or behind you are under the progress line. It is there for looks and timing only: you can't touch it. The tricks are dealt anew on every try, so it may dodge things that aren't there this time. **Ghost off** in the pause strip hides it. There is no ghost in races, and it stays on the device it was made on.
+
+`ghost.js` keeps where the toy was 15 times a second, not the keys, so an old ghost still plays right after the physics changes. A new layout of a level (a new number in its `id`) starts without one.
+
 ## Races
 
 Press **Race a friend** on the title screen to race two to four riders, each on their own device. One player starts a race and shares the link or the five-letter code. The first over the line wins, or whoever got furthest after three minutes. Riders can see each other but can't touch.
@@ -104,6 +110,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `sync.js`: the same progress on every device
 - `shop.js`: hats, fabrics, threads and power upgrades, and what they cost
 - `sync-server/`: the small server and database behind it
+- `ghost.js`: your best run of each level, racing you
 - `replay.js`: records and replays runs
 - `update.js`: moves an open page to a newer version at the start of a try. It goes by the `?v=` number on the script tags in `index.html`, so raise that number on all of them with every change
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared

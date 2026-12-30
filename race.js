@@ -175,7 +175,7 @@ function leave() { connect.now = null; if (room?.host) all({ k: 'bye' }); else s
 addEventListener('pagehide', e => { if (peer && !e.persisted) leave(); });
 
 window.Race = {
-  PLAYERS, on, host, join, start, leave, pose, won, cleanCode,
+  PLAYERS, Ghost, on, host, join, start, leave, pose, won, cleanCode,
   // Everyone's first try is dealt the same tricks, everyone's second try the same, and so on
   seed: life => [...room.code].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1999999973, room.round * 7919 + life * 104729) + 1,
   get room() { return room; }, get ghosts() { return Object.values(ghosts); },

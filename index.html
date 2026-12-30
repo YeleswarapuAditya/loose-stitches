@@ -55,7 +55,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 /* While playing there is only a thin line for how far you are and a pause button. Everything else turns up when it is needed and leaves again. */
 #stat{position:absolute;left:12px;top:12px;display:flex;gap:8px;font-weight:600;font-variant-numeric:tabular-nums}
 #stat span{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:17px;color:#fff;background:rgba(27,35,51,.5);white-space:nowrap}
-#clock{font-weight:800;font-size:18px}#coins{opacity:0;transform:translateY(-8px)}#coins.on{opacity:1;transform:none}
+#clock{font-weight:800;font-size:18px}#coins{opacity:0;transform:translateY(-8px)}#coins.on{opacity:1;transform:none}#bag{font-style:normal;color:#ffd866}#bag:empty{display:none}
 #pause{position:absolute;right:8px;top:7px;width:44px;height:44px;display:grid;place-items:center;color:#fff}#pause svg{box-sizing:content-box;padding:6px;border-radius:50%;background:rgba(27,35,51,.42)}#pause:hover svg{background:rgba(27,35,51,.7)}
 #stuck{background:#fff;box-shadow:0 2px 10px rgba(20,30,60,.14)}
 #way{position:absolute;left:50%;top:27px;width:min(32cqw,380px);height:4px;border-radius:2px;background:rgba(255,255,255,.55);transform:translateX(-50%)}
@@ -134,11 +134,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #players i{width:14px;height:14px;border-radius:50%}
 #levels button:disabled{cursor:default}#levels button:disabled:not([aria-pressed=true]){opacity:.45}
 .go:disabled{box-shadow:none;background:#eef1f6;color:var(--soft);cursor:default;transform:none}
+#gap{position:absolute;left:50%;top:40px;transform:translateX(-50%);height:24px;padding:0 10px;border-radius:12px;background:rgba(27,35,51,.5);color:#fff;font-size:13px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}#gap.up{color:#8ff0c0}.touch #gap{top:32px}
 #way b{position:absolute;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid #fff}
 #count{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:clamp(90px,20cqw,190px);line-height:1;font-weight:800;letter-spacing:-.05em;-webkit-text-stroke:clamp(10px,1.5cqw,18px) #fff;paint-order:stroke fill;white-space:nowrap}
 @container (max-height:500px) and (orientation:landscape){#room{padding:8px 12px;margin-bottom:8px}#code{font-size:22px}#players{margin-top:6px}:is(#join,#sync) .sheet{padding:16px}:is(#join,#sync) p{margin-bottom:10px}:is(#join,#sync) label{margin-top:10px}#sync #sstat,#sync .two{margin-top:8px}#join #jsay{min-height:24px;margin-top:8px}}
 </style>
-<script src="move.js?v=65"></script>
+<script src="move.js?v=68"></script>
 </head>
 <body>
 <canvas id="stage" aria-label="Game view"></canvas>
@@ -158,7 +159,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
     <dt><kbd class="kb">&darr; S</kbd><span class="tc">&darr;</span></dt><dd>Under hot presses and high shots. In the air, it drops you fast.</dd>
     <dt><kbd class="kb">C</kbd><kbd class="kb">Q</kbd><span class="tc">Dodge</span></dt><dd>Slip through anything sharp for half a second</dd>
     <dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M8 6l8 1M8 11l8 1M8 19l8 1M12 14c5 0 2 4 7 4"/></svg></dt><dd>Every level has one seam in its wall that has come loose. Dodge right on it.</dd>
-    <dt><i style="background:#e5342f"></i><i style="background:#ffc21a"></i><i style="background:#16a870"></i></dt><dd>Red hurts and green helps. A gold coin pays 5, even if you crash. Once you have had it, it turns grey and pays 1, but only if you finish.</dd>
+    <dt><i style="background:#e5342f"></i><i style="background:#ffc21a"></i><i style="background:#16a870"></i></dt><dd>Red hurts and green helps. Gold coins are worth 5, and grey ones you have had before are worth 1.</dd>
+    <dt><i class="coin"></i></dt><dd>Coins are yours once you duck beside a coin tin or finish the level. Carry them past a tin and they grow, but a crash loses them.</dd>
     <dt><kbd class="kb">H</kbd><kbd class="kb">P</kbd><span class="tc">Pause</span></dt><dd><span class="kb">Show the controls again, or pause to restart</span><span class="tc">Restart, or show the button names again</span></dd>
   </dl>
   <div class="two"><button class="go" id="howok">Got it</button><button class="alt" id="watch">Watch the opening</button></div>
@@ -206,8 +208,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 </section>
 
 <div id="hud" hidden>
-  <div id="stat"><span id="clock" hidden></span><span id="coins"><i class="coin"></i><b id="got">0</b></span></div>
-  <div id="way"><u></u><i></i></div>
+  <div id="stat"><span id="clock" hidden></span><span id="coins"><i class="coin"></i><b id="got">0</b><em id="bag"></em></span></div>
+  <div id="way"><u></u><i></i></div><div id="gap" hidden></div>
   <div id="count" aria-live="assertive" hidden></div>
   <button id="pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   <button id="stuck" hidden></button>
@@ -229,21 +231,22 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div><h2 id="btitle"></h2><p id="bsay"></p></div>
   <div><div id="track"><u></u><i></i><b></b><span></span></div><ul id="marks"></ul>
   <div id="acts"><button id="bmain"><span></span><kbd></kbd></button><button id="bretry">Restart</button><button id="blevels">Levels</button></div>
-  <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
+  <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bsound"></button><button id="bmusic"></button><button id="bghost"></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=65"></script>
-<script src="sim.js?v=65"></script>
-<script src="dye.js?v=65"></script>
-<script src="villains.js?v=65"></script>
-<script src="intro.js?v=65"></script>
-<script src="soft.js?v=65"></script>
-<script src="shop.js?v=65"></script>
-<script src="draw.js?v=65"></script>
-<script src="race.js?v=65"></script>
-<script src="replay.js?v=65"></script>
-<script src="update.js?v=65"></script>
-<script src="sync.js?v=65"></script>
-<script src="main.js?v=65"></script>
+<script src="planck.min.js?v=68"></script>
+<script src="sim.js?v=68"></script>
+<script src="dye.js?v=68"></script>
+<script src="villains.js?v=68"></script>
+<script src="intro.js?v=68"></script>
+<script src="soft.js?v=68"></script>
+<script src="shop.js?v=68"></script>
+<script src="draw.js?v=68"></script>
+<script src="race.js?v=68"></script>
+<script src="ghost.js?v=68"></script>
+<script src="replay.js?v=68"></script>
+<script src="update.js?v=68"></script>
+<script src="sync.js?v=68"></script>
+<script src="main.js?v=68"></script>
 </body>
 </html>

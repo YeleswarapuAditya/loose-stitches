@@ -3,12 +3,12 @@
 const $ = id => document.getElementById(id), { RIDERS, LEVELS, Game, DT } = Sim;
 const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'loose-stitches';
-let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false, bought: [], wear: {} };
+let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false, bought: [], wear: {}, ghost: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 // The chosen level is remembered by its key, so new levels can go in anywhere without moving anybody.
 if (save.at) save.level = LEVELS.findIndex(l => l.key === save.at);
 // Coins buy riders, and finishing a level opens the next one. Adding ?preview to the address opens everything, to look around without earning it.
-const PAY = 5, REPEAT = 1, TRICK = 99, peek = /[?&]preview\b/.test(location.search); // A new coin pays 5 straight away and is kept even after a crash. One that has been grabbed before is grey, and pays 1 only if the level is finished.
+const PAY = 5, REPEAT = 1, GROW = .5, TRICK = 99, peek = /[?&]preview\b/.test(location.search); // A new coin is worth 5, and one that has paid out before is grey and worth 1. They ride in the bag until they are banked at a tin or the level is finished, and a crash loses them. A lost new coin is still new on the next try. Each tin passed with coins in the bag adds half their worth again.
 // Which coins of a level have paid out, by their number. All of a level's layouts count as one, so changing a level doesn't fill it up again. The coins that tricks bring along share one number, as they come and go.
 const which = (b, i) => b.extra ? TRICK : i, paidOut = key => new Set(Object.keys(save.got).filter(k => k.replace(/-\d+$/, '') === key).flatMap(k => save.got[k]));
 const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id);
@@ -19,9 +19,16 @@ const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setIt
 
 const has = id => save.bought.includes(id), steps = i => has(RIDERS[i].id + '-2') ? 2 : has(RIDERS[i].id + '-1') ? 1 : 0; // how far a toy's power has been worked on
 const outfit = i => Shop.clean(save.wear[RIDERS[i].id]);
-const grey = () => { const had = paidOut(g.L.key); g.buttons.forEach((b, i) => { b.paid = had.has(which(b, i)); }); };
+const grey = () => { const had = paidOut(g.L.key); for (const n of bag.fresh) had.add(n); g.buttons.forEach((b, i) => { b.paid = had.has(which(b, i)); }); };
+let bag = { worth: 0, fresh: [] }; // the coins being carried on this try: what they were worth when picked up, and which of them were new
+const grownBy = n => Math.floor(bag.worth * (1 + GROW * n)), inBag = () => grownBy(g.grown);
+// Pays out the bag and empties it. The game has already set its own count back by the time a tin tells us, so n is how far the coins had grown.
+function pocket(n) {
+  const pay = grownBy(n); if (!pay) return 0; if (bag.fresh.length) (save.got[g.L.id] ||= []).push(...bag.fresh);
+  save.coins += pay; earned += pay; bag = { worth: 0, fresh: [] }; keep(); return pay;
+}
 let kick = { x: 0, y: 0, by: 0, t: 9 }; // the jolt of the last hit
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, owed = 0, look = -1, bench = null, pickup = null, trying = null; // bench: the workshop's open page, pickup: what is picked there, trying: something being tried on. look: a rider being looked at in the menu but not owned yet
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1, bench = null, pickup = null, trying = null; // bench: the workshop's open page, pickup: what is picked there, trying: something being tried on. look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0, back: 0 };
 
 /* ---------- Sound ---------- */
@@ -83,9 +90,14 @@ const cheer = e => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'sq
 const react = {
   button(e) {
     const b = g.buttons[e.i], n = which(b, e.i), spent = b.paid;
-    if (mode !== 'title' && mode !== 'replay' && !paidOut(g.L.key).has(n)) { (save.got[g.L.id] ||= []).push(n); save.coins += PAY; earned += PAY; keep(); grey(); Draw.shout(e.x, e.y + .9, '+' + PAY); }
-    if (spent) { if (mode !== 'title' && mode !== 'replay') owed += REPEAT; tone(520, 520, .09, 'triangle', .14); if (mode === 'play') bump($('got').parentElement); return; }
+    if (mode !== 'title' && mode !== 'replay' && g.state !== 'dead') { if (!spent) bag.fresh.push(n); bag.worth += spent ? REPEAT : PAY; coinsTill = g.t + 2; grey(); }
+    if (spent) { tone(520, 520, .09, 'triangle', .14); if (mode === 'play') bump($('got').parentElement); return; }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.max(0, Math.min(8, g.got - 1))] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
+  banked(e) {
+    [660, 880, 1100, 1320].forEach((f, i) => tone(f, f, .12, 'triangle', .24, i * .05)); hiss(.12, 3400, .3); Draw.ring(e.x, e.y + .8, '#ffc21a'); Draw.spray('scrap', e.x, e.y + 1, 14, { v: 3.4, vy: 3, r: .09, life: .9, cols: ['#ffc21a', '#fff'] });
+    if (mode === 'title' || mode === 'replay') return; const n = pocket(e.grown); Draw.shout(e.x, e.y + 2.6, `${n} banked`); taught(); coinsTill = 0;
+  },
+  risked(e) { hiss(.08, 1600, .4); tone(180, 90, .12, 'square', .1); if (mode === 'title' || mode === 'replay') return; tone(440, 660, .2, 'triangle', .2, .08); taught(); Draw.shout(e.x, e.y + 2.6, `Bag \u00d7${1 + GROW * g.grown}`); coinsTill = g.t + 2.5; },
   // Seams that go together make one big rip, however many there are
   rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } const n = g.events.filter(q => q.type === 'rip' && !q.dyed).length; if (!(g.t - torn < .16 && g.t >= torn)) { torn = g.t; const k = Math.min(1, (n - 1) / 3); hiss(.28 + .14 * k, 2200 - 700 * k, .7 + .35 * k, .8); tone(300 - 90 * k, 90 - 35 * k, .2 + .12 * k, 'sawtooth', .12 + .08 * k); } if (g.state !== 'dead') smack(.6); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); shake = .8; },
@@ -141,7 +153,7 @@ const react = {
   dead(e) { diedAt = performance.now(); if (e.why === 'dye') { cardAt = 1; hiss(1.2, 4200, .5, .5); tone(300, 60, 1, 'sine', .22); shake = Math.max(shake, .2); return; } if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = g.why !== 'fell' && smack(1) ? .3 : Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   clamp() { tone(210, 90, .12, 'square', .3); hiss(.1, 3200, .5); tone(110, 150, 1.4, 'sawtooth', .05); tone(150, 330, .9, 'sawtooth', .06, 1.4); shake = Math.max(shake, .25); },
   gloat(e) { cheer(e); if (mode === 'play' && !Race.room) hoax(true); }, cross(e) { tone(500, 900, .12, 'square', .16); tone(900, 420, .16, 'square', .16, .12); Draw.spray('scrap', e.x, e.y + 1.6, 10, { v: 3, vy: 1, r: .08, life: 1.2, cols: SCRAPS }); },
-  won(e) { cardAt = 1.1; cheer(e); },
+  won(e) { cardAt = 1.1; cheer(e); if (mode !== 'title' && mode !== 'replay') pocket(g.grown); },
 };
 
 // Which way the last hit pushed, as [x, y] with y up, or null if nothing says. A press knocks you down, a blade knocks you away from its middle, and running into something throws you back.
@@ -178,7 +190,10 @@ function notice() {
 }
 let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you run past.
 function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
-function teach() { met = new Set(); lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || k === 'key' || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
+function teach() { met = new Set(); lesson = { plain: !novice(), tin: save.help || (save.signs.tin || 0) < OFTEN }; for (const k in SIGNS) lesson[k] = save.help || k === 'key' || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
+// What a coin tin is for is written out in full beside it until the player has used or passed one three times.
+function taught() { if ((save.signs.tin || 0) < OFTEN) { save.signs.tin = (save.signs.tin || 0) + 1; keep(); } }
+const tinText = () => mode === 'play' || mode === 'pause' ? bag.worth ? lesson.tin ? [`Duck to bank ${inBag()} coins`, `or risk them to make it ${grownBy(g.grown + 1)}`] : [`Bank ${inBag()}`] : null : null;
 function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
@@ -195,8 +210,11 @@ const fooled = () => {
 };
 // Toys used to be faster. The extra 0 keeps those times apart, since nobody could beat them now; what else they proved still counts.
 const timed = i => LEVELS[i].id + '0', best = i => { const now = save.best[timed(i)], old = save.best[LEVELS[i].id]; return now || old ? { t: now?.t, all: !!(now?.all || old?.all), whole: !!(now?.whole || old?.whole) } : undefined; };
+// The fastest finished run of this level, racing along. pen: writes this try down, in case it becomes the next one.
+let ghost = null, pen = new Best.Pen();
+const summon = () => { ghost = save.ghost && (mode === 'play' || mode === 'pause') && !Race.room ? Best.get(timed(save.level), g.L) : null; };
 let sore = 0; // where the last try ended, if it was on this level. The next hand of tricks takes an interest in it.
-function load() { earned = owed = 0; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); const who = mode === 'menu' && look >= 0 ? look : save.rider, R = Race.room ? RIDERS[who] : Shop.boosted(RIDERS[who], steps(who)); g = new Game(save.level, who, seed, spot, R); g.wear = mode === 'menu' && trying ? { ...outfit(who), ...trying } : outfit(who); g.regrow = Race.room ? 3 : 0; grey(); tape = new Replay.Tape(save.level, save.rider, seed, spot, R, g.wear); cue = reel = null; hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
+function load() { earned = 0; bag = { worth: 0, fresh: [] }; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); const who = mode === 'menu' && look >= 0 ? look : save.rider, R = Race.room ? RIDERS[who] : Shop.boosted(RIDERS[who], steps(who)); g = new Game(save.level, who, seed, spot, R); g.wear = mode === 'menu' && trying ? { ...outfit(who), ...trying } : outfit(who); g.regrow = Race.room ? 3 : 0; grey(); tape = new Replay.Tape(save.level, save.rider, seed, spot, R, g.wear); cue = reel = null; pen = new Best.Pen(); summon(); hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; torn = -9; slowT = 9; kick.by = 0; snap(true); open = calm || bench ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];
@@ -205,7 +223,7 @@ const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); 
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
 const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 250; // a fresh press after dying goes straight to the next try
 // The opening scene, before the very first run of the first level. Any key or tap skips it, and it can be watched again from How to play.
-function intro() { leaveRace(); mode = 'intro'; save.level = 0; earned = 0; cue = reel = null; g = new Game(0, save.rider); new Draw.Film(g); settle(); skyline(); release(); document.activeElement?.blur(); show('skip'); film(0); filmed = performance.now(); }
+function intro() { leaveRace(); mode = 'intro'; save.level = 0; earned = 0; bag = { worth: 0, fresh: [] }; cue = reel = null; g = new Game(0, save.rider); new Draw.Film(g); settle(); skyline(); release(); document.activeElement?.blur(); show('skip'); film(0); filmed = performance.now(); }
 let filmed = 0; const mix = (a, b, k) => a + (b - a) * k;
 const ACTS = {
   stitch: e => { react.stitch(e); shake = .12; }, done: e => { Draw.shout(e.x + 2.2, e.y, 'Finished!'); Draw.ring(e.x, e.y - 1.6, '#ffffff'); tone(1560, 1560, .5, 'triangle', .16); }, belt: () => { tone(90, 130, 1.1, 'sawtooth', .1); hiss(1, 500, .2); },
@@ -288,12 +306,11 @@ function chalk(i, { all, whole, t }) {
 const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded', swat: 'Took the bait' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
-  const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins), lost = g.state !== 'won' && owed ? ` ${many(owed, 'grey coin', 'grey coins')} lost.` : '';
-  return (earned ? ` You ${g.state === 'won' ? 'earned' : 'keep'} ${many(earned, 'coin', 'coins')}${next ? `, enough to unlock ${next.name}` : ''}.` : '') + lost;
+  const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins), lost = g.state === 'dead' && bag.worth ? ` ${many(inBag(), 'coin', 'coins')} lost with you.` : '';
+  return (earned ? ` You ${g.state === 'won' ? 'earned' : 'banked'} ${many(earned, 'coin', 'coins')}${next ? `, enough to unlock ${next.name}` : ''}.` : '') + lost;
 }
 function finish() {
   if (Race.room && g.state === 'dead') return play();
-  if (g.state === 'won' && owed) { save.coins += owed; earned += owed; owed = 0; keep(); }
   if (tape.ok && !Race.room) cue = new Replay.Reel(tape, g.state === 'dead' ? 5 : 0);
   const id = g.L.id;
   if (g.state === 'dead') {
@@ -301,9 +318,10 @@ function finish() {
     return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (q => q[(tries() - 1) % q.length])(g.why === 'caught' ? BACK : OWN[fooled()] || (g.killer === 'chased' ? CHASED : JEERS)) + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   if (Race.room) return; // a race win is saved when the race ends
-  const i = save.level, { all, whole, t, old, record, shut, fresh } = chalk(i, finished());
+  const i = save.level, { all, whole, t, old, record, shut, fresh } = chalk(i, finished()), d = ghost && Math.round((t - ghost.t) * 10) / 10, first = !Best.has(timed(i)); Best.keep(timed(i), pen, g.R.id, g.wear);
+  const chase = first ? Best.has(timed(i)) ? ' Next time, race your own ghost.' : '' : !ghost ? '' : !d ? ' Dead even with your ghost.' : ` ${Math.abs(d).toFixed(1)} ${d < 0 ? 'ahead of' : 'behind'} your ghost.`;
   const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !best(j));
-  band('win', g.L.cheer || g.attached ? g.L.cheer || 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
+  band('win', g.L.cheer || g.attached ? g.L.cheer || 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${chase}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
     { marks: [[true, 'Got away'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]].map(([ok, s], n) => [ok, fresh[n] ? `${s} +${Shop.MEDAL}` : s]) });
 }
 
@@ -474,10 +492,11 @@ $('pause').onclick = () => mode === 'pause' ? resume() : pause();
 $('bhelp').onclick = help;
 $('stuck').onclick = () => { play(); $('stuck').blur(); };
 $('bsound').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
+$('bghost').onclick = () => { save.ghost = !save.ghost; keep(); summon(); ghost?.follow(g, 0, acc); labels(); };
 $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#goods,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
-  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
+  document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bghost').textContent = save.ghost ? 'Ghost off' : 'Ghost on'; $('bghost').hidden = !!Race.room || !Best.has(timed(save.level)); $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
   $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('dname').textContent = g.R.power === 'soap' ? 'Duck, on the run for soap slide' : 'Duck'; $('pname').textContent = g.R.power === 'armour' || g.R.power === 'soap' ? 'Jump' : g.R.last ? `Jump, hold for ${g.R.special.toLowerCase()}` : `Jump, again for ${g.R.special.toLowerCase()}`;
 }
 
@@ -622,12 +641,13 @@ function move(dt) {
     acc -= DT;
     if (mode === 'title') { const now = PUSH[RUNS[run][1][beat++ / 12 | 0]] || ['back']; for (const k of ['go', 'back', 'left', 'right', 'jump', 'duck', 'dodge']) g.input[k] = now.includes(k) ? 1 : 0; }
     if (mode === 'replay') { reel.feed(); if (reel.near) slowdown(.55, 1.1); } else if (mode === 'play') tape.note(g);
-    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); if (sham && (g.state !== 'play' || g.spot !== g.L.gloat)) hoax(false); }
+    const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); pen.note(g); notice(); if (sham && (g.state !== 'play' || g.spot !== g.L.gloat)) hoax(false); }
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
     if (g.jet && g.R.power !== 'float') { const n = g.R.power === 'soap', o = g.ch.getPosition(), q = n ? { x: o.x - .9 * g.dir, y: o.y + .1 } : g.parts.torso.getWorldPoint(new planck.Vec2(-.28 * g.dir, -.36)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? 2 * g.dir : 0, vy: n ? 1.4 : -9, r: .13, life: n ? .9 : .6 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d > 0 && d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
+  if (ghost && mode === 'play') ghost.follow(g, dt, acc);
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
   // The body rocks back when it speeds up and dips when it brakes, on soft springs
   if (dt > 0) { const vx = g.ch.getLinearVelocity().x, push = g.attached && g.grounded ? Math.max(-14, Math.min(14, (vx - lastV) / dt)) : 0; lastV = vx; tipV += ((push * .0055 - tip) * 130 - tipV * 15) * dt; tip += tipV * dt; g.tilt = calm ? 0 : tip; }
@@ -644,12 +664,13 @@ const words = (id, v) => put($(id), 'words', v, (e, v) => { e.textContent = v; }
 function hud() {
   hide('stuck', still < 2); if (still >= 2) words('stuck', `Stuck? Restart${touch ? '' : ' (R)'}`);
   hide('clock', !Race.room?.running); if (Race.room?.running) words('clock', clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now())));
-  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); words('got', `${seen} of ${g.L.nButtons}`);
+  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); words('got', `${seen} of ${g.L.nButtons}`); words('bag', bag.worth ? `${inBag()} in the bag` : '');
   hide('moves', !save.help && (lesson.plain || g.t > 20 || g.state !== 'play')); if (!$('moves').hidden) for (const m of $('moves').children) m.classList.toggle('done', !save.help && knows(m.dataset.k));
   const way = $('way'), bar = way.firstElementChild, me = way.lastElementChild, col = mine()?.col || ''; paintIt(bar, col); paintIt(me, col);
-  if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; way.insertBefore(o.dot, me); } far(o.dot, 'left', o.progress); }
-  if (way.childElementCount > 2) way.querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
+  const rivals = Race.room ? Race.ghosts : ghost ? [ghost] : []; for (const o of rivals) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; way.insertBefore(o.dot, me); } far(o.dot, 'left', o.progress); }
+  if (way.childElementCount > 2) way.querySelectorAll('b').forEach(b => { if (!rivals.some(o => o.dot === b)) b.remove(); });
   const done = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)); far(bar, 'width', done); far(me, 'left', done);
+  const lag = ghost && g.state === 'play' && g.time > 1 ? Math.round(ghost.behind * 10) : null; hide('gap', lag === null); if (lag !== null) { words('gap', lag ? `${(Math.abs(lag) / 10).toFixed(1)} s ${lag < 0 ? 'ahead' : 'behind'}` : 'Even'); put($('gap'), 'up', lag < 0, (e, v) => e.classList.toggle('up', v)); }
   if (touch) { const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / Sim.SLIP)); put($('pdodge'), 'fill', ready.toFixed(2), (e, v) => e.style.setProperty('--fill', v)); $('pdodge').classList.toggle('ready', ready === 1); }
 }
 // Dodge and the toy's own power refill on two small bars over the rider's head, seen only while they are refilling
@@ -668,10 +689,10 @@ function rolling() {
   if (!rollG || ac.currentTime - rolled < .04) return; rolled = ac.currentTime; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
   rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.07, v * .006) : Math.min(.05, v * .003), t, .04);
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') words('rclock', g.time.toFixed(1)); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null, mode === 'play' || mode === 'pause' ? ghost : null, tinText()); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') words('rclock', g.time.toFixed(1)); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); keepUp(t - last); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
-size(); demo(); labels(); requestAnimationFrame(loop);
+Best.tidy(LEVELS.map((l, i) => timed(i))); size(); demo(); labels(); requestAnimationFrame(loop);
 // Progress from another device can turn up at any moment. A run carries on as it was, and an open menu is drawn again.
 Sync.start(save, () => { keep(); if (mode === 'menu') { if (look >= 0 && mineToRide(look)) look = -1; drawMenu(); } }, () => { if (!$('sync').hidden && !asking && !found) devices(); });
 { const m = location.hash.match(/^#race=([a-z]{5})$/i), sync = location.hash.match(/^#sync=([a-z0-9-]+)$/i); if (m) { openJoin(); join(m[1].toUpperCase()); } else if (sync && Sync.on) { history.replaceState(null, '', location.pathname + location.search); openDevices(); find(sync[1]); } else if (Update.back) { play(); addEventListener('pointerup', () => { wake(); landscape(); }, { once: true }); } }
