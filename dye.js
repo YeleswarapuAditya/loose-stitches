@@ -30,8 +30,8 @@ const Dye = B => {
   function drop(b) { const { c } = B, p = now(b); c.save(); c.translate(p.x, p.y); const out = m => { c.beginPath(); c.moveTo(0, .55 + m); c.quadraticCurveTo(.07, .2, .22 + m, 0); c.arc(0, -.05, .24 + m, .2, Math.PI - .2, true); c.quadraticCurveTo(-.07, .2, 0, .55 + m); c.closePath(); }; out(.05); fill('#6e1014'); out(0); fill(RED); circ(-.08, .02, .055); fill('#ffd5cd'); c.restore(); }
 
   // Where the hands hold on: a little above the head, on the line to the hook
-  const spot = (g, b, x, y) => { const p = now(b), a = b.pa + (b.getAngle() - b.pa) * B.alpha; return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
-  const grip = g => { const r = g.hang.r, s = spot(g, g.parts.torso, .06, .24), dx = r.x - s[0], dy = r.y - s[1], d = Math.hypot(dx, dy) || 1; return [s[0] + dx / d * .6, s[1] + dy / d * .6]; };
+  const spot = (g, b, x, y) => { const p = now(b), a = B.turned(b); if (g.dir < 0 && !B.flipped) x = -x; return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
+  const grip = g => { const r = g.hang.r, s = spot(g, g.parts.torso, .06, .24), dx = B.mirrored(r.x) - s[0], dy = r.y - s[1], d = Math.hypot(dx, dy) || 1; return [s[0] + dx / d * .6, s[1] + dy / d * .6]; };
   function strand(pts, worn) {
     const { c } = B, go = () => { c.beginPath(); c.moveTo(...pts[0]); for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2); c.lineTo(...pts[pts.length - 1]); };
     c.lineCap = c.lineJoin = 'round'; go(); line(INK, .2); go(); line(worn ? RED : GREEN, .13); go(); dash(worn ? '#ffd5cd' : '#d6f7e9', .05, .12, .2); c.lineCap = 'butt';
@@ -66,7 +66,7 @@ const Dye = B => {
       const s = spot(g, g.parts.torso, side === 'F' ? .05 : -.03, .22), e = grip(g); if (side === 'B') e[1] -= .14;
       const l1 = .34, l2 = .34, dx = e[0] - s[0], dy = e[1] - s[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
       const k = [s[0] + l1 * Math.sin(a1), s[1] - l1 * Math.cos(a1)], a2 = Math.atan2(e[1] - k[1], e[0] - k[0]) + Math.PI / 2, m = smooth(g.reachT);
-      return [[A, (s[0] + k[0]) / 2, (s[1] + k[1]) / 2, a1], [L, (k[0] + e[0]) / 2, (k[1] + e[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = b.pa + (b.getAngle() - b.pa) * B.alpha; return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, r + Math.atan2(Math.sin(a - r), Math.cos(a - r)) * m]; });
+      return [[A, (s[0] + k[0]) / 2, (s[1] + k[1]) / 2, a1], [L, (k[0] + e[0]) / 2, (k[1] + e[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = B.turned(b); return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, r + Math.atan2(Math.sin(a - r), Math.cos(a - r)) * m]; });
     },
   };
 };
