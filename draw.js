@@ -109,8 +109,14 @@ const pencil = (w = .02) => dash(PENCIL, w, .045, .035);
 function tack(x1, y1, x2, y2, col, n = 4, w = .045) { const dx = (x2 - x1) / n, dy = (y2 - y1) / n, d = Math.hypot(dx, dy), u = -dy / d * w, v = dx / d * w; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const x = x1 + dx * (i + .5), y = y1 + dy * (i + .5); seg(x - u - dx * .2, y - v - dy * .2, x + u + dx * .2, y + v + dy * .2, col, .024); } c.lineCap = 'butt'; }
 
 /* ---------- Rag dolls ---------- */
+// What the toy being drawn has on, over its own look. Outfits come from shop.js.
+let worn = null;
+const look = id => {
+  const L = LOOK[id], cloth = worn?.cloth && Shop.find('cloth', worn.cloth), thread = worn?.thread && Shop.find('thread', worn.thread); if (!cloth && !thread) return L;
+  return { ...L, cloth, top: cloth ? cloth.col : L.top, thread: thread ? thread.col || Shop.spun(clock) : L.thread };
+};
 function head(id, mood, t = 0) {
-  const L = LOOK[id];
+  const L = look(id);
   if (id === 'nan') { circ(-.2, .24, .15); fill('#c9c6d4'); circ(-.2, .24, .09); line('#a5a1b6', .025); circ(-.04, .05, .29); fill('#d9d6e2'); }
   if (id === 'pip') { circ(-.07, -.01, .275); fill('#8a4a26'); }
   if (id === 'monty') { circ(.2, .1, .11); fill(dark(L.skin, .7)); circ(-.27, .02, .11); fill('rgba(241,232,214,.55)'); pencil(.026); }
@@ -130,15 +136,17 @@ function head(id, mood, t = 0) {
   else if (mood === 'dead') { c.moveTo(.05, -.13); c.lineTo(.2, -.13); dash('#22131f', .026, .035, .03); }
   else { c.arc(.12, -.075, .075, Math.PI * 1.12, Math.PI * 1.88); line('#6b1f2c', .026); }
   circ(.27, -.01, .045); fill(id === 'fluff' ? '#3a2018' : dark(L.skin, .86));
-  c.translate(0, .055);
-  if (id === 'pip') {
+  c.translate(0, .055); const hat = worn?.hat && Shop.find('hat', worn.hat);
+  if (hat && ['pip', 'monty', 'fluff'].includes(id)) { /* the hat goes where their own one was */ } else if (id === 'pip') {
     c.beginPath(); c.arc(-.01, .09, .275, -.05, Math.PI + .05); c.closePath(); fill('#1c479c');
     c.beginPath(); c.arc(0, .1, .25, 0, Math.PI); c.closePath(); fill('#2f6fe4');
     c.beginPath(); c.ellipse(.27, .1, .19, .05, -.08, 0, TAU); fill('#1c479c'); circ(.08, .24, .05); fill('#fff');
     c.beginPath(); c.arc(-.01, .095, .262, Math.PI * .56, Math.PI); c.lineTo(-.05, .095); c.closePath(); fill(RAW); c.beginPath(); c.arc(-.01, .095, .19, Math.PI * .62, Math.PI * .96); pencil(); tack(-.053, .34, -.05, .11, L.thread, 4);
   } else if (id === 'baron') {
+    if (!hat) {
     c.beginPath(); c.arc(-.02, .09, .29, -.1, Math.PI + .1); c.closePath(); fill('#cf6f93'); c.beginPath(); c.arc(-.02, .1, .265, 0, Math.PI); c.closePath(); fill('#f79bbb');
     for (const [x, y] of [[.02, .28], [.13, .18]]) { circ(x, y, .032); fill('#fff'); } for (const [x, y] of [[-.17, .17], [-.04, .16]]) { circ(x, y, .034); dash('#8d2f55', .016, .03, .024); }
+    }
     c.translate(0, -.055); c.lineCap = 'round'; c.beginPath(); c.moveTo(.18, -.06); c.quadraticCurveTo(.3, -.04, .34, -.13); line('#3a2018', .06); c.lineCap = 'butt'; c.beginPath(); c.moveTo(.16, -.05); c.quadraticCurveTo(.06, -.02, .01, -.11); c.quadraticCurveTo(.07, -.09, .16, -.08); dash(RAW, .02, .035, .028);
   } else if (id === 'monty') {
     c.beginPath(); c.arc(-.02, .09, .275, -.02, Math.PI + .02); c.closePath(); fill('#a34d12'); c.beginPath(); c.arc(-.02, .1, .25, .02, Math.PI - .02); c.closePath(); fill('#ff8f3f');
@@ -157,6 +165,7 @@ function head(id, mood, t = 0) {
     for (const [x, y] of e) { circ(x, y, .078); line('#4b3a86', .028); } c.lineCap = 'round'; seg(.1, .04, .07, .05, '#4b3a86', .026);
     c.beginPath(); c.moveTo(-.3, .16); c.bezierCurveTo(-.39, .1, -.27, .03, -.34, -.06); c.bezierCurveTo(-.38, -.12, -.29, -.15, -.32, -.21); line('#a5a1b6', .026); c.lineCap = 'butt';
   }
+  if (hat) { if (id === 'baron' || id === 'nan') c.translate(0, .055); c.rotate(.06); c.translate(0, hat.up || 0); hat.art(Shop.brushes(c, ink)); }
 }
 const near = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const turned = b => { const a = b.pa + (b.getAngle() - b.pa) * alpha; return flip === null ? a : -a; };
@@ -193,7 +202,7 @@ function flap(g, side) {
   return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, k[0] + l / 2 * Math.sin(a2), k[1] - l / 2 * Math.cos(a2), a2]].map(([b, x, y, a]) => { const p = now(b); return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(turned(b), a, m)]; });
 }
 function limb(g, id, side, arm) {
-  const L = LOOK[id], [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' ? L.skin : L.top) : L.low;
+  const L = look(id), [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' && !L.cloth ? L.skin : L.top) : L.low;
   const raw = UNDONE[id], lo = raw.includes(b + side) && dark(RAW, shade), up = raw.includes(a + side) && dark(RAW, shade);
   let pose = arm ? hot.arm(g, side) : step(g, side); if (arm && !pose.length) pose = flap(g, side);
   at(P[b + side], () => {
@@ -208,14 +217,15 @@ function limb(g, id, side, arm) {
   at(P[a + side], () => { capsule(arm ? .32 : .38, arm ? .15 : .19, up || dark(col, shade), up ? PENCIL : undefined); if (lo && !P[b + side].u.torn) { const w = arm ? .05 : .07; c.lineCap = c.lineJoin = 'round'; poly([-1, -.5, 0, .5, 1].map((x, i) => [x * w, i % 2 ? -.1 : -.15]), false); line(L.thread, .022); c.lineCap = 'butt'; c.lineJoin = 'miter'; } if (P[a + side].u.torn) tuft(0, .18, .12 * swell(g, P[a + side].u)); if (P[b + side].u.torn) tuft(0, -.18, .1 * swell(g, P[b + side].u)); }, pose[0]);
 }
 function torso(g, id) {
-  const L = LOOK[id];
+  const L = look(id);
   at(g.parts.torso, () => {
     for (const [k, x, y] of [['uaF', .05, .2], ['ulF', .02, -.28], ['uaB', -.05, .2], ['ulB', -.02, -.28], ['head', 0, .32]]) if (g.parts[k].u.torn) tuft(x, y, .13 * swell(g, g.parts[k].u));
     rr(-.21, -.33, .42, .66, .15); fill(dark(L.top, .62)); rr(-.185, -.31, .38, .63, .13); fill(L.top);
-    if (id === 'baron') { c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = ink('#f4f1e6'); for (let y = -.3; y < .3; y += .16) c.fillRect(-.2, y, .4, .075); c.restore(); }
-    if (id === 'nan') for (const y of [.16, .02, -.12]) button(.13, y, .036, '#ffffff');
-    if (id === 'monty') { rr(-.185, -.31, .38, .34, .1); fill(L.skin); for (const y of [.1, .2]) { c.beginPath(); c.moveTo(-.18, y); c.lineTo(.19, y); line('#ff8f3f', .05); } }
-    if (id === 'dot') { c.beginPath(); c.arc(.02, .3, .16, Math.PI, 0); c.closePath(); fill('#fff'); for (const [x, y] of [[.08, .06], [-.06, -.02], [.1, -.12], [-.04, -.2]]) { circ(x, y, .03); fill('#fff'); } }
+    if (L.cloth) { c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); L.cloth.art(Shop.brushes(c, ink)); c.restore(); }
+    if (id === 'baron' && !L.cloth) { c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = ink('#f4f1e6'); for (let y = -.3; y < .3; y += .16) c.fillRect(-.2, y, .4, .075); c.restore(); }
+    if (id === 'nan' && !L.cloth) for (const y of [.16, .02, -.12]) button(.13, y, .036, '#ffffff');
+    if (id === 'monty' && !L.cloth) { rr(-.185, -.31, .38, .34, .1); fill(L.skin); for (const y of [.1, .2]) { c.beginPath(); c.moveTo(-.18, y); c.lineTo(.19, y); line('#ff8f3f', .05); } }
+    if (id === 'dot' && !L.cloth) { c.beginPath(); c.arc(.02, .3, .16, Math.PI, 0); c.closePath(); fill('#fff'); for (const [x, y] of [[.08, .06], [-.06, -.02], [.1, -.12], [-.04, -.2]]) { circ(x, y, .03); fill('#fff'); } }
     if (id === 'fluff') { rr(-.13, -.02, .28, .28, .08); fill('#c3cde0'); circ(.01, .12, .075); fill('#2f6fe4'); rr(-.19, -.12, .39, .08, .02); fill('#5c3414'); if (g.armour === false) { poly([[-.02, .27], [.06, .16], [-.02, .1], [.07, -.03]], false); line(INK, .03); } }
     // The back half is plain cloth, tacked on, with a gap where the stuffing shows.
     c.save(); rr(-.185, -.31, .38, .63, .13); c.clip(); c.fillStyle = ink(RAW); c.fillRect(-.2, -.32, .19, .66); c.restore();
@@ -300,12 +310,12 @@ function dissolve(g) {
   for (let i = 0; i * BITE < HALF * 2; i++) for (let j = 0; j * BITE < TALL; j++) {
     const n = seed(i * 57 + j * 131 + 7), at = .08 + .5 * Math.max(0, Math.min(1, (j * BITE - .5) / 2.3)) + .42 * n, x = x0 + (i + .5) * BITE, y = y0 + (j + .5) * BITE; if (s < at - .14) continue;
     const r = BITE * (.72 + .5 * seed(i * 13 + j * 71)), a = n * 6, bite = s < at ? edge : gone; bite.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); for (let e = 1; e < 5; e++) bite.lineTo(x + Math.cos(a + e * 1.257) * r, y + Math.sin(a + e * 1.257) * r); bite.closePath();
-    if (was < at && s >= at && seed(i * 5 + j * 3) < .6 && spots.some(([p, d]) => Math.hypot(p.x - x, p.y + (d > .5 ? .4 : 0) - y) < d)) { const L = LOOK[g.R.id]; bits.push({ kind: 'crumb', x, y, vx: (x - q.x) * 1.1 + (seed(i + j * 9) - .5) * 1.6, vy: .5 + seed(i * 3 + j) * 1.6, r: .035 + .045 * n, a: n * 9, t: 0, life: .7 + n * .7, col: [L.top, L.skin, L.low, RED, '#ff8a7a', '#fff'][(i * 7 + j * 3) % 6] }); }
+    if (was < at && s >= at && seed(i * 5 + j * 3) < .6 && spots.some(([p, d]) => Math.hypot(p.x - x, p.y + (d > .5 ? .4 : 0) - y) < d)) { const L = look(g.R.id); bits.push({ kind: 'crumb', x, y, vx: (x - q.x) * 1.1 + (seed(i + j * 9) - .5) * 1.6, vy: .5 + seed(i * 3 + j) * 1.6, r: .035 + .045 * n, a: n * 9, t: 0, life: .7 + n * .7, col: [L.top, L.skin, L.low, RED, '#ff8a7a', '#fff'][(i * 7 + j * 3) % 6] }); }
   }
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = s < .5 ? `rgba(229,52,47,${s * .5})` : 'rgba(229,52,47,.25)'; c.fillRect(x0, y0, HALF * 2, TALL); c.fillStyle = '#ff6a5c'; c.fill(edge); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(gone); c.globalCompositeOperation = 'source-over';
   c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
 }
-const doll = g => { if (g.melted >= 0) return dissolve(g); flash = g.t - (g.flash ?? -9) < .04; figure(g); if (g.R.power === 'soap') suds(g); flash = false; };
+const doll = g => { worn = g.wear; if (g.melted >= 0) { dissolve(g); worn = null; return; } flash = g.t - (g.flash ?? -9) < .04; figure(g); if (g.R.power === 'soap') suds(g); flash = false; worn = null; };
 function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
@@ -686,7 +696,7 @@ function props(g, T, x0, x1, t) {
       if (u.k === 'spool') { const r = u.r; circ(0, 0, r); fill('#7a4a22'); circ(0, 0, r * .93); fill('#c98a48'); circ(0, 0, r * .76); fill('#2b6fd0'); for (let i = 1; i < 6; i++) { circ(0, 0, r * (.2 + i * .1)); line('#1d4f9c', .035); } circ(0, 0, r * .22); fill('#5c3414'); for (let i = 0; i < 5; i++) { circ(Math.cos(i * 1.257) * r * .84, Math.sin(i * 1.257) * r * .84, .05); fill('#7a4a22'); } }
     });
   }
-  for (const [i, b] of g.buttons.entries()) if (!b.got && see(b.x)) { const y = b.y + Math.sin(t * 3 + i) * .07; circ(b.x, y, .42); fill('rgba(255,255,255,.35)'); if (b.string) { seg(b.x, y + .1, b.x, y + 16, '#fff', .035); circ(b.x, y + .36, .07); fill(RED); } button(b.x, y, .3, GOLD, Math.sin(t * 1.4 + i) * .5); }
+  for (const [i, b] of g.buttons.entries()) if (!b.got && see(b.x)) { const y = b.y + Math.sin(t * 3 + i) * .07; circ(b.x, y, .42); fill('rgba(255,255,255,.35)'); if (b.string) { seg(b.x, y + .1, b.x, y + 16, '#fff', .035); circ(b.x, y + .36, .07); fill(RED); } if (b.paid) c.globalAlpha = .55; button(b.x, y, b.paid ? .25 : .3, b.paid ? '#c9cfda' : GOLD, Math.sin(t * 1.4 + i) * .5); c.globalAlpha = 1; }
   const f = g.flag, hop = g.fled ? Math.min(1, (t - g.fled) / .7) : 1; if (see(f, 6)) exit(f, ground(g.L, f) + (g.turned ? Math.sin(hop * Math.PI) * 4.6 : Math.abs(Math.sin(hop * Math.PI * 3)) * 1.1));
   for (const d of g.knots) if (see(d.x, 4)) knot(d.x, d.y + 2.7, 1, d.t0 ? Math.max(.15, 1 - (t - d.t0) * 3) : 1, true);
   if (t < g.crossed && g.state === 'play') { const p = g.parts.head.getPosition(); knot(p.x, p.y + 1.15, .5, Math.min(1, (g.crossed - t) * 4)); }
@@ -794,6 +804,13 @@ window.Draw = {
     c = ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); const far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) * 1.1, r = 70 + (far - 70) * k * k, n = 44;
     c.beginPath(); c.rect(0, 0, W, H); for (let i = 0; i <= n * 2; i++) { const a = -i / n * Math.PI, q = i % 2 ? r : r * .93; i ? c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : c.moveTo(x + q, y); } c.closePath(); c.fillStyle = dark(theme(level).edge, .7); c.fill('evenodd');
   },
-  face(cv, id) { const s = c; c = cv.getContext('2d'); const n = cv.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.translate(n * .46, n * .56); c.scale(n / .82, -n / .82); head(id, 'happy'); c = s; },
+  face(cv, id, wear) { const s = c; c = cv.getContext('2d'); const n = cv.width, z = wear?.hat ? 1.02 : .82; worn = wear; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.translate(n * .48, n * (wear?.hat ? .7 : .56)); c.scale(n / z, -n / z); head(id, 'happy'); worn = null; c = s; },
+  // A square of a fabric, or a reel of a thread, for the workshop
+  swatch(cv, slot, o) {
+    const s = c, n = cv.width; c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.translate(n / 2, n / 2); const p = Shop.brushes(c);
+    if (slot === 'cloth') { c.scale(n / .42, -n / .42); rr(-.18, -.18, .38, .36, .05); fill(o.col); c.save(); c.clip(); o.art(p); c.restore(); }
+    else { c.scale(n, -n); p.bar(-.27, -.36, .54, .72, '#b07a45'); for (let i = 0; i < 8; i++) p.bar(-.34, -.27 + i * .069, .68, .06, o.col || `hsl(${i * 45} 85% 60%)`); p.bar(-.36, .3, .72, .1, '#d09a62'); p.bar(-.36, -.4, .72, .1, '#d09a62'); }
+    c = s;
+  },
 };
 }

@@ -10,9 +10,9 @@ const RIDERS = [
   { id: 'baron', name: 'Baron Suds', special: 'Soap slide', tip: 'Hold duck while running to shoot along the floor on suds. Pins can\'t touch him, and a jump out of it goes far.', power: 'soap', last: .9, back: 1.6, mass: 4.4, speed: 6.2, torque: 11 },
   { id: 'nan', name: 'Nan Tuck', special: 'Steam lift', tip: 'Hold jump in the air and her iron shoots her straight up.', power: 'steam', last: .55, back: 1.6, mass: 3.4, speed: 6.4, torque: 10 },
   // Toys below are bought with coins.
-  { id: 'monty', name: 'Monty', special: 'Tail swing', tip: 'Press jump in the air to grab the rail overhead and swing. Press it again to let go.', cost: 60, power: 'tail', last: 0, back: 3, hop: 7, mass: 2.6, speed: 6.7, torque: 9 },
-  { id: 'dot', name: 'Dot', special: 'Parasol', tip: 'Hold jump to float under it. Drips, needles and falling blocks land on it, not on her, and wind carries her along.', cost: 150, power: 'float', last: 3, back: 1.6, mass: 3, speed: 6.5, torque: 10 },
-  { id: 'fluff', name: 'Sir Fluff', special: 'Armour', tip: 'Takes one hit by itself, then mends in 12 seconds. Dye, shredder teeth and falls still get him.', cost: 300, power: 'armour', last: 0, back: 12, hop: 7, mass: 3.4, speed: 6.5, torque: 10.5 },
+  { id: 'monty', name: 'Monty', special: 'Tail swing', tip: 'Press jump in the air to grab the rail overhead and swing. Press it again to let go.', cost: 300, power: 'tail', last: 0, back: 3, hop: 7, mass: 2.6, speed: 6.7, torque: 9 },
+  { id: 'dot', name: 'Dot', special: 'Parasol', tip: 'Hold jump to float under it. Drips, needles and falling blocks land on it, not on her, and wind carries her along.', cost: 600, power: 'float', last: 3, back: 1.6, mass: 3, speed: 6.5, torque: 10 },
+  { id: 'fluff', name: 'Sir Fluff', special: 'Armour', tip: 'Takes one hit by itself, then mends in 12 seconds. Dye, shredder teeth and falls still get him.', cost: 1000, power: 'armour', last: 0, back: 12, hop: 7, mass: 3.4, speed: 6.5, torque: 10.5 },
 ];
 // The body, measured from a point between the soles. The soles are two small rollers nobody sees: they carry the weight and do the running. The legs are only along for the ride, and draw.js moves them in step.
 const SOLES = [[-.2, 0, .2], [.2, 0, .2]], HIP = [0, .64], FOOT = -.08, COM = [0, .16], LEAN = .1, SPIN = 4.8, SQUAT = .36, FOLD = .95; // SQUAT, FOLD: how far a duck lowers the hips and folds the back
@@ -296,8 +296,8 @@ const GRAB = .3, HANG = 2, GONE = 3.4; // the claw, in seconds after the light h
 const FLATTENS = { press: 1, slam: 1, swat: 1, stitcher: 1, stamp: 1, sealer: 1 }; // these squash the rider rather than cut
 const SOLID = { ground: 1, shelf: 1, lift: 1, tile: 1, lid: 1, slip: 1, plank: 1 }; // things to stand on
 class Game {
-  constructor(level, rider, seed = 0, sore = 0) {
-    this.L = deal(level, seed, sore); this.R = RIDERS[rider];
+  constructor(level, rider, seed = 0, sore = 0, R = RIDERS[rider]) { // R: the toy with a power that has been worked on, if it has
+    this.L = deal(level, seed, sore); this.R = R;
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
     this.attached = true; this.dir = 1; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };

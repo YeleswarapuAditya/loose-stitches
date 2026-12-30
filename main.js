@@ -3,20 +3,25 @@
 const $ = id => document.getElementById(id), { RIDERS, LEVELS, Game, DT } = Sim;
 const cv = $('stage'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY = 'loose-stitches';
-let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false };
+let save = { rider: 0, level: 0, best: {}, tries: {}, far: {}, mute: false, music: true, coins: 0, got: {}, owned: [], help: false, bought: [], wear: {} };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 // The chosen level is remembered by its key, so new levels can go in anywhere without moving anybody.
 if (save.at) save.level = LEVELS.findIndex(l => l.key === save.at);
 // Coins buy riders, and finishing a level opens the next one. Adding ?preview to the address opens everything, to look around without earning it.
-const NEW = 5, AGAIN = 1, peek = /[?&]preview\b/.test(location.search); // what a coin pays the first time you ever grab it, and after that
+const PAY = 5, REPEAT = 1, TRICK = 99, peek = /[?&]preview\b/.test(location.search); // A new coin pays 5 straight away and is kept even after a crash. One that has been grabbed before is grey, and pays 1 only if the level is finished.
+// Which coins of a level have paid out, by their number. All of a level's layouts count as one, so changing a level doesn't fill it up again. The coins that tricks bring along share one number, as they come and go.
+const which = (b, i) => b.extra ? TRICK : i, paidOut = key => new Set(Object.keys(save.got).filter(k => k.replace(/-\d+$/, '') === key).flatMap(k => save.got[k]));
 const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id);
 const beaten = i => Object.keys(save.best).some(k => k.replace(/-\d+$/, '') === LEVELS[i].key), openTo = i => peek || !i || beaten(i - 1) || beaten(i); // beating an older layout of a level still counts
 const settleSave = () => { if (!RIDERS[save.rider] || !mineToRide(save.rider)) save.rider = 0; if (!LEVELS[save.level] || !openTo(save.level)) save.level = LEVELS.findLastIndex((l, i) => openTo(i)); };
 settleSave();
 const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} Sync.touch(); };
 
+const has = id => save.bought.includes(id), steps = i => has(RIDERS[i].id + '-2') ? 2 : has(RIDERS[i].id + '-1') ? 1 : 0; // how far a toy's power has been worked on
+const outfit = i => Shop.clean(save.wear[RIDERS[i].id]);
+const grey = () => { const had = paidOut(g.L.key); g.buttons.forEach((b, i) => { b.paid = had.has(which(b, i)); }); };
 let kick = { x: 0, y: 0, by: 0, t: 9 }; // the jolt of the last hit
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1; // look: a rider being looked at in the menu but not owned yet
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, owed = 0, look = -1, bench = null, pickup = null, trying = null; // bench: the workshop's open page, pickup: what is picked there, trying: something being tried on. look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0, back: 0 };
 
 /* ---------- Sound ---------- */
@@ -77,7 +82,9 @@ const quiet = {}, dread = { n: 0 }; let torn = -9;
 const cheer = e => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'square', .12, i * .11)); for (let i = -2; i <= 2; i++) Draw.spray('scrap', e.x + i, e.y + 3, 14, { v: 5, vy: 3, r: .1, life: 4, cols: SCRAPS }); };
 const react = {
   button(e) {
-    if (mode !== 'title' && mode !== 'replay') { const had = save.got[g.L.id] ||= [], pay = had.includes(e.i) ? AGAIN : NEW; if (pay === NEW) had.push(e.i); save.coins += pay; earned += pay; keep(); Draw.shout(e.x, e.y + .9, '+' + pay); }
+    const b = g.buttons[e.i], n = which(b, e.i), spent = b.paid;
+    if (mode !== 'title' && mode !== 'replay' && !paidOut(g.L.key).has(n)) { (save.got[g.L.id] ||= []).push(n); save.coins += PAY; earned += PAY; keep(); grey(); Draw.shout(e.x, e.y + .9, '+' + PAY); }
+    if (spent) { if (mode !== 'title' && mode !== 'replay') owed += REPEAT; tone(520, 520, .09, 'triangle', .14); if (mode === 'play') bump($('got').parentElement); return; }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.max(0, Math.min(8, g.got - 1))] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
   // Seams that go together make one big rip, however many there are
   rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } const n = g.events.filter(q => q.type === 'rip' && !q.dyed).length; if (!(g.t - torn < .16 && g.t >= torn)) { torn = g.t; const k = Math.min(1, (n - 1) / 3); hiss(.28 + .14 * k, 2200 - 700 * k, .7 + .35 * k, .8); tone(300 - 90 * k, 90 - 35 * k, .2 + .12 * k, 'sawtooth', .12 + .08 * k); } if (g.state !== 'dead') smack(.6); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
@@ -185,8 +192,8 @@ const fooled = () => {
 // Toys used to be faster. The extra 0 keeps those times apart, since nobody could beat them now; what else they proved still counts.
 const timed = i => LEVELS[i].id + '0', best = i => { const now = save.best[timed(i)], old = save.best[LEVELS[i].id]; return now || old ? { t: now?.t, all: !!(now?.all || old?.all), whole: !!(now?.whole || old?.whole) } : undefined; };
 let sore = 0; // where the last try ended, if it was on this level. The next hand of tricks takes an interest in it.
-function load() { earned = 0; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); g = new Game(save.level, mode === 'menu' && look >= 0 ? look : save.rider, seed, spot); g.regrow = Race.room ? 3 : 0; tape = new Replay.Tape(save.level, save.rider, seed, spot); cue = reel = null; hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
-function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; torn = -9; slowT = 9; kick.by = 0; snap(true); open = calm ? 1 : 0; }
+function load() { earned = owed = 0; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); const who = mode === 'menu' && look >= 0 ? look : save.rider, R = Race.room ? RIDERS[who] : Shop.boosted(RIDERS[who], steps(who)); g = new Game(save.level, who, seed, spot, R); g.wear = mode === 'menu' && trying ? { ...outfit(who), ...trying } : outfit(who); g.regrow = Race.room ? 3 : 0; grey(); tape = new Replay.Tape(save.level, save.rider, seed, spot, R, g.wear); cue = reel = null; hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
+function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; torn = -9; slowT = 9; kick.by = 0; snap(true); open = calm || bench ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];
 const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); }); if (typing) { typing = false; size(); } };
@@ -221,7 +228,7 @@ function play() {
   Update.look();
   if (!save.intro && !save.level && !calm) return intro();
   const id = LEVELS[save.level].id; save.tries[id] = (save.tries[id] || 0) + 1; keep(); mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
-function menu() { over = false; look = -1; asked = null; if (!Race.room) settleSave(); Sync.look(); show('menu'); mode = 'menu'; load(); drawMenu(); }
+function menu() { over = false; look = -1; bench = trying = asked = null; if (!Race.room) settleSave(); Sync.look(); show('menu'); mode = 'menu'; load(); drawMenu(); }
 function title() { leaveRace(); show('title'); mode = 'title'; demo(); }
 function resume() { mode = 'play'; show('hud'); }
 let seen = 0, coinsTill = 0; // the coin count shows for a moment after each coin
@@ -271,17 +278,18 @@ function hoax(on) {
 const finished = () => ({ all: g.got === g.L.nButtons, whole: g.limbs() === 4, t: g.time });
 function chalk(i, { all, whole, t }) {
   const id = LEVELS[i].id, old = best(i) || {}, record = !old.t || t < old.t, shut = LEVELS[i + 1] && !openTo(i + 1);
-  save.best[timed(i)] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; keep();
-  return { all, whole, t, old, record, shut };
+  const was = { ...save.best }; save.best[timed(i)] = { t: Math.min(t, old.t || 1e9), all: all || !!old.all, whole: whole || !!old.whole }; save.far[id] = 100; const had = Shop.marks(was, LEVELS[i].key), now = Shop.marks(save.best, LEVELS[i].key), fresh = now.map((m, n) => m && !had[n]); Sync.count(save); earned += fresh.filter(Boolean).length * Shop.MEDAL; keep(); // Sync.count pays out for marks
+  return { all, whole, t, old, record, shut, fresh };
 }
 const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded', swat: 'Took the bait' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
-  if (!earned) return ''; const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins);
-  return ` You keep ${earned} ${earned === 1 ? 'coin' : 'coins'}${next ? `, enough to unlock ${next.name}` : ''}.`;
+  const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins), lost = g.state !== 'won' && owed ? ` ${many(owed, 'grey coin', 'grey coins')} lost.` : '';
+  return (earned ? ` You ${g.state === 'won' ? 'earned' : 'keep'} ${many(earned, 'coin', 'coins')}${next ? `, enough to unlock ${next.name}` : ''}.` : '') + lost;
 }
 function finish() {
   if (Race.room && g.state === 'dead') return play();
+  if (g.state === 'won' && owed) { save.coins += owed; earned += owed; owed = 0; keep(); }
   if (tape.ok && !Race.room) cue = new Replay.Reel(tape, g.state === 'dead' ? 5 : 0);
   const id = g.L.id;
   if (g.state === 'dead') {
@@ -289,10 +297,10 @@ function finish() {
     return band('lose', (g.killer === 'chased' && g.chaser?.u.who === 'elder' ? 'Taken for spares' : FATE[g.killer]) || (g.why === 'head' ? 'Lost your head' : 'Burst at the seams'), (q => q[(tries() - 1) % q.length])(g.why === 'caught' ? BACK : OWN[fooled()] || (g.killer === 'chased' ? CHASED : JEERS)) + purse(), 'Try again', touch ? '' : 'Space', play, { at, far });
   }
   if (Race.room) return; // a race win is saved when the race ends
-  const i = save.level, { all, whole, t, old, record, shut } = chalk(i, finished());
+  const i = save.level, { all, whole, t, old, record, shut, fresh } = chalk(i, finished());
   const n = LEVELS[i + 1] && openTo(i + 1) ? i + 1 : LEVELS.findIndex((l, j) => openTo(j) && !best(j));
   band('win', g.L.cheer || g.attached ? g.L.cheer || 'You made it' : 'Flopped over the line', `${t.toFixed(1)} seconds${record ? '. Your best yet.' : `. Your best is ${old.t.toFixed(1)}.`}${purse()}${shut ? ` Level ${i + 2} is open.` : ''}`, n >= 0 ? 'Next level' : 'All done', touch ? '' : 'Enter', n >= 0 ? () => { save.level = n; play(); } : title,
-    { marks: [[true, 'Got away'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]] });
+    { marks: [[true, 'Got away'], [all, `${g.got} of ${g.L.nButtons} coins`], [whole, whole ? 'In one piece' : `${g.limbs()} of 4 limbs`]].map(([ok, s], n) => [ok, fresh[n] ? `${s} +${Shop.MEDAL}` : s]) });
 }
 
 /* ---------- Races ---------- */
@@ -302,12 +310,12 @@ const jsay = s => { $('jsay').textContent = s; }, joining = on => { for (const b
 function again() { mode = 'play'; load(); show('hud'); release(); labels(); document.activeElement?.blur(); }
 function openJoin(say = '') { if (mode !== 'title') title(); show('title', 'join'); joining(false); jsay(say); }
 function leaveRace() { Race.leave(); over = false; $('count').hidden = true; if (/^#race=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
-function join(code) { $('jcode').value = code; joining(true); jsay('Joining the race\u2026'); Race.join(code, save.rider); }
+function join(code) { $('jcode').value = code; joining(true); jsay('Joining the race\u2026'); Race.join(code, save.rider, outfit(save.rider)); }
 Race.on.room = () => {
   if (Race.room.level !== save.level) { save.level = Race.room.level; if (mode === 'menu') load(); }
   if (mode === 'title') menu(); else if (mode === 'menu') drawMenu();
 };
-Race.on.start = () => { look = -1; save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = null; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
+Race.on.start = () => { look = -1; bench = trying = null; save.level = Race.room.level; life = 1; bestAt = 0; over = false; told = null; lastBeep = 0; $('way').querySelectorAll('b').forEach(b => b.remove()); wake(); again(); };
 Race.on.end = ({ winner, why, best }) => {
   release(); $('count').hidden = true; mode = 'pause'; over = true;
   const won = winner === Race.room.me, rows = best.sort((a, b) => (b.id === winner) - (a.id === winner) || b.at - a.at).map(b => `${called(b.id)} ${b.at}%`).join(', ');
@@ -321,7 +329,7 @@ Race.on.end = ({ winner, why, best }) => {
 Race.on.gone = say => openJoin(say);
 $('race').onclick = () => { wake(); openJoin(); };
 $('jback').onclick = () => { title(); $('race').focus({ preventScroll: true }); };
-$('jhost').onclick = () => { wake(); joining(true); jsay('Opening a race\u2026'); Race.host(save.rider, save.level); };
+$('jhost').onclick = () => { wake(); joining(true); jsay('Opening a race\u2026'); Race.host(save.rider, save.level, outfit(save.rider)); };
 $('jform').onsubmit = e => { e.preventDefault(); wake(); join(Race.cleanCode($('jcode').value)); };
 $('share').onclick = async () => {
   const url = location.href.split(/[?#]/)[0] + '#race=' + Race.room.code, b = $('share'), say = s => { b.textContent = s; setTimeout(() => { b.textContent = touch ? 'Send link' : 'Copy link'; }, 1800); };
@@ -386,10 +394,10 @@ function drawMenu() {
   const at = look >= 0 ? look : save.rider;
   const coins = Math.max(0, save.coins); $('purse').lastElementChild.textContent = coins; $('purse').setAttribute('aria-label', `${coins} coins`); // below 0 only if two devices bought different riders with the same coins
   $('riders').innerHTML = RIDERS.map((r, i) => { const own = mineToRide(i); return `<button data-r="${i}" class="${own ? '' : 'shut'}" aria-label="${r.name}${own ? '' : `, ${r.cost} coins`}" aria-pressed="${i === at}"><canvas width="140" height="140"></canvas>${own ? '' : `<small><i class="coin"></i>${r.cost}</small>`}</button>`; }).join('');
-  document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id));
+  document.querySelectorAll('#riders canvas').forEach((e, i) => Draw.face(e, RIDERS[i].id, outfit(i)));
   $('levels').innerHTML = LEVELS.map((l, i) => { const open = opened(i), { sky, edge, soil } = Draw.theme(l); return `<button data-l="${i}" class="${open ? '' : 'shut'}" aria-label="Level ${i + 1}${open ? '' : ', locked'}" aria-pressed="${i === (peeking() ? asked : save.level)}" style="background:linear-gradient(${sky[0]},${sky[2]} 66%,${edge} 66% 74%,${soil[0]} 74%)">${open ? i + 1 : LOCK}</button>`; }).join('');
   const box = $('levels'), it = box.querySelector('[aria-pressed=true]'); if (it) box.scrollTop = it.offsetTop - box.offsetTop - (box.clientHeight - it.offsetHeight) / 2; // long lists scroll, with the chosen level in view
-  about(); lobby();
+  about(); lobby(); if (bench) return drawBench(); $('shop').hidden = true; for (const k of ['riders', 'levels']) $(k).hidden = false; $('bench').hidden = false;
   if (look >= 0) { const r = RIDERS[look], short = r.cost - save.coins; $('play').disabled = short > 0; $('play').textContent = short > 0 ? `${r.name} needs ${short} more ${short === 1 ? 'coin' : 'coins'}` : `Unlock ${r.name} for ${r.cost} coins`; }
   else if (peeking()) { $('play').disabled = true; $('play').textContent = 'Locked'; }
 }
@@ -407,28 +415,63 @@ function about() {
 $('riders').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.r; asked = 'rider';
   if (mineToRide(i)) { look = -1; save.rider = i; keep(); } else look = i;
-  load(); drawMenu(); if (look < 0) Race.rider(i); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[i].focus({ preventScroll: true });
+  load(); drawMenu(); if (look < 0) Race.rider(i, outfit(i)); wake(); tone(400, 600, .1, 'triangle', .2); $('riders').children[i].focus({ preventScroll: true });
+};
+// The workshop: outfits for looks and small steps up for a toy's power. It takes the place of the toys and levels in the menu, and the toy beside it tries things on.
+const TABS = [['hat', 'Hats'], ['cloth', 'Fabrics'], ['thread', 'Threads'], ['power', 'Power']];
+function openBench(tab) {
+  bench = tab; const w = outfit(save.rider); trying = null; pickup = !tab ? null : tab === 'power' ? Math.min(2, steps(save.rider) + 1) : w[tab] || ''; look = -1; asked = null; load(); drawMenu();
+}
+const stepName = n => `${RIDERS[save.rider].name}: ${RIDERS[save.rider].special.toLowerCase()}, step ${n}`;
+function drawBench() {
+  const i = save.rider, r = RIDERS[i], power = bench === 'power', w = outfit(i), list = power ? [1, 2] : ['', ...Shop.SLOTS[bench].map(o => o.id)], price = q => `<small><i class="coin"></i>${q}</small>`;
+  for (const k of ['riders', 'levels', 'room']) $(k).hidden = true; $('shop').hidden = false; $('bench').hidden = true; $('mhead').textContent = 'Back';
+  $('tabs').innerHTML = TABS.map(([k, s]) => `<button data-t="${k}" aria-pressed="${k === bench}">${s}</button>`).join('');
+  $('goods').innerHTML = list.map(q => { const o = power ? { name: stepName(q), cost: Shop.STEPS[q - 1] } : q ? Shop.find(bench, q) : { name: 'As made' }, own = power ? steps(i) >= q : !q || peek || has(`${bench}-${q}`), on = power ? own : (w[bench] || '') === q; return `<button data-g="${q}" class="${own ? '' : 'shut'}" aria-label="${o.name}${own ? on ? ', on' : '' : `, ${o.cost} coins`}" aria-pressed="${q === pickup}">${power ? `<b>+${q}</b>` : q ? '<canvas width="140" height="140"></canvas>' : '<span>As made</span>'}${own ? on ? '<small class="on">On</small>' : '' : price(o.cost)}</button>`; }).join('');
+  if (!power) $('goods').querySelectorAll('canvas').forEach((e, n) => { const o = Shop.SLOTS[bench][n]; bench === 'hat' ? Draw.face(e, r.id, { ...w, hat: o.id }) : Draw.swatch(e, bench, o); });
+  const [head, text] = $('about').children, B = Shop.boosted(r, pickup), secs = n => `${+n.toFixed(1)}`;
+  if (power) { head.textContent = stepName(pickup); text.textContent = `${r.power === 'armour' ? 'Mends' : 'Recharges'} in ${secs(B.back)} seconds instead of ${secs(r.back)}${r.last ? `, and lasts ${Math.round(Shop.LONG * pickup * 100)}% longer` : ''}. Doesn't count in races.`; }
+  else { const o = pickup && Shop.find(bench, pickup); head.textContent = o ? o.name : 'As made'; text.textContent = o ? `Only for looks. Any toy can wear it.` : `${r.name}, just as ${r.name} got away.`; }
+  const b = goods(), short = b ? b.cost - save.coins : 0; $('play').disabled = !!b && (short > 0 || b.wait); $('play').textContent = !b ? 'Done' : b.wait ? 'Get step 1 first' : short > 0 ? `Needs ${many(short, 'more coin', 'more coins')}` : `Buy for ${b.cost} coins`;
+}
+// What the big button would buy, or nothing if what is picked is already paid for
+function goods() {
+  if (bench === 'power') return steps(save.rider) >= pickup ? null : { id: `${RIDERS[save.rider].id}-${pickup}`, cost: Shop.STEPS[pickup - 1], wait: pickup > steps(save.rider) + 1 };
+  return !pickup || peek || has(`${bench}-${pickup}`) ? null : { id: `${bench}-${pickup}`, cost: Shop.find(bench, pickup).cost };
+}
+const party = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .2, i * .08)); const p = g.ch.getPosition(); Draw.spray('scrap', p.x, p.y + 2.4, 40, { v: 5, vy: 3, r: .1, life: 2.4, cols: SCRAPS }); };
+function spend(id, cost) { Sync.count(save); save.coins -= cost; save.paid[id] = cost; }
+function putOn() { if (bench === 'power') return; const id = RIDERS[save.rider].id; save.wear[id] = { ...save.wear[id], [bench]: pickup }; trying = null; keep(); Race.rider(save.rider, outfit(save.rider)); }
+function shopFor() {
+  const b = goods(); if (!b) return openBench(null); if (b.wait || save.coins < b.cost) return;
+  spend(b.id, b.cost); save.bought.push(b.id); putOn(); if (bench === 'power' && pickup < 2) pickup++; keep(); load(); drawMenu(); party();
+}
+$('bench').onclick = () => { openBench('hat'); $('tabs').firstElementChild.focus({ preventScroll: true }); };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { openBench(b.dataset.t); $('tabs').querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
+$('goods').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; pickup = bench === 'power' ? +b.dataset.g : b.dataset.g;
+  if (bench !== 'power') { trying = { [bench]: pickup }; if (!goods()) putOn(); } load(); drawMenu(); wake(); tone(400, 600, .1, 'triangle', .2); $('goods').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 };
 function buy() {
   const r = RIDERS[look]; if (mineToRide(look) || save.coins < r.cost) return;
-  Sync.count(save); save.coins -= r.cost; save.paid[r.id] = r.cost; save.owned.push(r.id); save.rider = look; look = -1; keep(); load(); drawMenu(); Race.rider(save.rider);
-  [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .2, i * .08)); const p = g.ch.getPosition(); Draw.spray('scrap', p.x, p.y + 2.4, 40, { v: 5, vy: 3, r: .1, life: 2.4, cols: SCRAPS });
+  spend(r.id, r.cost); save.owned.push(r.id); save.rider = look; look = -1; keep(); load(); drawMenu(); Race.rider(save.rider, outfit(save.rider));
+  party();
 }
 $('levels').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const i = asked = +b.dataset.l; look = -1;
   if (opened(i)) { save.level = i; keep(); Race.level(i); }
   load(); drawMenu(); wake(); tone(...(opened(i) ? [500, 700] : [220, 160]), .1, 'triangle', .2); $('levels').children[i].focus({ preventScroll: true });
 };
-$('play').onclick = () => { if ($('play').disabled) return; wake(); if (look >= 0) return buy(); landscape(); Race.room ? Race.start() : play(); };
+$('play').onclick = () => { if ($('play').disabled) return; wake(); if (bench) return shopFor(); if (look >= 0) return buy(); landscape(); Race.room ? Race.start() : play(); };
 $('bmain').onclick = () => mainAct?.(); $('bretry').onclick = play; $('blevels').onclick = () => Race.room && !over ? title() : menu();
-$('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = title;
+$('start').onclick = () => { wake(); landscape(); menu(); }; $('back').onclick = () => bench ? openBench(null) : title();
 $('howto').onclick = () => { show('title', 'how'); $('howok').focus({ preventScroll: true }); }; $('watch').onclick = () => { wake(); landscape(); intro(); }; $('skip').onclick = () => cut(); $('howok').onclick = () => { show('title'); $('start').focus({ preventScroll: true }); };
 $('pause').onclick = () => mode === 'pause' ? resume() : pause();
 $('bhelp').onclick = help;
 $('stuck').onclick = () => { play(); $('stuck').blur(); };
 $('bsound').onclick = () => { save.mute = !save.mute; keep(); wake(); if (out) out.gain.value = save.mute ? 0 : 1.5; labels(); };
 $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels(); };
-addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
+addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#goods,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
   document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
   $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('dname').textContent = g.R.power === 'soap' ? 'Duck, on the run for soap slide' : 'Duck'; $('pname').textContent = g.R.power === 'armour' || g.R.power === 'soap' ? 'Jump' : g.R.last ? `Jump, hold for ${g.R.special.toLowerCase()}` : `Jump, again for ${g.R.special.toLowerCase()}`;
@@ -446,7 +489,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') $('jback').click(); return; }
   const plain = e.target.tagName !== 'BUTTON' && !e.repeat, yes = plain && (e.code === 'Enter' || e.code === 'Space');
   if (mode === 'title') { if (!$('sync').hidden) { if (e.code === 'Escape') $('sback').click(); } else if (!$('join').hidden) { if (e.code === 'Escape') $('jback').click(); } else if (!$('how').hidden) { if (e.code === 'Escape') $('howok').click(); } else if (yes) { e.preventDefault(); $('start').click(); } return; }
-  if (mode === 'menu') { if (e.code === 'Escape') title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
+  if (mode === 'menu') { if (e.code === 'Escape') bench ? openBench(null) : title(); else if (yes) { e.preventDefault(); $('play').click(); } return; }
   if (mode === 'intro') { if (!e.repeat && e.code !== 'Tab') { e.preventDefault(); cut(); } return; }
   if (e.code === 'KeyR') return play();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); return over ? undefined : mode === 'pause' ? resume() : pause(); }

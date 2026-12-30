@@ -47,17 +47,17 @@ async function connect(id, ready, retaken) {
 /* ---------- Running a race (seat 0) ---------- */
 const send = (c, m) => { if (c?.open) try { c.send(m); } catch {} };
 const all = (m, but) => seats.forEach((s, i) => { if (i && i !== but) send(s?.conn, m); });
-const list = () => seats.flatMap((s, id) => s ? [{ id, rider: s.rider, wins: s.wins }] : []);
+const list = () => seats.flatMap((s, id) => s ? [{ id, rider: s.rider, wear: s.wear, wins: s.wins }] : []);
 function tell() { room.players = list(); seats.forEach((s, you) => you && s && send(s.conn, { k: 'room', you, players: room.players, level: room.level, racing: room.racing })); on.room(); }
 
-function host(rider, level) {
+function host(rider, level, wear) {
   const code = newCode();
   connect(PREFIX + code, p => {
-    room = { code, me: 0, host: true, players: [], level, racing: false, round: 0 }; seats = [{ rider, wins: 0 }];
+    room = { code, me: 0, host: true, players: [], level, racing: false, round: 0 }; seats = [{ rider, wear, wins: 0 }];
     p.on('connection', c => { c.on('open', () => greet(c)); });
     timers.beat = setInterval(() => { all({ k: 'beat' }); seats.forEach((s, i) => { if (i && s && performance.now() - s.seen > LOST) drop(i); }); }, BEAT);
     tell();
-  }, () => host(rider, level));
+  }, () => host(rider, level, wear));
 }
 function greet(c) {
   let id = -1; const no = why => { send(c, { k: 'no', why }); setTimeout(() => c.close(), 500); };
@@ -67,10 +67,10 @@ function greet(c) {
       if (m.k !== 'hi') return; if (m.v !== VERSION) return no('old');
       for (let i = 1; i < SEATS && id < 0; i++) if (!seats[i]) id = i;
       if (id < 0) return no('full');
-      seats[id] = { conn: c, rider: whole(m.rider, RIDERS.length) ? m.rider : 0, wins: 0, seen: performance.now() }; return tell();
+      seats[id] = { conn: c, rider: whole(m.rider, RIDERS.length) ? m.rider : 0, wear: Shop.clean(m.wear), wins: 0, seen: performance.now() }; return tell();
     }
     const s = seats[id]; if (s?.conn !== c) return; s.seen = performance.now();
-    if (m.k === 'rider' && whole(m.rider, RIDERS.length) && !(room.racing && s.racing)) { s.rider = m.rider; tell(); }
+    if (m.k === 'rider' && whole(m.rider, RIDERS.length) && !(room.racing && s.racing)) { s.rider = m.rider; s.wear = Shop.clean(m.wear); tell(); }
     if (m.k === 'pose' && s.racing && m.n === room.round && goodPose(m)) { s.best = Math.max(s.best, m.b); hear(id, m); all({ ...m, id }, id); }
     if (m.k === 'won' && m.n === room.round) claim(id, m.t);
     if (m.k === 'bye') drop(id);
@@ -104,12 +104,12 @@ function finish(winner, why) {
 }
 
 /* ---------- Joining a race ---------- */
-function join(text, rider) {
+function join(text, rider, wear) {
   const code = cleanCode(text); if (code.length !== 5) return on.gone('A race code has five letters.');
   connect(undefined, p => {
     const c = up = p.connect(PREFIX + code, { reliable: true, serialization: 'json' });
     timers.join = setTimeout(() => { if (!room) fail('Found the race but couldn\'t connect to it. Try with both devices on the same Wi-Fi.'); }, 15000);
-    c.on('open', () => { send(c, { k: 'hi', v: VERSION, rider }); seen = performance.now(); timers.beat = setInterval(() => { send(c, { k: 'beat' }); if (performance.now() - seen > LOST) fail('Lost the connection to the race.'); }, BEAT); });
+    c.on('open', () => { send(c, { k: 'hi', v: VERSION, rider, wear }); seen = performance.now(); timers.beat = setInterval(() => { send(c, { k: 'beat' }); if (performance.now() - seen > LOST) fail('Lost the connection to the race.'); }, BEAT); });
     c.on('close', () => { if (c === up) fail(room ? 'The race was closed.' : 'Couldn\'t connect to that race.'); });
     c.on('data', m => { if (c === up && m && typeof m === 'object') { seen = performance.now(); listen(m, code); } });
   });
@@ -130,7 +130,7 @@ function listen(m, code) {
 
 /* ---------- During a race ---------- */
 function begin(m) {
-  ghosts = {}; for (const p of m.players) if (p.id !== room.me) ghosts[p.id] = new Ghost(p.rider, PLAYERS[p.id]);
+  ghosts = {}; for (const p of m.players) if (p.id !== room.me) ghosts[p.id] = new Ghost(p.rider, PLAYERS[p.id], Shop.clean(p.wear));
   room.running = true; room.go = performance.now() + LEAD * 1000; room.stop = room.go + ROUND * 1000; on.start();
 }
 function ended(m) { if (!room.running) return; room.running = false; on.end(m); }
@@ -150,9 +150,9 @@ function won(t) { if (!room?.running) return; if (room.host) claim(0, t); else s
 
 // Another player's rider: enough of a Game for Draw to paint it, moved by the positions they send, a tenth of a second behind.
 class Ghost {
-  constructor(rider, who) {
+  constructor(rider, who, wear) {
     const R = this.R = RIDERS[rider], still = { length: () => 0 }, body = u => ({ px: 0, py: 0, pa: 0, x: 0, y: 0, u, getPosition() { return this; }, getAngle() { return this.pa; }, getLinearVelocity: () => still });
-    this.who = who; this.ch = body({}); this.soles = Sim.SOLES.map(() => body({}));
+    this.who = who; this.wear = wear; this.ch = body({}); this.soles = Sim.SOLES.map(() => body({}));
     this.parts = Object.fromEntries(PARTS.map(k => [k, body({})])); this.all = [this.ch, ...this.soles, ...PARTS.map(k => this.parts[k])];
     this.started = true; this.state = 'play'; this.attached = true; this.dodge = 0; this.fold = 0; this.progress = 0; this.got = []; this.lag = Infinity; this.ready = false;
   }
@@ -179,7 +179,7 @@ window.Race = {
   // Everyone's first try is dealt the same tricks, everyone's second try the same, and so on
   seed: life => [...room.code].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1999999973, room.round * 7919 + life * 104729) + 1,
   get room() { return room; }, get ghosts() { return Object.values(ghosts); },
-  rider(i) { if (!room) return; if (room.host) { seats[0].rider = i; tell(); } else send(up, { k: 'rider', rider: i }); },
+  rider(i, wear) { if (!room) return; if (room.host) { seats[0].rider = i; seats[0].wear = wear; tell(); } else send(up, { k: 'rider', rider: i, wear }); },
   level(i) { if (room?.host) { room.level = i; tell(); } },
 };
 }
