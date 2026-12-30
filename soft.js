@@ -19,9 +19,11 @@ window.Soft = pen => {
   // A shadow is laid down in narrow strips, so it follows slopes and steps and stops at the edge of a gap
   function lay(c, g, x, w, k, below, deep, pic = blob()) {
     if (k <= .01) return; const m = c.getTransform(), snap = q => (Math.round(m.a * q + m.e) - m.e) / m.a, n = Math.ceil(w * 2 / .3); c.save(); c.globalAlpha = k;
-    for (let i = 0; i < n; i++) {
-      const a = snap(x - w + i * w * 2 / n), b = snap(x - w + (i + 1) * w * 2 / n), y = under(g, a + .01, below), z = under(g, b - .01, below); if (b <= a || y === null || z === null) continue;
-      c.save(); c.translate(a, y); if (Math.abs(z - y) < .5) c.transform(1, (z - y) / (b - a), 0, 1, 0, 0); c.scale(1, -1); c.drawImage(pic, (a - x + w) / (w * 2) * size, size / 2, (b - a) / (w * 2) * size, size / 2, 0, 0, b - a, deep); c.restore();
+    let from = null, to, flat; const put = (a, b, y, z) => { c.save(); c.translate(a, y); if (y !== z && Math.abs(z - y) < .5) c.transform(1, (z - y) / (b - a), 0, 1, 0, 0); c.scale(1, -1); c.drawImage(pic, (a - x + w) / (w * 2) * size, size / 2, (b - a) / (w * 2) * size, size / 2, 0, 0, b - a, deep); c.restore(); };
+    for (let i = 0; i <= n; i++) { // level strips side by side are laid down as one
+      const a = snap(x - w + i * w * 2 / n), b = snap(x - w + (i + 1) * w * 2 / n), some = i < n && b > a, y = some ? under(g, a + .01, below) : null, z = some ? under(g, b - .01, below) : null; if (i < n && !some) continue;
+      if (from !== null && !(y === flat && z === flat)) { put(from, to, flat, flat); from = null; } if (y === null || z === null) continue;
+      if (y !== z) put(a, b, y, z); else { if (from === null) { from = a; flat = y; } to = b; }
     }
     c.restore();
   }

@@ -63,9 +63,10 @@ function playStep(T, i, t) {
   const q = +m + (s ? 0 : [0, 1, -1].find(d => (+m + d - ch + 7) % 7 % 2 === 0 && (+m + d - ch + 7) % 7 < 5)); // a bar always opens on a note of its chord
   pluck(q + 14, .13, .3); note(pitch(T, q + 21), pitch(T, q + 21), .12, 'sine', .035, t, tuneF);
 }
+let tuned = -1;
 function music() {
   if (!ac || ac.state !== 'running') return; const t = ac.currentTime, soft = mode === 'pause' || mode === 'play' && g.state === 'dead' || mode === 'replay' && lost(), T = TUNES[mode !== 'title' && LEVELS[save.level].key] || TUNES.hem;
-  tuneF.frequency.setTargetAtTime(soft ? 420 : 3000, t, .08); tuneG.gain.setTargetAtTime(!save.music ? 0 : soft ? .15 : .22, t, .08);
+  const how = !save.music ? 0 : soft ? 1 : 2; if (how !== tuned) { tuned = how; tuneF.frequency.setTargetAtTime(soft ? 420 : 3000, t, .08); tuneG.gain.setTargetAtTime([0, .15, .22][how], t, .08); }
   if (!save.music || save.mute) return; if (nextNote < t - .1) nextNote = t + .06;
   while (nextNote < t + .14) { playStep(T, step8++ % 128, nextNote); nextNote += T.beat * (step8 % 2 ? 1.08 : .92); }
 }
@@ -513,7 +514,20 @@ function size() {
   $('turn').hidden = !upright || side; if (upright && !side) pause();
   document.body.classList.toggle('side', side); if (side) [W, H] = [H, W];
   s.width = side ? W + 'px' : ''; s.height = side ? H + 'px' : ''; s.transform = side ? `translateX(${H}px) rotate(90deg)` : '';
-  dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr;
+  sharpen();
+}
+// How finely the game is drawn. A screen that can't keep up gets slightly fewer pixels, because smooth matters more than sharp here. If that doesn't help, the pixels come back and it leaves it at that.
+const FINE = [1, .8, .65], pace = { level: 0, safe: 0, gaps: [], was: 0, wait: 60, trying: false, settled: false };
+function sharpen() { const full = Math.min(devicePixelRatio || 1, 2); dpr = Math.max(Math.min(full, 1), full * FINE[pace.level]); cv.width = W * dpr; cv.height = H * dpr; }
+function keepUp(gap) { // gap: milliseconds since the last frame
+  if (pace.settled || mode !== 'play' && mode !== 'title') return; if (gap > 250 || document.hidden) { pace.gaps = []; pace.wait = 30; return; } if (pace.wait-- > 0) return; // loading and coming back to the page are always bumpy
+  pace.gaps.push(gap); if (pace.gaps.length < 150) return; const q = pace.gaps.sort((a, b) => a - b); pace.gaps = [];
+  const beat = Math.max(7, q[15]), late = q.filter(v => v > beat * 1.4).length / q.length, mean = q.reduce((a, b) => a + b) / q.length; // beat: how often this screen can show a frame when all goes well
+  if (pace.trying) { // was it worth it?
+    if (mean < pace.was * .94) { pace.trying = false; pace.safe = pace.level; }
+    else { if (pace.level < FINE.length - 1) pace.level++; else { pace.level = pace.safe; pace.settled = true; } pace.wait = 20; return sharpen(); }
+  }
+  if (late < .15 && beat < 22 || pace.level === FINE.length - 1) return; pace.was = mean; pace.trying = true; pace.level++; pace.wait = 20; sharpen(); // a steady 30 a second may be the screen's own choice or a struggle, so that is tried too
 }
 // Android can fill the screen and hold it in landscape. iPhones can't, so there this does nothing.
 async function landscape() { if (!touch || Math.min(innerWidth, innerHeight) >= 600 || !screen.orientation?.lock) return; try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch {} }
@@ -576,16 +590,19 @@ function move(dt) {
   snap(false, dt);
 }
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
+// The page is only touched when something on it really changes. Writing the same thing again on every frame still makes the browser lay it out again.
+const shown = new WeakMap(), put = (e, k, v, set) => { let o = shown.get(e); if (!o) shown.set(e, o = {}); if (o[k] !== v) { o[k] = v; set(e, v); } };
+const words = (id, v) => put($(id), 'words', v, (e, v) => { e.textContent = v; }), hide = (id, v) => { const e = $(id); if (e.hidden !== v) e.hidden = v; }, far = (e, side, v) => put(e, side, (v * 100).toFixed(1) + '%', (e, v) => { e.style[side] = v; }), paintIt = (e, v) => put(e, 'paint', v, (e, v) => { e.style.background = v; });
 function hud() {
-  $('stuck').hidden = still < 2; if (still >= 2) $('stuck').textContent = `Stuck? Restart${touch ? '' : ' (R)'}`;
-  $('clock').hidden = !Race.room?.running; if (Race.room?.running) $('clock').textContent = clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now()));
-  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); $('got').textContent = `${seen} of ${g.L.nButtons}`;
-  $('moves').hidden = !save.help && (lesson.plain || g.t > 20 || g.state !== 'play'); for (const m of $('moves').children) m.classList.toggle('done', !save.help && knows(m.dataset.k));
-  $('way').firstElementChild.style.background = $('way').lastElementChild.style.background = mine()?.col || '';
-  if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; $('way').insertBefore(o.dot, $('way').lastElementChild); } o.dot.style.left = o.progress * 100 + '%'; }
-  $('way').querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
-  $('way').firstElementChild.style.width = $('way').lastElementChild.style.left = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)) * 100 + '%';
-  const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / Sim.SLIP)); $('pdodge').style.setProperty('--fill', ready); $('pdodge').classList.toggle('ready', ready === 1);
+  hide('stuck', still < 2); if (still >= 2) words('stuck', `Stuck? Restart${touch ? '' : ' (R)'}`);
+  hide('clock', !Race.room?.running); if (Race.room?.running) words('clock', clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now())));
+  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); words('got', `${seen} of ${g.L.nButtons}`);
+  hide('moves', !save.help && (lesson.plain || g.t > 20 || g.state !== 'play')); if (!$('moves').hidden) for (const m of $('moves').children) m.classList.toggle('done', !save.help && knows(m.dataset.k));
+  const way = $('way'), bar = way.firstElementChild, me = way.lastElementChild, col = mine()?.col || ''; paintIt(bar, col); paintIt(me, col);
+  if (Race.room) for (const o of Race.ghosts) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; way.insertBefore(o.dot, me); } far(o.dot, 'left', o.progress); }
+  if (way.childElementCount > 2) way.querySelectorAll('b').forEach(b => { if (!Race.ghosts.some(o => o.dot === b)) b.remove(); });
+  const done = Math.max(0, Math.min(1, g.parts.torso.getPosition().x / g.L.finish)); far(bar, 'width', done); far(me, 'left', done);
+  if (touch) { const ready = Math.max(0, Math.min(1, 1 - g.dodgeCool / Sim.SLIP)); put($('pdodge'), 'fill', ready.toFixed(2), (e, v) => e.style.setProperty('--fill', v)); $('pdodge').classList.toggle('ready', ready === 1); }
 }
 // Dodge and the toy's own power refill on two small bars over the rider's head, seen only while they are refilling
 let bars = [];
@@ -598,12 +615,13 @@ function gauges() {
     ctx.restore(); y -= 11;
   });
 }
+let rolled = -1; // the sound glides between these anyway, so a few times a second is plenty
 function rolling() {
-  if (!rollG) return; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
+  if (!rollG || ac.currentTime - rolled < .04) return; rolled = ac.currentTime; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
   rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.07, v * .006) : Math.min(.05, v * .003), t, .04);
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') $('rclock').textContent = g.time.toFixed(1); }
-function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') words('rclock', g.time.toFixed(1)); }
+function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); keepUp(t - last); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 size(); demo(); labels(); requestAnimationFrame(loop);
 // Progress from another device can turn up at any moment. A run carries on as it was, and an open menu is drawn again.

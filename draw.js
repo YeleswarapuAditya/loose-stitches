@@ -58,6 +58,7 @@ for (const [key, T] of Object.entries(THEMES)) if (!['bobbin', 'blackout', 'vent
   wood: tint(T.wood, .25, .62 * (T.deep || 1)), metal: tint(T.metal, .35, .62), threads: tint(T.threads, .24, .72 * (T.deep || 1)), near: tint(T.near, .3, .6), stitch: tint(T.stitch, .1, .92),
   land: T.land.map((l, i) => ({ ...l, col: tint(l.col, .28, (i ? .5 : .58) * (T.deep || 1)), foot: tint(l.foot, .32, .5 * (T.deep || 1)), ...(l.lip && { lip: tint(l.lip, .28, .62 * (T.deep || 1)) }) })),
 });
+for (const [key, T] of Object.entries(THEMES)) T.id = key;
 const theme = L => THEMES[L.key] || THEMES.hem;
 const LOOK = {
   pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'torso', 'head', 'legF', 'armF'] },
@@ -266,7 +267,7 @@ function dissolve(g) {
   const s = Math.min(1.2, g.melted / MELT), q = now(g.attached ? g.ch : g.parts.torso), x0 = q.x - HALF, y0 = q.y - 1.1, m = c.getTransform(), k = Math.hypot(m.a, m.b), w = Math.ceil(HALF * 2 * k), h = Math.ceil(TALL * k), out = c;
   // Anything lying further off, like a limb already lost, stays as it is
   c.save(); c.beginPath(); c.rect(x0 - 60, y0 - 60, 120 + HALF * 2, 120 + TALL); c.rect(x0, y0, HALF * 2, TALL); c.clip('evenodd'); figure(g); c.restore(); if (s >= 1.2) return;
-  vat ||= document.createElement('canvas'); if (vat.width < w || vat.height < h) { vat.width = w; vat.height = h; } c = vat.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, vat.width, vat.height);
+  vat ||= document.createElement('canvas'); if (vat.width < w || vat.height < h) { vat.width = Math.ceil(w * 1.2); vat.height = Math.ceil(h * 1.2); } c = vat.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, vat.width, vat.height);
   c.setTransform(k, 0, 0, -k, -x0 * k, (y0 + TALL) * k); figure(g); c.lineCap = 'butt'; const edge = new Path2D(), gone = new Path2D(), spots = g.connected.map(b => [now(b), .3]), was = g.eaten ?? 0; g.eaten = s;
   for (let i = 0; i * BITE < HALF * 2; i++) for (let j = 0; j * BITE < TALL; j++) {
     const n = seed(i * 57 + j * 131 + 7), at = .08 + .5 * Math.max(0, Math.min(1, (j * BITE - .5) / 2.3)) + .42 * n, x = x0 + (i + .5) * BITE, y = y0 + (j + .5) * BITE; if (s < at - .14) continue;
@@ -318,7 +319,22 @@ function soft(p, first = true) {
   if (n > 1) c.lineTo(p[n - 1][0], p[n - 1][1]);
 }
 const wave = (q, f, o) => .5 * Math.sin(q * f + o) + .3 * Math.sin(q * f * 1.83 + o * 2.1 + 1) + .2 * Math.sin(q * f * 3.1 + o * 3.7 + 2);
-const glow = (x, y, r, col, a = 1) => { const g = c.createRadialGradient(x, y, 0, x, y, r); for (const [k, a] of [[0, 'ff'], [.2, 'a0'], [.45, '48'], [.7, '16'], [1, '00']]) g.addColorStop(k, col + a); c.globalAlpha = a; c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; };
+// Pictures of things that never change, kept between frames and laid down as they are. Drawing the room from scratch on every frame was most of the work, and too much for a big screen.
+// u: how many screen pixels one unit is. box: left, top, right and bottom, in units. A picture is made a little larger than needed, so a slow zoom doesn't keep making new ones.
+const kept = new Map(), spare = [], blank = () => spare.pop() || document.createElement('canvas'), toss = q => { if (spare.length < 6) spare.push(q); else q.width = q.height = 0; };
+let D = 1, tickets = 0, redone = -1, made = ''; // D: canvas pixels to a screen pixel
+function stamp(key, u, [l, t, r, b], x, y, paint) {
+  const want = u * D; let e = kept.get(key);
+  if (!e || (want > e.k * 1.12 || want < e.k * .7) && redone !== tickets) { // one that no longer fits is good enough for another moment, so only one of those is made again per frame
+    if (e) redone = tickets; else kept.set(key, e = { pic: blank() }); e.k = want * 1.06; e.pic.width = Math.ceil((r - l) * e.k); e.pic.height = Math.ceil((b - t) * e.k); // setting the size wipes it
+    const out = c; c = e.pic.getContext('2d'); c.setTransform(e.k, 0, 0, e.k, -l * e.k, -t * e.k); paint(); c = out;
+  }
+  e.used = tickets; const k = u / e.k; c.drawImage(e.pic, x + l * u, y + t * u, e.pic.width * k, e.pic.height * k);
+}
+function tidy() { if (++tickets % 60) return; for (const [key, e] of kept) if (tickets - e.used > 120) { kept.delete(key); toss(e.pic); } } // whatever has been out of sight for a couple of seconds
+// A round gradient, worked out once and stretched to fit
+const rounds = new Map(), round = (key, r0, stops) => { let q = rounds.get(key); if (q) return q; const n = 512; rounds.set(key, q = document.createElement('canvas')); q.width = q.height = n; const p = q.getContext('2d'), g = p.createRadialGradient(n / 2, n / 2, r0 * n / 2, n / 2, n / 2, n / 2); for (const [k, col] of stops) g.addColorStop(k, col); p.fillStyle = g; p.fillRect(0, 0, n, n); return q; };
+const glow = (x, y, r, col, a = 1) => { c.globalAlpha = a; c.drawImage(round(col, 0, [[0, 'ff'], [.2, 'a0'], [.45, '48'], [.7, '16'], [1, '00']].map(([k, q]) => [k, col + q])), x - r, y - r, r * 2, r * 2); c.globalAlpha = 1; };
 const fade = (y0, y1, stops) => { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; };
 
 // The things on the shelves. Drawn upright in screen pixels around their foot. k picks the colours.
@@ -348,6 +364,8 @@ const STAND = {
   },
   iron(k, h, T) { c.beginPath(); c.moveTo(-h * .62, -h * .05); c.quadraticCurveTo(-h * .2, -h * .42, h * .42, -h * .42); c.lineTo(h * .5, -h * .05); c.closePath(); fill(T.threads[k % T.threads.length]); rr(-h * .64, -h * .07, h * 1.16, h * .08, h * .03); fill(T.metal); c.beginPath(); c.moveTo(-h * .12, -h * .38); c.quadraticCurveTo(-h * .1, -h * .66, h * .14, -h * .66); c.lineTo(h * .4, -h * .66); c.lineTo(h * .36, -h * .4); c.lineJoin = 'round'; line(T.metal, h * .085); },
 };
+// How far each of them reaches to the side and up, as a share of its height, so its picture is no bigger than it needs to be
+const REACH = { boxed: [.4, 1.2], reject: [.56, 1.14], sack: [.54, 1.08], hopper: [.58, 1.46], spool: [.48, 1.03], jar: [.46, 1.03], books: [.8, 1.03], machine: [1.03, 1.03], yarn: [.54, 1], cushion: [.58, 1.02], form: [.34, 1.32], crate: [.56, 1.05], iron: [.68, .74] };
 const CLOTHES = [
   (w, col) => { c.beginPath(); c.moveTo(-w * .28, 0); c.quadraticCurveTo(0, w * .16, w * .28, 0); c.lineTo(w * .72, w * .3); c.lineTo(w * .54, w * .56); c.lineTo(w * .36, w * .42); c.lineTo(w * .38, w * 1.25); c.lineTo(-w * .38, w * 1.25); c.lineTo(-w * .36, w * .42); c.lineTo(-w * .54, w * .56); c.lineTo(-w * .72, w * .3); c.closePath(); fill(col); },
   (w, col) => { rr(-w * .5, 0, w, w * 1.5, w * .06); fill(col); c.globalAlpha *= .5; for (const y of [1.18, 1.3]) { c.fillStyle = '#fff'; c.fillRect(-w * .5, w * y, w, w * .06); } },
@@ -359,25 +377,43 @@ function horizon(L, x0, x1, H, cam) {
   let y = Math.min(ground(L, x0 - 1), ground(L, x1 + 1)); for (const q of L.top[i]) if (q[0] > x0 - 1 && q[0] < x1 + 1) y = Math.min(y, q[1]);
   return Math.max(0, Math.min(H, Math.ceil(cam.oy + cam.sy + (cam.y - y) * S) + 3));
 }
-function backdrop(W, H, T, cam, t) {
-  const z = S / 40, u = Math.max(H, 380), near = (q, par) => (q - cam.x * par) * z + cam.ox, far = (x, par) => (x - cam.ox) / z + cam.x * par; // each layer is measured from the camera's own spot, so zooming never makes it slide
-  c.fillStyle = fade(0, H * .75, T.sky); c.fillRect(0, 0, W, H);
-  if (T.paper) { // wallpaper
-    c.fillStyle = T.sky[2]; c.globalAlpha = .16; const st = T.paper === 'stripes' ? 54 : T.paper === 'tiles' ? 58 : 46, k0 = Math.floor(far(-20, 3) / st), dy = cam.y * 1.6;
-    for (let k = k0; near(k * st, 3) < W + 20; k++) { const x = near(k * st, 3); if (T.paper === 'stripes') c.fillRect(x, 0, st * .5 * z, H); else for (let y = -1; y < H / (st * z); y++) { const py = (y + (T.paper === 'dots' && k & 1 ? .5 : 0)) * st * z + dy % (st * z); if (T.paper === 'tiles') { rr(x, py, st * z * .92, st * z * .92, 3); c.fill(); } else { circ(x, py, 4.5 * z); c.fill(); } } }
+// The wall with its paper and the light round the windows never changes, so it is one picture, two windows wide, that repeats along the room.
+// It is all soft, so it is kept a little coarser than the rest. y: units from the middle of the screen.
+const PANE = [230, 290, 640], wall = {};
+function papered(T, z, H) {
+  const [w, h, st] = PANE, soft = Math.max(D * .4, Math.min(D, .75)) * z, up = (H * .5 + 40) / z, down = T.land[0].roll ? H * .5 / z : 34;
+  if (wall.id === T.id && wall.H === H && up <= wall.up && down <= wall.down && soft < wall.k * 1.3 && soft > wall.k * .6) return wall;
+  const pic = wall.pic ||= document.createElement('canvas'), wide = st * 2, tall = Math.ceil(up * 1.3) + Math.ceil(down * 1.3), k = pic.width = Math.round(wide * soft); Object.assign(wall, { id: T.id, H, up: Math.ceil(up * 1.3), down: Math.ceil(down * 1.3), k: k / wide }); pic.height = Math.round(tall * wall.k);
+  const out = c; c = pic.getContext('2d', { alpha: false }); c.setTransform(wall.k, 0, 0, pic.height / tall, 0, wall.up * pic.height / tall);
+  c.fillStyle = fade(-H * .5 / z, H * .25 / z, T.sky); c.fillRect(0, -wall.up, wide, tall);
+  if (T.paper) { // the pattern is stretched a hair, so that it meets itself where the picture repeats
+    const n = 2 * Math.round(wide / (T.paper === 'stripes' ? 54 : T.paper === 'tiles' ? 58 : 46) / 2), p = wide / n; c.fillStyle = T.sky[2]; c.globalAlpha = .16;
+    for (let i = 0; i <= n; i++) if (T.paper === 'stripes') c.fillRect(i * p, -wall.up, p * .5, tall); else for (let j = -Math.ceil(wall.up / p) - 1; j * p < wall.down; j++) { if (T.paper === 'tiles') rr(i * p, j * p, p * .92, p * .92, 3); else circ(i * p, (j + (i & 1 ? .5 : 0)) * p, 4.5); c.fill(); }
     c.globalAlpha = 1;
   }
+  if (T.window) for (let i = -1; i < 3; i++) glow(i * st + 180 + w / 2, -h - 28 + h / 2, h * 1.15, T.window[1], T.moon ? .18 : .3); // tall windows let the light in
+  c = out; return wall;
+}
+function pane(T, k, z, x, y) { // one of the two windows in the picture above: with the moon in it, or without
+  const [w, h] = PANE; stamp('window' + T.id + k, z, [-24, -13, w + 24, h + 19], x, y, () => {
+    rr(-11, -11, w + 22, h + 22, 8); fill(T.wood[1]); c.fillStyle = fade(0, h, T.window); c.fillRect(0, 0, w, h);
+    if (T.moon) { for (let i = 0; i < 9; i++) { circ(w * seed(k * 9 + i), h * seed(k * 7 + i + 50) * .9, 1 + seed(i + k) * 1.2); fill('rgba(255,250,225,.6)'); } if (!k) { const X = w * .74, Y = h * .64; glow(X, Y, 60, '#f3efd9', .25); circ(X, Y, 19); fill('#f3efd9'); } }
+    seg(w / 2, 0, w / 2, h, T.wood[1], 8.8); seg(0, h * .5, w, h * .5, T.wood[1], 8.8); rr(-22, h, w + 44, 16.5, 4); fill(T.wood[0]);
+  });
+}
+function backdrop(W, H, T, cam, t) {
+  const z = S / 40, near = (q, par) => (q - cam.x * par) * z + cam.ox, far = (x, par) => (x - cam.ox) / z + cam.x * par; // each layer is measured from the camera's own spot, so zooming never makes it slide
+  const low = T.land[0].roll ? H : Math.max(0, Math.min(H, H * T.land[0].base + cam.y * T.land[0].par * .55 + 1)), [w, h, st] = PANE, mid = H * .5 + cam.y * 2.2; // low: the shelves hide the wall below this
+  { const P = papered(T, z, H), top = mid - P.up * z, tall = (P.up + P.down) * z; if (top > 0) { c.fillStyle = T.sky[0]; c.fillRect(0, 0, W, top + 1); }
+    const a = Math.max(0, top), show = Math.min(low, top + tall) - a, q = P.pic.height / tall; if (show > 0) for (let i = Math.floor(far(0, 4) / (st * 2)); near(i * st * 2, 4) < W; i++) { const l = Math.round(near(i * st * 2, 4) * D) / D, r = Math.round(near((i + 1) * st * 2, 4) * D) / D; c.drawImage(P.pic, 0, (a - top) * q, P.pic.width, show * q, l, a, r - l, show); } }
   const panes = [], place = (l, li, f) => { // panes: where the glass is. place: goes along the things that stand on a shelf
     for (let k = Math.floor(far(-200, l.par) / l.gap) - 1; near(k * l.gap, l.par) < W + 200; k++) if (seed(k + li * 31) >= l.skip) f(k, near(k * l.gap + seed(k + li) * l.gap * .45, l.par), z * l.size * (.72 + .5 * seed(k + 12)));
   }, shelfTop = l => H * l.base + cam.y * l.par * .55;
   if (air && !T.land[0].roll) place(T.land[0], 0, (k, x, h) => air.behind(c, x, shelfTop(T.land[0]), h, .42)); // before the windows, since no shadow falls on glass
-  if (T.window) { // tall windows let the light in
-    const w = 230, h = 290, st = 640; for (let k = Math.floor(far(-w * z * 2, 4) / st); near(k * st, 4) < W + 60; k++) {
-      const x = near(k * st + 180, 4), y = H * .5 - (h + 28) * z + cam.y * 2.2, a = w * z, b = h * z, f = 11 * z; if (x > W + 60) continue; glow(x + a / 2, y + b / 2, b * 1.15, T.window[1], T.moon ? .18 : .3);
-      rr(x - f, y - f, a + f * 2, b + f * 2, 8 * z); fill(T.wood[1]); c.fillStyle = fade(y, y + b, T.window); c.fillRect(x, y, a, b); panes.push([x, y, a, b]);
-      if (T.moon) { for (let i = 0; i < 9; i++) { circ(x + a * seed(k * 9 + i), y + b * seed(k * 7 + i + 50) * .9, (1 + seed(i + k) * 1.2) * z); fill('rgba(255,250,225,.6)'); } if (k % 2 === 0) { const X = x + a * .74, Y = y + b * .64; glow(X, Y, 60 * z, '#f3efd9', .25); circ(X, Y, 19 * z); fill('#f3efd9'); } }
-      seg(x + a / 2, y, x + a / 2, y + b, T.wood[1], f * .8); seg(x, y + b * .5, x + a, y + b * .5, T.wood[1], f * .8); rr(x - f * 2, y + b, a + f * 4, f * 1.5, 4 * z); fill(T.wood[0]);
-    }
+  if (T.window) {
+    if (made !== T.id + D) { made = T.id + D; for (const k of [0, 1]) pane(T, k, z, W * 2, 0); } // both are made as the level opens, not halfway through a run
+    for (const k of [0, 1]) { const e = kept.get('window' + T.id + k); if (e) e.used = tickets; } // and kept until the level is left
+    for (let k = Math.floor(far(-w * z * 2, 4) / st); near(k * st, 4) < W + 60; k++) { const x = near(k * st + 180, 4), y = mid - (h + 28) * z; if (x > W + 60 || x < -w * z - 60) continue; panes.push([x, y, w * z, h * z]); pane(T, k & 1, z, x, y); }
   }
   if (T.fluffy) for (let i = 0; i < 34; i++) { const n = W + 60, x = ((seed(i) * n + t * (6 + 10 * seed(i + 3)) - cam.x * 5) % n + n) % n - 30, y = (seed(i + 200) * H + 14 * Math.sin(t * .6 + i) + H - t * 7 * seed(i + 8) % H) % H, q = (2 + seed(i + 90) * 4) * z; c.globalAlpha = .3; circ(x, y, q); fill('#fff'); circ(x + q, y + q * .3, q * .7); fill('#fff'); } c.globalAlpha = 1; // loose stuffing in the air
   if (T.line) { // the washing sways a little
@@ -388,7 +424,7 @@ function backdrop(W, H, T, cam, t) {
   for (const [li, l] of T.land.entries()) {
     const top = H * l.base + cam.y * l.par * .55, at = q => top - (l.roll ? z * l.roll * wave(q, l.f, li * 1.7 + 1) : 0);
     if (air && li && !l.roll) { const y = shelfTop(T.land[li - 1]); c.save(); c.beginPath(); c.rect(0, y, W, Math.max(0, H - y)); c.clip(); place(l, li, (k, x, h) => air.behind(c, x, top, h, .32)); c.restore(); } // and these fall on the shelf behind
-    if (l.stand) for (let k = Math.floor(far(-200, l.par) / l.gap) - 1; near(k * l.gap, l.par) < W + 200; k++) { if (seed(k + li * 31) < l.skip) continue; const q = k * l.gap + seed(k + li) * l.gap * .45; c.save(); c.translate(near(q, l.par), at(q) + (l.roll ? 4 : 1) * z); STAND[l.stand[(seed(k + 70) * l.stand.length) | 0]](Math.floor(seed(k + 40) * 997), z * l.size * (.72 + .5 * seed(k + 12)), T); c.restore(); }
+    if (l.stand) for (let k = Math.floor(far(-200, l.par) / l.gap) - 1; near(k * l.gap, l.par) < W + 200; k++) { if (seed(k + li * 31) < l.skip) continue; const q = k * l.gap + seed(k + li) * l.gap * .45; const what = l.stand[(seed(k + 70) * l.stand.length) | 0], [side, up] = REACH[what], h = l.size * (.72 + .5 * seed(k + 12)); stamp('stand' + T.id + li + '/' + k, z, [-side * h, -up * h, side * h, 3], near(q, l.par), at(q) + (l.roll ? 4 : 1) * z, () => STAND[what](Math.floor(seed(k + 40) * 997), h, T)); }
     c.fillStyle = T.sky[1]; c.globalAlpha = li ? .07 : .14; c.fillRect(0, 0, W, Math.max(0, top + (l.roll || 0) * z)); c.globalAlpha = 1; // the veil: further things are fainter
     c.beginPath(); if (l.roll) { const p = []; for (let x = -40; x <= W + 60; x += 26) { const q = Math.floor(far(x, l.par) / 26) * 26; p.push([near(q, l.par), at(q)]); } soft(p); c.lineTo(W + 90, H + 20); c.lineTo(-90, H + 20); } else { const next = T.land[li + 1], low = next && !next.roll ? Math.min(H, shelfTop(next) + 1) : H; c.rect(0, top, W, Math.max(0, low - top)); } c.closePath(); fill(air && !l.roll ? air.board(c, top, z, l.col, l.foot, mix) : fade(top, top + 170 * z, [l.col, l.foot]));
     if (l.lip) { c.fillStyle = l.lip; c.fillRect(0, top, W, 7 * z); c.globalAlpha = .25; c.fillStyle = '#fff'; c.fillRect(0, top, W, 2 * z); c.globalAlpha = 1; }
@@ -463,7 +499,8 @@ let veil = null;
 function dodging(k, x, y, paint) { // x, y: its feet
   if (!(k > .02)) return paint();
   const out = c, m = out.getTransform(), s = m.a, W = Math.ceil(11 * s), H = Math.ceil(10.5 * s), px = Math.round(m.a * (x - 6) + m.e), py = Math.round(m.d * (y + 9) + m.f); if (px > out.canvas.width || px + W < 0 || py > out.canvas.height || py + H < 0) return;
-  veil ??= document.createElement('canvas'); if (veil.width < W || veil.height < H) { veil.width = W; veil.height = H; }
+  veil ??= document.createElement('canvas'); if (veil.width < W || veil.height < H) { veil.width = Math.ceil(W * 1.2); veil.height = Math.ceil(H * 1.2); } // with room to spare, so zooming in doesn't make a new one every frame
+ 
   c = veil.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, veil.width, veil.height); c.setTransform(m.a, 0, 0, m.d, m.e - px, m.f - py); foes.on(c); paint(); c = out; foes.on(c);
   const z = 1 - .1 * k; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - .5 * k; c.drawImage(veil, 0, 0, W, H, px + W * (6 / 11) * (1 - z), py + H * (9 / 10.5) * (1 - z), W * z, H * z); c.restore();
   c.save(); c.globalAlpha = .6 * k; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const q = x - 2.6 - seed(i + 3) * 1.4; seg(q - 1 - seed(i) * 1.4, y + .7 + i * .75, q, y + .7 + i * .75, '#fff', .07); } c.restore();
@@ -691,9 +728,9 @@ function drawBits() {
 
 // Blackout: the rider carries the only light. Red things beyond it show as a faint glint, so you know something is there but not what.
 function lamp(g, W, H, dpr, cam) {
-  const q = now(g.attached ? g.ch : g.parts.torso), x = cam.ox + cam.sx + (q.x + 2.6 - cam.x) * S, y = cam.oy + cam.sy - (q.y + .8 - cam.y) * S, r = 7.4 * S, wide = c.createRadialGradient(x, y, r * .35, x, y, r);
-  wide.addColorStop(0, 'rgba(5,7,14,0)'); wide.addColorStop(.6, 'rgba(5,7,14,.5)'); wide.addColorStop(1, 'rgba(5,7,14,.975)');
-  c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = wide; c.fillRect(0, 0, W, H); c.restore();
+  const q = now(g.attached ? g.ch : g.parts.torso), x = cam.ox + cam.sx + (q.x + 2.6 - cam.x) * S, y = cam.oy + cam.sy - (q.y + .8 - cam.y) * S, r = 7.4 * S, px = q => Math.round(q * dpr), l = px(x - r), u = px(y - r), n = px(r * 2), w = Math.ceil(W * dpr), h = Math.ceil(H * dpr), NONE = 'rgba(5,7,14,.975)';
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(round('lamp', .35, [[0, 'rgba(5,7,14,0)'], [.6, 'rgba(5,7,14,.5)'], [1, NONE]]), l, u, n, n);
+  c.fillStyle = NONE; for (const [a, b, d, e] of [[0, 0, w, u], [0, u + n, w, h], [0, Math.max(0, u), l, Math.min(h, u + n)], [l + n, Math.max(0, u), w, Math.min(h, u + n)]]) if (d > a && e > b) c.fillRect(a, b, d - a, e - b); c.restore(); // whole pixels, so no seam shows
   for (const b of g.traps) { const p = b.getPosition(), px = b.u.k === 'pins' ? p.x + b.u.w / 2 : p.x, far = Math.abs(px - q.x - 2.6); if (far < 5) continue; c.globalAlpha = Math.min(.8, (far - 5) * .25) * (.6 + .4 * Math.sin(g.t * 3 + px)); circ(px, b.u.k === 'needle' ? b.u.y0 + .3 : p.y + (b.u.k === 'curtain' || b.u.k === 'press' ? 1.9 : .3), .1); fill('#ff5a4f'); }
   c.globalAlpha = 1;
 }
@@ -714,8 +751,8 @@ window.Draw = {
   soft: true, // the soft light of soft.js. Set to false to compare with the plain look.
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
   frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
-    c = ctx; alpha = a; clock = g.t; S = cam.z; const T = theme(g.L), t = g.t; air = this.soft ? softly : null;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, t); c.restore();
+    c = ctx; alpha = a; clock = g.t - (1 - a) / 60; S = cam.z; D = dpr; tidy(); const T = theme(g.L), t = g.t; air = this.soft ? softly : null;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
     terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
