@@ -4,7 +4,7 @@ const Replay = (() => {
   const KEYS = ['go', 'back', 'jump', 'duck', 'dodge'], SEC = Math.round(1 / Sim.DT), LONGEST = 300 * SEC; // runs over five minutes aren't replayed
 
   class Tape {
-    constructor(level, rider, seed = 0, sore = 0) { this.level = level; this.rider = rider; this.seed = seed; this.sore = sore; this.keys = []; this.end = 0; }
+    constructor(level, rider, seed = 0, sore = 0, R, wear) { this.R = R; this.wear = wear; this.level = level; this.rider = rider; this.seed = seed; this.sore = sore; this.keys = []; this.end = 0; }
     // Call just before each step of the real run.
     note(g) { if (g.state === 'play' && this.keys.length <= LONGEST) this.keys.push(KEYS.reduce((n, k, i) => n | (g.input[k] ? 1 << i : 0), 0)); }
     // Call just after each step, so the tape knows where the run ended.
@@ -15,7 +15,7 @@ const Replay = (() => {
 
   // One showing of a tape: the whole run, or only its last few seconds.
   class Reel {
-    constructor(tape, secs) { this.tape = tape; this.g = new Sim.Game(tape.level, tape.rider, tape.seed, tape.sore); this.i = 0; this.from = secs ? Math.max(tape.start, tape.end - secs * SEC) : tape.start; }
+    constructor(tape, secs) { this.tape = tape; this.g = new Sim.Game(tape.level, tape.rider, tape.seed, tape.sore, tape.R); this.g.wear = tape.wear; this.i = 0; this.from = secs ? Math.max(tape.start, tape.end - secs * SEC) : tape.start; }
     // Plays unseen up to the starting point, a few milliseconds at a time so the screen never stutters. True once it's there.
     wind(ms) { const stop = performance.now() + ms; while (this.i < this.from && performance.now() < stop) { this.feed(); this.g.step(); this.g.events.length = 0; } return this.i >= this.from; }
     feed() { const n = this.tape.keys[this.i] || 0; KEYS.forEach((k, j) => { this.g.input[k] = n >> j & 1; }); this.i++; }

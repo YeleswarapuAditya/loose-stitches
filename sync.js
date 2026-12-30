@@ -10,8 +10,9 @@ const Sync = (() => {
   // Everything else (sound, chosen rider and level, which buttons they know) belongs to the device.
   const SHARED = {
     best: each((a, b) => ({ t: Math.min(num(a?.t) || 1e9, num(b?.t) || 1e9), all: !!(a?.all || b?.all), whole: !!(a?.whole || b?.whole) })),
-    far: each(most), tries: each(most), signs: each(most), got: each(both), owned: both, intro: most,
+    far: each(most), tries: each(most), signs: each(most), got: each(both), owned: both, bought: both, intro: most,
     // Coins can't be combined as one number. Instead: what each device has earned, and what was paid for each rider, so a rider bought on two devices is paid for once.
+    // Rewards for beating levels are 'medals' in earned. They are worked out from the best runs, so two devices can never both add them.
     earned: each(most), paid: each(most),
   };
   const merge = (a, b) => { const o = { ...a, ...b }; for (const k in SHARED) if (a[k] !== undefined || b[k] !== undefined) o[k] = SHARED[k](a[k], b[k]); return o; };
@@ -25,7 +26,10 @@ const Sync = (() => {
   function count(s) {
     s.earned = obj(s.earned); s.paid = obj(s.paid); const more = (Number.isFinite(s.coins) ? s.coins : 0) - (sum(s.earned) - sum(s.paid));
     if (more > 0) s.earned[me.dev] = num(s.earned[me.dev]) + more; else if (more < 0) s.paid['-' + me.dev] = num(s.paid['-' + me.dev]) - more;
+    reward(s); s.coins = sum(s.earned) - sum(s.paid);
   }
+
+  const reward = s => { const n = Shop.medals(s.best); if (n > num(s.earned?.medals)) s.earned = { ...obj(s.earned), medals: n }; return s; };
 
   let save, changed = () => {}, there = null, busy = null, again = false, timer = 0, looked = 0, state = '', tell = () => {}; // there: the server's copy, as last seen
   const say = s => { state = s; tell(); };
@@ -35,7 +39,7 @@ const Sync = (() => {
     try { const r = await fetch(SERVER, { method: 'POST', body: JSON.stringify(body), signal: late.signal, keepalive: !!last }), d = await r.json(); return { status: r.status, ...d }; } catch { return { status: 0 }; } finally { clearTimeout(t); }
   }
   function take(data) { // combine the server's copy into the save here
-    count(save); const mine = shared(save), all = merge(obj(data), mine), news = !same(shared(all), mine);
+    count(save); const mine = shared(save), all = reward(merge(obj(data), mine)), news = !same(shared(all), mine);
     if (news) { Object.assign(save, shared(all)); save.coins = sum(save.earned) - sum(save.paid); changed(); }
     return all;
   }
@@ -63,7 +67,7 @@ const Sync = (() => {
     look() { if (Date.now() - looked > FRESH) go(true); },
     now: () => go(false),
     leave() { // the page is closing or going out of sight, so send now without waiting for an answer
-      if (!on || !me.code || !there || busy) return; count(save); const all = merge(there.data, shared(save)); if (!same(all, there.data)) { ask({ code: me.code, rev: there.rev, data: all }, true); there = null; }
+      if (!on || !me.code || !there || busy) return; count(save); const all = reward(merge(there.data, shared(save))); if (!same(all, there.data)) { ask({ code: me.code, rev: there.rev, data: all }, true); there = null; }
     },
     async create() { count(save); const data = JSON.parse(JSON.stringify(shared(save))), r = await ask({ data }); if (r.status !== 200) return r.status; await link(r.code, { rev: r.rev, data }); return 200; },
     async find(code) { const r = await ask({ code }), d = obj(r.data); return { status: r.status, rev: r.rev, data: d, beaten: new Set(Object.keys(obj(d.best)).map(k => k.replace(/-\d+$/, ''))).size, coins: Math.max(0, sum(d.earned) - sum(d.paid)) }; },
