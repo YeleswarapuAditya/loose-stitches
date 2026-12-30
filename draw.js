@@ -725,6 +725,23 @@ function notices(g) {
     rr(-w / 2, -h / 2, w, h, .1); fill(INK); rr(-w / 2 + .06, -h / 2 + .06, w - .12, h - .12, .07); fill('#e9e2cf'); c.scale(1, -1); c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; i.text.forEach((q, k) => c.fillText(q, 0, (k - (i.text.length - 1) / 2) * .48 + .02)); c.restore();
   }
 }
+// Coin tins. The lid stands open while there is something to bank, drops shut on a coin that has been banked, and slams when the coins are carried past.
+function tins(g, x0, x1, t, text) {
+  for (const s of g.stops) if (s.x > x0 - 3 && s.x < x1 + 3) {
+    const k = s.done ? Math.min(1, (t - s.at) / .16) : 0, lift = s.done ? 1 - k : g.bag ? 1 : .25, off = s.done === 'shut', jolt = s.done && t - s.at < .3 ? Math.sin((t - s.at) * 60) * .04 * (1 - (t - s.at) / .3) : 0;
+    c.save(); c.translate(s.x + jolt, s.y); if (off) c.globalAlpha *= .6;
+    rr(-.56, 0, 1.12, .86, .12); fill(INK); rr(-.5, .06, 1, .74, .08); fill(off ? '#8a93a8' : GREEN); rr(-.5, .06, 1, .16, .06); fill(off ? '#747d92' : GREEN2); circ(0, .43, .23); fill('#fff'); button(0, .43, .18, off ? '#c9cfda' : GOLD);
+    if (s.done !== 'shut' && lift > .3) { rr(-.46, .76, .92, .1, .04); fill(INK); }
+    c.save(); c.translate(-.56, .86); c.rotate(lift * 1.15); rr(-.04, 0, 1.2, .24, .08); fill(INK); rr(.02, .05, 1.08, .13, .05); fill(off ? '#a4adbf' : '#7fdcb8'); c.restore();
+    if (s.done === 'banked' && t - s.at < .5) circ(0, 1.1 + (1 - (t - s.at) / .5) * .9, .2), fill(GOLD);
+    c.restore();
+    const say = !s.done && Math.abs(g.ch.getPosition().x - s.x) < 13 && text; if (!say) continue;
+    const fs = Math.max(.36, 14 / S); c.save(); c.translate(s.x, s.y + 2.7); c.font = `700 ${fs}px Lexend, sans-serif`; const w = Math.max(...say.map(q => c.measureText(q).width)) + fs * 2.6, h = say.length * fs * 1.25 + fs * .8;
+    rr(-w / 2, 0, w, h, .16); fill(INK); poly([[-.16, .02], [.16, .02], [0, -.22]]); fill(INK);
+    { const a = -w / 2 + fs * .95, y = h / 2 + Math.sin(t * 5) * .05; seg(a, y + fs * .42, a, y - fs * .3, GOLD, fs * .16); c.beginPath(); c.moveTo(a - fs * .3, y - fs * .06); c.lineTo(a, y - fs * .4); c.lineTo(a + fs * .3, y - fs * .06); line(GOLD, fs * .16); } // the way to press: down
+    c.scale(1, -1); c.textAlign = 'center'; c.textBaseline = 'middle'; say.forEach((q, n) => { c.fillStyle = n ? '#ffd866' : '#fff'; c.fillText(q, fs * .55, -(h - fs * .4 - (n + .52) * fs * 1.25)); }); c.restore();
+  }
+}
 function signs(g, T, text) {
   for (const i of g.L.items) if (i.type === 'sign') {
     const s = text(i.key, g.R); if (!s) continue; const fs = Math.max(.34, 14 / S); c.save(); c.translate(i.x, i.y); 
@@ -791,12 +808,12 @@ const scene = Intro({ foes, get c() { return c; }, INK, STEEL2, fill, line, circ
 window.Draw = {
   soft: true, // the soft light of soft.js. Set to false to compare with the plain look.
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
-  frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null, best = null) {
+  frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null, best = null, tin = null) {
     c = ctx; alpha = a; clock = g.t - (1 - a) / 60; S = cam.z; D = dpr; tidy(); const T = theme(g.L), t = g.t; air = this.soft ? softly : null;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); tins(g, x0, x1, t, tin); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
