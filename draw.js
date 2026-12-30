@@ -159,11 +159,12 @@ function head(id, mood, t = 0) {
   }
 }
 const near = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-const spot = (b, x, y) => { const p = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
+const turned = b => { const a = b.pa + (b.getAngle() - b.pa) * alpha; return flip === null ? a : -a; };
+const spot = (b, x, y) => { const p = now(b), a = turned(b); return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)]; };
 // How the legs are moving right now. The soles roll along unseen, so how far they have turned is how far the toy has run.
 function gait(g) {
   const x = now(g.ch).x, s = g.gait ||= { f: g.beat || 0, x, t: clock, go: 0, air: 0, loll: 0, spin: 0 }, dt = clock - s.t, dx = x - s.x;
-  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = dx / dt; s.go += (Math.min(1, Math.abs(v) / 4.5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; if (g.beat === undefined && Math.abs(dx) < 2) s.f += dx * Sim.stride(v); } else if (dt < 0) s.go = s.air = 0;
+  if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = dx / dt; s.go += (Math.min(1, Math.abs(v) / 4.5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; if (g.beat === undefined && Math.abs(dx) < 2) s.f += dx * (g.dir || 1) * Sim.stride(v); } else if (dt < 0) s.go = s.air = 0;
   if (g.beat !== undefined) s.f = g.pace + (g.beat - g.pace) * alpha || 0;
   { const on = g.jet && g.R.power === 'soap' ? 1 : 0; if (dt > 0) s.sled = (s.sled || 0) + (on - (s.sled || 0)) * (1 - Math.exp(-dt * 16)); } // flat out on the suds
   s.x = x; s.t = clock; s.limp = ['F', 'B'].filter(q => g.parts['ul' + q].u.torn || g.parts['ll' + q].u.torn).length;
@@ -181,7 +182,7 @@ function step(g, side) {
   if (g.bob !== undefined && s.rock) { const u = e[0] - h[0], v = e[1] - h[1] - s.hop * .75, a = s.rock; e[0] = h[0] + u * Math.cos(a) - v * Math.sin(a); e[1] = h[1] + u * Math.sin(a) + v * Math.cos(a); }
   const l1 = .4, l2 = .42, dx = e[0] - h[0], dy = e[1] - h[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
   const k = [h[0] + l1 * Math.sin(a1), h[1] - l1 * Math.cos(a1)], a2 = Math.atan2(h[1] + dy / Math.hypot(dx, dy) * d - k[1], h[0] + dx / Math.hypot(dx, dy) * d - k[0]) + Math.PI / 2, end = [k[0] + l2 * Math.sin(a2), k[1] - l2 * Math.cos(a2)], m = left * left * (3 - 2 * left);
-  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, (k[0] + end[0]) / 2, (k[1] + end[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = b.pa + (b.getAngle() - b.pa) * alpha; return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(r, a, m)]; });
+  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, (k[0] + end[0]) / 2, (k[1] + end[1]) / 2, a2]].map(([b, x, y, a]) => { const p = now(b), r = turned(b); return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(r, a, m)]; });
 }
 // Stuffed arms have no elbow to speak of. On the run they swing straight from the shoulder, and the paw flops along a little late.
 function flap(g, side) {
@@ -189,7 +190,7 @@ function flap(g, side) {
   const m = Math.min(1, s.go * 1.6) * (1 - s.air) * (1 - Math.min(1, (g.fold || 0) * 1.5)); if (m < .01) return [];
   const f = s.f + (side === 'F' ? 0 : Math.PI), lift = .28 * Math.abs(Math.cos(s.f - .5)), a1 = .3 + lift - Math.cos(f - .35) * (.45 + .6 * s.go), a2 = .4 + lift - Math.cos(f - 1.1) * (.5 + .75 * s.go);
   const h = spot(g.parts.torso, side === 'F' ? .05 : -.03, .22), l = .34, k = [h[0] + l * Math.sin(a1), h[1] - l * Math.cos(a1)];
-  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, k[0] + l / 2 * Math.sin(a2), k[1] - l / 2 * Math.cos(a2), a2]].map(([b, x, y, a]) => { const p = now(b); return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(b.pa + (b.getAngle() - b.pa) * alpha, a, m)]; });
+  return [[A, (h[0] + k[0]) / 2, (h[1] + k[1]) / 2, a1], [B, k[0] + l / 2 * Math.sin(a2), k[1] - l / 2 * Math.cos(a2), a2]].map(([b, x, y, a]) => { const p = now(b); return [p.x + (x - p.x) * m, p.y + (y - p.y) * m, near(turned(b), a, m)]; });
 }
 function limb(g, id, side, arm) {
   const L = LOOK[id], [a, b] = arm ? ['ua', 'la'] : ['ul', 'll'], P = g.parts, shade = side === 'B' ? .78 : 1, col = arm ? (id === 'baron' ? L.skin : L.top) : L.low;
@@ -243,10 +244,10 @@ function iron(g) { // Nan's steam iron, point down
 // Monty's tail curls behind him, and goes up to the rail or its hook when he swings.
 function tail(g) {
   const T = g.parts.torso, r = g.hang?.r.tail && g.hang.r, [x, y] = spot(T, -.15, -.24), w = Math.sin(clock * 5) * .06, v = g.attached && g.gait ? g.gait.go : 0; let go;
-  if (r) { const k = g.hang.t === undefined ? 1 : Math.min(1, (g.t - g.hang.t) / .08), ex = x + (r.x - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(r.x + .13, r.y, .13, Math.PI, -1.2, true); }; }
+  if (r) { const k = g.hang.t === undefined ? 1 : Math.min(1, (g.t - g.hang.t) / .08), rx = mirrored(r.x), ex = x + (rx - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(rx + .13, r.y, .13, Math.PI, -1.2, true); }; }
   else go = () => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - .4, y - .22 + v * .2, x - .62, y + .1 + v * .12 + w, x - .5, y + .4 + w); c.quadraticCurveTo(x - .4, y + .6 + w, x - .26, y + .46 + w); };
   c.lineCap = c.lineJoin = 'round'; go(); line(dark(LOOK.monty.skin, .62), .15); go(); line(LOOK.monty.skin, .1); go(); dash('#ff8f3f', .1, .06, .22); c.lineCap = 'butt'; c.lineJoin = 'miter';
-  if (r) { circ(r.x, r.y, .1); fill(INK); circ(r.x, r.y, .055); fill(STEEL2); }
+  if (r) { circ(mirrored(r.x), r.y, .1); fill(INK); circ(mirrored(r.x), r.y, .055); fill(STEEL2); }
 }
 // The rail overhead, for levels Monty is in. A runner rolls along above him, and lets its hook down on a cable to wherever his tail takes hold.
 function rail(g, all, x0, x1) {
@@ -255,7 +256,7 @@ function rail(g, all, x0, x1) {
   way(); line(INK, .26); way(); line(STEEL, .16); c.save(); c.translate(0, .045); way(); line(STEEL2, .05); c.restore();
   for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); rr(x - .2, y - .17, .4, .34, .07); fill(INK); rr(x - .14, y - .11, .28, .22, .04); fill(STEEL2); }
   for (const o of all) {
-    if (o.R.power !== 'tail') continue; const h = o.hang?.r.tail && o.hang.r, p = now(o.attached ? o.ch : o.parts.torso), x = h ? h.x : p.x + 2.8, y = railAt(g.L, x);
+    if (o.R.power !== 'tail') continue; const h = o.hang?.r.tail && o.hang.r, p = now(o.attached ? o.ch : o.parts.torso), x = h ? h.x : p.x + 2.8 * (o.dir || 1), y = railAt(g.L, x);
     const low = h ? h.y : y - .55; if (y - low > .3) { seg(x, y, x, low + .1, INK, .13); seg(x, y, x, low + .1, STEEL2, .06); }
     for (const q of [-.2, .2]) { circ(x + q, railAt(g.L, x + q) + .16, .13); fill(INK); circ(x + q, railAt(g.L, x + q) + .16, .075); fill(STEEL2); }
     rr(x - .32, y - .2, .64, .24, .07); fill(INK); rr(x - .26, y - .15, .52, .14, .04); fill('#ff8f3f');
@@ -264,7 +265,7 @@ function rail(g, all, x0, x1) {
 }
 // The suds Baron slides on: froth heaped along his belly, thickest at the front, with a wet streak left behind.
 function suds(g) {
-  const z = g.gait?.sled || 0; if (z < .03 || !g.attached) return; const p = now(g.ch), y = p.y - Sim.SOLES[0][2]; c.save(); c.globalAlpha *= Math.min(1, z * 1.4);
+  const z = g.gait?.sled || 0; if (z < .03 || !g.attached) return; const p = now(g.ch), y = p.y - Sim.SOLES[0][2]; c.save(); if (g.dir < 0) { c.translate(p.x * 2, 0); c.scale(-1, 1); } c.globalAlpha *= Math.min(1, z * 1.4);
   c.lineCap = 'round'; seg(p.x - 2.6 * z, y + .05, p.x + .4, y + .05, 'rgba(214,240,250,.55)', .09); c.lineCap = 'butt';
   for (const [k, col] of [[.045, '#7fb4cf'], [0, '#eaf7fd']]) { c.beginPath(); for (let i = 0; i < 11; i++) { const x = p.x - 1.05 + i * .2, r = (.1 + .1 * seed(i + 3) + (i > 7 ? .03 : 0) + .025 * Math.sin(clock * 17 + i * 2.1)) * z + k; c.moveTo(x + r, y + .1); c.arc(x, y + .1, r, 0, TAU); } fill(col); }
   for (let i = 0; i < 5; i++) { const x = p.x - .9 + i * .43 + .04 * Math.sin(clock * 9 + i), r = .05 + .035 * seed(i + 20); circ(x, y + .2 + .05 * Math.sin(clock * 13 + i * 3), r); fill('rgba(255,255,255,.8)'); line('#a9d5ea', .016); }
@@ -274,8 +275,11 @@ const GEAR = { baron: bottle, nan: iron, monty: tail, dot: parasol };
 
 let air = null; // the soft light, when it is on
 let alpha = 1, clock = 0, S = 1, tilt = null;
-function at(b, f, pose) { if (b.u?.dyed) { const k = 1 - (clock - b.u.dyed) / .7; if (k <= 0) return; const g = f; f = () => { c.globalAlpha *= Math.min(1, k * 1.6); c.scale(.4 + .6 * k, .4 + .6 * k); g(); }; } c.save(); if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } c.translate(b.px + (b.getPosition().x - b.px) * alpha, b.py + (b.getPosition().y - b.py) * alpha); c.rotate(b.pa + (b.getAngle() - b.pa) * alpha); f(); c.restore(); }
-const now = b => { const p = b.getPosition(); return { x: b.px + (p.x - b.px) * alpha, y: b.py + (p.y - b.py) * alpha }; };
+// A toy facing left is drawn as if it faced right, on a canvas turned over at x = flip. swivel: how far it has turned round to that side, from -1 to 1.
+let flip = null, swivel = null;
+const mirrored = x => flip === null ? x : 2 * flip - x;
+function at(b, f, pose) { if (b.u?.dyed) { const k = 1 - (clock - b.u.dyed) / .7; if (k <= 0) return; const g = f; f = () => { c.globalAlpha *= Math.min(1, k * 1.6); c.scale(.4 + .6 * k, .4 + .6 * k); g(); }; } c.save(); if (swivel && !b.u.side) { c.translate(swivel.x, 0); c.scale(swivel.k, 1); c.translate(-swivel.x, 0); } if (tilt && !b.u.r) { c.translate(tilt.x, tilt.y); c.rotate(tilt.a); c.translate(-tilt.x, -tilt.y); } if (pose) { c.translate(pose[0], pose[1]); c.rotate(pose[2]); f(); return c.restore(); } { const p = now(b); c.translate(p.x, p.y); c.rotate(turned(b)); } if (b.u.side && b.u.side < 0 !== (flip !== null)) c.scale(-1, 1); f(); c.restore(); }
+const now = b => { const p = b.getPosition(); return { x: mirrored(b.px + (p.x - b.px) * alpha), y: b.py + (p.y - b.py) * alpha }; };
 // A soft shadow on whatever is underneath: ground, shelf, lift or bridge. It fades with height, so jumps are easier to judge.
 function shadow(o, g) {
   if (air) return air.toy(c, o, g);
@@ -306,7 +310,10 @@ function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
   c.save(); if (away) { c.translate(q.x, q.y + .35 * away); c.scale(1 - .22 * away, 1 - .22 * away); c.translate(-q.x, -q.y); c.globalAlpha = 1 - .45 * away; }
-  tilt = g.tilt && g.attached ? { x: q.x, y: q.y, a: g.tilt } : null;
+  const dir = g.dir || 1, w = g.turning ||= { at: dir, t: clock }; w.at += Math.max(-1, Math.min(1, dir - w.at)) * (clock < w.t ? 1 : Math.min(1, (clock - w.t) * 16)); if (Math.abs(dir - w.at) < .04) w.at = dir; w.t = clock;
+  if (dir < 0) { c.translate(q.x * 2, 0); c.scale(-1, 1); flip = q.x; }
+  if (w.at !== dir) { const k = w.at * dir; swivel = { x: q.x, k: k < 0 ? Math.min(-.2, k) : Math.max(.2, k) }; }
+  tilt = g.tilt && g.attached ? { x: q.x, y: q.y, a: g.tilt * dir } : null;
   if (g.squash && g.attached) { const s = Math.max(-.14, Math.min(.16, g.squash)), y = q.y - Sim.SOLES[0][2]; c.translate(q.x, y); c.scale(1 + s * .6, 1 - s); c.translate(-q.x, -y); }
   let loll = 0;
   if (g.attached) { const s = gait(g); g.bob = 0; if (!g.film) { const [hx, hy] = spot(g.parts.torso, 0, -.26), y = q.y - Sim.SOLES[0][2]; loll = s.loll; g.bob = s.hop; c.translate(0, s.hop); c.translate(q.x, y); c.scale(1 - s.puff * .7, 1 + s.puff); c.translate(-q.x, -y); c.translate(hx, hy); c.rotate(-s.rock); c.translate(-hx, -hy); } }
@@ -317,7 +324,7 @@ function figure(g) {
   };
   // Threads still holding a torn part: they stretch thin, snap, and spring back
   for (const h of g.threads || []) {
-    const a = h.a.getWorldPoint(h.p), b = h.b.getWorldPoint(h.q), d = Math.hypot(b.x - a.x, b.y - a.y), k = h.snap ? 1 - (g.t - h.snap) / .3 : 1; if (k <= 0 || d > 6) continue;
+    const [a, b] = [h.a.getWorldPoint(h.p), h.b.getWorldPoint(h.q)].map(p => ({ x: mirrored(p.x), y: p.y })), d = Math.hypot(b.x - a.x, b.y - a.y), k = h.snap ? 1 - (g.t - h.snap) / .3 : 1; if (k <= 0 || d > 6) continue;
     c.lineCap = 'round'; for (let i = -1; i < 2; i++) {
       const sag = (h.snap ? .5 : Math.max(0, .5 - d * .4)) + i * .07, w = i * .05, col = i ? '#fff' : LOOK[id].top; c.beginPath();
       if (h.snap) { const r = .5 * k * k; for (const [s, e] of [[a, b], [b, a]]) { c.moveTo(s.x + w, s.y); c.quadraticCurveTo(s.x + (e.x - s.x) * r * .5 + w, s.y + (e.y - s.y) * r * .5 - .12 * (1 - k), s.x + (e.x - s.x) * r + w * 3, s.y + (e.y - s.y) * r - .3 * (1 - k)); } } else { c.moveTo(a.x + w, a.y); c.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - sag * .6, b.x - w, b.y); }
@@ -325,11 +332,11 @@ function figure(g) {
     } c.lineCap = 'butt';
   }
   for (const k of LOOK[id].order) paint[k]();
-  tilt = null; c.restore();
+  tilt = flip = swivel = null; c.restore();
 }
 
 // Dye pools, dripping pipes and loose threads are painted in dye.js, with the brushes from here.
-const hot = Dye({ get c() { return c; }, get alpha() { return alpha; }, fill, line, dash, circ, rr, poly, seg, seed, dark, now, button, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2, GLOW });
+const hot = Dye({ get c() { return c; }, get alpha() { return alpha; }, get flipped() { return flip !== null; }, mirrored, turned, fill, line, dash, circ, rr, poly, seg, seed, dark, now, button, INK, RED, RED2, STEEL, STEEL2, GREEN, GREEN2, GLOW });
 
 /* ---------- Scenery ---------- */
 // Every line in the scenery is a curve. Points that turn sharply, like the lip of a step, stay as corners.

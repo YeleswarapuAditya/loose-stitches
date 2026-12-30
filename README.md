@@ -8,7 +8,7 @@ A very difficult ragdoll platform game in a felt and thread style, with a nod to
 
 | Key | Action |
 | --- | --- |
-| Right / Left, or D / A | Forward / back (slows you down, then reverses) |
+| Right / Left, or D / A | Run right / left. Toys turn round, and run, jump, duck and use their power just as well going left |
 | Space, Up or W | Jump, or let go of a loose thread. Press or hold it again in the air for the toy's own power |
 | Down or S | Duck, or drop fast in mid-air |
 | C or Q | Dodge (Shift, E and X work too) |

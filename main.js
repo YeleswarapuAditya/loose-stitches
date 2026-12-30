@@ -437,8 +437,8 @@ function labels() {
 /* ---------- Controls ---------- */
 const MAP = { ArrowRight: 'go', KeyD: 'go', ArrowLeft: 'back', KeyA: 'back', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', KeyC: 'dodge', KeyQ: 'dodge', KeyE: 'dodge', ArrowDown: 'duck', KeyS: 'duck', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyX: 'dodge' };
 const waiting = () => Race.room?.running && performance.now() < Race.room.go;
-const held = {}, down = new Set(), fingers = new Map(), taps = new Set(); let latest = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
-const pressed = k => { taps.add(k); learn(k); if (k === 'jump' || k === 'duck') latest = k; };
+const held = {}, down = new Set(), fingers = new Map(), taps = new Set(); let latest = '', facing = ''; // taps: presses too quick to span a physics step still count. latest: whichever of jump and duck was pressed last wins
+const pressed = k => { taps.add(k); learn(k); if (k === 'jump' || k === 'duck') latest = k; if (k === 'go' || k === 'back') facing = k; };
 function release() { down.clear(); for (const k in held) held[k] = 0; fingers.clear(); taps.clear(); paint(); }
 function paint() { document.querySelectorAll('#pad button').forEach(b => b.classList.toggle('on', [...fingers.values()].includes(b.dataset.k))); }
 addEventListener('keydown', e => {
@@ -543,7 +543,7 @@ function snap(now, dt = 0) {
   const hunter = g.villains.find(u => (u.k === 'chief' || u.k === 'head') && u.met && !u.done); if (hunter && mode !== 'menu' && g.state === 'play') x -= 2.4; // room to see who is behind you
   if (g.state === 'play') { const back = g.chaser && mode !== 'menu' ? g.ch.getPosition().x - g.chaser.getPosition().x : 99, to = back < 18 && back > -3 ? 1 : 0; cam.back = now ? to : (cam.back || 0) + (to - (cam.back || 0)) * (1 - Math.exp(-dt * 1.5)); }
   if (mode !== 'menu') { x -= 2 * cam.back; z /= 1 + .1 * cam.back; } // a chaser follows close enough to be seen
-  if (g.turned && mode !== 'menu') x -= 6; // the exit is behind you now
+  { const to = g.state === 'play' && g.attached && g.dir < 0 && v.x < -1 ? 1 : 0; cam.left = now ? 0 : (cam.left || 0) + (to - (cam.left || 0)) * (1 - Math.exp(-dt * 2)); if (mode !== 'menu') x -= g.turned ? 6 : 3 * cam.left; } // the exit is behind you now, or you are going back for something: show what is that way
   if (now) Object.assign(cam, { x, y, z, ox, oy }); else { const k = 1 - Math.exp(-dt * (g.state === 'dead' ? 4.5 : 7)), s = 1 - Math.exp(-dt * 2); cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * (1 - Math.exp(-dt * (v.y < -5 ? 8 : 5.5))); cam.z += (z - cam.z) * s; cam.ox += (ox - cam.ox) * k; cam.oy += (oy - cam.oy) * k; }
   const q = calm ? 0 : shake * 5, w = performance.now() / 1000; cam.sx = q * (Math.sin(w * 71) + Math.sin(w * 113) * .5) * .6; cam.sy = q * (Math.cos(w * 83) + Math.sin(w * 127) * .5) * .6;
   const j = kick.by * cam.z * .3 * Math.exp(-kick.t * 9) * Math.cos(kick.t * 20); cam.sx += kick.x * j; cam.sy -= kick.y * j;
@@ -555,9 +555,9 @@ function feel(fall) {
   if (mode === 'menu' || !g.attached || g.state !== 'play') { flying = 0; return; }
   const w = g.soles[0], p = w.getPosition(), vx = g.ch.getLinearVelocity().x, y = p.y - w.u.r, cols = [Draw.theme(g.L).stitch];
   if (g.grounded) {
-    if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .2 + s * .4, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
-    flying = 0; const beat = Math.floor(g.beat / Math.PI - .5); if (beat !== paces) { paces = beat; if (vx > .8 || vx < -.8) hiss(.05, 420, Math.min(.16, .05 + Math.abs(vx) * .01)); } const skid = g.input.back && vx > 3;
-    if (skid ? g.t % .05 < DT : vx > 4 && g.t % .14 < DT) Draw.spray('dust', p.x - .2, y + .04, 1, { v: .5, vx: skid ? 1.5 : -1, vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
+    if (flying > .2) { const n = Math.min(1, -fall / 9); if (n > .15) { spring += 3.2 * n; tone(120, 48, .14, 'sine', .4 * n); hiss(.12, 500, .22 * n); for (const s of [-1, 1]) Draw.spray('dust', p.x + .2 * g.dir + s * .4, y + .05, 4, { v: 1, vx: s * 2.2, vy: .5, r: .09, life: .5, cols }); } }
+    flying = 0; const beat = Math.floor(g.beat / Math.PI - .5); if (beat !== paces) { paces = beat; if (vx > .8 || vx < -.8) hiss(.05, 420, Math.min(.16, .05 + Math.abs(vx) * .01)); } const skid = (g.input.go || g.input.back) && g.dir * vx < -3, way = Math.sign(vx) || 1;
+    if (skid ? g.t % .05 < DT : way * vx > 4 && g.t % .14 < DT) Draw.spray('dust', p.x - .2 * way, y + .04, 1, { v: .5, vx: way * (skid ? 1.5 : -1), vy: .7, r: skid ? .1 : .065, life: .45, cols }); if (skid && g.t % .1 < DT) hiss(.12, 1500, .09);
   } else flying += DT;
 }
 function advance(dt) { hush = mode === 'title' || mode === 'replay'; move(dt); hush = false; }
@@ -568,7 +568,7 @@ function move(dt) {
   if (Race.room) raceTick(); if (mode === 'pause' && !Race.room || waiting()) return snap(false, dt);
   if (slowT < slowFor) { const k = slowT / slowFor, ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; slowT += dt; dt *= 1 - slowBy * ease(k / .12) * ease((1 - k) / .55); }
   for (const k of ['go', 'back', 'jump', 'duck', 'dodge']) g.input[k] = mode === 'play' && (held[k] || [...fingers.values()].includes(k) || taps.has(k)) ? 1 : 0;
-  if (g.input.jump && latest === 'jump') g.input.duck = 0;
+  if (g.input.jump && latest === 'jump') g.input.duck = 0; if (g.input.go && g.input.back) g.input[facing === 'back' ? 'go' : 'back'] = 0;
   if (acc + dt >= DT) taps.clear();
   acc += dt;
   while (acc >= DT) {
@@ -578,7 +578,7 @@ function move(dt) {
     const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); if (sham && (g.state !== 'play' || g.spot !== g.L.gloat)) hoax(false); }
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
-    if (g.jet && g.R.power !== 'float') { const n = g.R.power === 'soap', o = g.ch.getPosition(), q = n ? { x: o.x - .9, y: o.y + .1 } : g.parts.torso.getWorldPoint(new planck.Vec2(-.28, -.36)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? 2 : 0, vy: n ? 1.4 : -9, r: .13, life: n ? .9 : .6 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
+    if (g.jet && g.R.power !== 'float') { const n = g.R.power === 'soap', o = g.ch.getPosition(), q = n ? { x: o.x - .9 * g.dir, y: o.y + .1 } : g.parts.torso.getWorldPoint(new planck.Vec2(-.28 * g.dir, -.36)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? 2 * g.dir : 0, vy: n ? 1.4 : -9, r: .13, life: n ? .9 : .6 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d > 0 && d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;

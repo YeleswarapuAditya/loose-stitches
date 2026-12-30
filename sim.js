@@ -299,7 +299,7 @@ class Game {
   constructor(level, rider, seed = 0, sore = 0) {
     this.L = deal(level, seed, sore); this.R = RIDERS[rider];
     this.t = 0; this.time = 0; this.state = 'play'; this.started = false;
-    this.attached = true; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
+    this.attached = true; this.dir = 1; this.got = 0; this.fuel = 1; this.cool = 0; this.springCool = 0; this.wriggle = 0;
     this.input = { go: 0, back: 0, left: 0, right: 0, jump: 0, duck: 0, dodge: 0 };
     this.events = []; this.q = []; this.movers = []; this.props = []; this.dodge = 0; this.dodgeCool = 0; this.dip = 0; this.since = 9; this.low = this.brisker = false; this.air = 9; this.bolts = []; this.guns = []; this.shelves = []; this.buttons = []; this.traps = []; this.springs = []; this.boosts = []; this.latent = []; this.threads = []; this.offT = -9; this.rush = V(0, 0);
     this.bridges = []; this.lids = []; this.slips = []; this.arms = []; this.decoys = []; this.knots = []; this.crossed = this.glee = 0; this.flag = this.L.flag; this.fled = 0; this.spot = 0; this.trick = null; this.looms = []; this.fans = []; this.villains = []; this.watches = []; this.crates = []; this.bins = []; this.belts = []; this.jaws = []; this.plugs = []; this.dyes = []; this.pipes = []; this.drops = []; this.ropes = []; this.hang = null; this.hangCool = 0; this.armour = this.R.power === 'armour';
@@ -781,6 +781,30 @@ class Game {
     this.seat = this.w.createJoint(new pl.WeldJoint({ frequencyHz: 11, dampingRatio: .9 }, ch, T, V(hx, hy)));
     this.all = [ch, ...this.soles, ...Object.values(parts)];
   }
+  // Turning round. Everything above the soles is mirrored in one go: where it is, how it moves, and which way its joints bend.
+  // So a toy facing left (dir is -1) runs, jumps, ducks and uses its power exactly as it does facing right. draw.js softens the turn.
+  face(dir) {
+    if (dir === this.dir || !this.attached || this.hang) return;
+    const ch = this.ch, o = ch.getPosition(), a = ch.getAngle(), c = Math.cos(2 * a), s = Math.sin(2 * a), v = ch.getLinearVelocity(), w = ch.getAngularVelocity(), mine = Object.values(this.parts).filter(b => b.u.on);
+    const flip = (x, y) => [-c * x - s * y, c * y - s * x]; // across the line up through the core
+    // No room on that side, say with a folded back right up against a step: stay like this until there is
+    for (const b of mine) {
+      if (b.u.kind[1] === 'l') continue; const p = b.getPosition(), [x, y] = flip(p.x - o.x, p.y - o.y), top = Math.max(y, .3), r = { head: .27, torso: .2 }[b.u.kind] || .1; let wall = groundAt(this.L.top, o.x + x) + r > o.y + y;
+      this.w.rayCast(V(o.x, o.y + top), V(o.x + x + dir * (r + .05), o.y + top), f => { const q = f.getBody(); if (f.isSensor() || !q.isActive() || this.all.includes(q) || HAZARDS[q.u.k]) return -1; wall = true; return 0; });
+      if (wall) return;
+    }
+    this.dir = dir; this.spun = this.t;
+    for (const b of mine) {
+      const p = b.getPosition(), q = b.getLinearVelocity(), [x, y] = flip(p.x - o.x, p.y - o.y), [vx, vy] = flip(q.x - v.x, q.y - v.y), turn = b.getAngularVelocity();
+      b.setTransform(V(o.x + x, o.y + y), 2 * a - b.getAngle()); b.setLinearVelocity(V(v.x + vx, v.y + vy)); b.setAngularVelocity(2 * w - turn); [b.px, b.py, b.pa] = [o.x + x, o.y + y, b.getAngle()];
+    }
+    for (const j of [...mine.map(b => b.j), ...this.grips, this.seat]) if (j) {
+      j.m_localAnchorA.x *= -1; j.m_localAnchorB.x *= -1; j.m_impulse.x *= -1; if (j === this.seat) { j.m_impulse.z *= -1; continue; }
+      j.m_impulse.z *= -1; j.m_motorImpulse *= -1; j.m_referenceAngle *= -1; if (j.isLimitEnabled()) j.setLimits(-j.getUpperLimit(), -j.getLowerLimit());
+    }
+    for (const h of this.threads) if (mine.includes(h.a)) h.p.x *= -1;
+    for (const b of this.soles) b.u.leg = b.u.leg === 'F' ? 'B' : 'F';
+  }
   // Ducking: the hips drop, the back folds and the knees follow.
   // Quick taps: even the shortest goes all the way down (DIP), and changes closer together than QUICK fold faster on a slightly stiffer seat, so the body keeps up instead of hanging halfway.
   crouch(on) {
@@ -790,14 +814,14 @@ class Game {
     if (this.since > .2) this.brisker = false;
     if (this.seat) this.seat.m_frequencyHz = this.brisker ? 13 : 11;
     this.fold = Math.max(0, Math.min(1, (this.fold || 0) + (on ? 1 : -1) * DT / (this.brisker ? .05 : .07)));
-    if (this.seat) { this.seat.m_referenceAngle = -LEAN - (FOLD - LEAN) * this.fold - .4 * (this.belly || 0); this.seat.m_localAnchorA.y = HIP[1] - SQUAT * this.fold - .1 * (this.belly || 0); }
+    if (this.seat) { this.seat.m_referenceAngle = this.dir * (-LEAN - (FOLD - LEAN) * this.fold - .4 * (this.belly || 0)); this.seat.m_localAnchorA.y = HIP[1] - SQUAT * this.fold - .1 * (this.belly || 0); }
   }
   // Arms are stuffed and boneless: hardly any elbow, and too weak to keep up, so they flap along behind every bounce. They fly up in the air and tuck in for a duck.
   swing(ground) {
     const go = Math.min(1, Math.abs(this.ch.getLinearVelocity().x) / 5), f = this.beat || 0;
     for (const s of ['F', 'B']) {
       const k = s === 'F' ? 1 : -1, [ua, la, tq] = this.fold > .5 ? [.9 + .2 * k, 1.5, 2.4] : this.jet ? [1.3, .9, 2.4] : !ground ? [1.95 - .45 * k, .3, 2] : [.15 + go * (.35 - Math.cos(f) * k * 1.15 + .35 * Math.abs(Math.cos(f))), .15 + .2 * go, 1.3];
-      for (const [b, to, t] of [[this.parts['ua' + s], ua, tq], [this.parts['la' + s], la, tq * .4]]) if (b.u.on && b.j) { b.j.setMotorSpeed(Math.max(-14, Math.min(14, (to - b.j.getJointAngle()) * 14))); b.j.setMaxMotorTorque(t); }
+      for (const [b, to, t] of [[this.parts['ua' + s], ua, tq], [this.parts['la' + s], la, tq * .4]]) if (b.u.on && b.j) { b.j.setMotorSpeed(Math.max(-14, Math.min(14, (to * this.dir - b.j.getJointAngle()) * 14))); b.j.setMaxMotorTorque(t); }
     }
   }
   get connected() { return (this.attached ? this.all : Object.values(this.parts)).filter(b => this.own(b)); }
@@ -821,8 +845,8 @@ class Game {
     const u = b.u; if (!u.on || !b.j || this.whole) return;
     const p = b.getWorldPoint(V(0, u.kind === 'head' ? -.24 : .18));
     this.threads.push({ a: b.j.getBodyA(), b, p: b.j.getLocalAnchorA().clone(), q: b.j.getLocalAnchorB().clone(), t: this.t, snap: 0 });
-    this.w.destroyJoint(b.j); b.j = null; u.on = false; u.torn = true; u.tornT = this.t;
-    const kid = { ua: 'la', ul: 'll' }[u.kind], side = u.id.slice(-1); if (kid) this.parts[kid + side].u.on = false;
+    this.w.destroyJoint(b.j); b.j = null; u.on = false; u.side = this.dir; u.torn = true; u.tornT = this.t;
+    const kid = { ua: 'la', ul: 'll' }[u.kind], side = u.id.slice(-1); if (kid) { const q = this.parts[kid + side].u; q.on = false; q.side = this.dir; }
     const grip = u.id[1] === 'l' && this.grips['FB'.indexOf(side)]; if (grip) { this.w.destroyJoint(grip); this.grips['FB'.indexOf(side)] = null; for (const q of [this.parts['ul' + side], this.parts['ll' + side]]) if (!q.u.on) { q.getFixtureList().setFriction(.55); for (let c = q.getContactList(); c; c = c.next) c.contact.resetFriction(); } } // a torn leg stays behind instead of being dragged along
     b.applyAngularImpulse(Math.sin(this.t * 91) * .06);
     this.emit('rip', p.x, p.y, { part: u.kind, dyed: u.dyed });
@@ -856,11 +880,11 @@ class Game {
   // The crash itself. The try is already over, so none of this changes how a level plays.
   // Everything keeps the speed it had just before the hit and bursts in the same instant.
   wreck(why, riding) {
-    const now = (riding ? this.ch : this.parts.torso).getLinearVelocity(), vx = now.x * .45 + this.rush.x * .5, vy = Math.max(-3, Math.min(6, now.y * .5 + this.rush.y * .3)), pace = Math.min(1, Math.hypot(vx, vy) / 9);
-    const mid = this.parts.torso.getPosition().clone(), roll = -(3 + 4 * pace);
+    const now = (riding ? this.ch : this.parts.torso).getLinearVelocity(), vx = now.x * .45 + this.rush.x * .5, vy = Math.max(-3, Math.min(6, now.y * .5 + this.rush.y * .3)), pace = Math.min(1, Math.hypot(vx, vy) / 9), d = this.dir;
+    const mid = this.parts.torso.getPosition().clone(), roll = -(3 + 4 * pace) * d;
     // The rider leaves in one tumbling arc, turning around the chest, so the seams between the parts aren't yanked
-    if (riding) for (const b of Object.values(this.parts)) { const p = b.getPosition(); b.setLinearVelocity(V(vx + 1.2 + pace * 1.6 - roll * (p.y - mid.y), vy + 3.6 + pace * 1.4 + roll * (p.x - mid.x))); b.setAngularVelocity(roll); }
-    const head = this.parts.head; if (head.u.torn) { head.setLinearVelocity(V(vx * .7 - .8, vy + 6)); head.setAngularVelocity(7); }
+    if (riding) for (const b of Object.values(this.parts)) { const p = b.getPosition(); b.setLinearVelocity(V(vx + (1.2 + pace * 1.6) * d - roll * (p.y - mid.y), vy + 3.6 + pace * 1.4 + roll * (p.x - mid.x))); b.setAngularVelocity(roll); }
+    const head = this.parts.head; if (head.u.torn) { head.setLinearVelocity(V(vx * .7 - .8 * d, vy + 6)); head.setAngularVelocity(7 * d); }
     // Burst seams follow each other within a tenth of a second
     this.rips = (why === 'torso' ? ['uaF', 'ulB', 'head'] : ['uaB', 'llF']).map((k, i) => [this.t + .02 + i * .04, k]);
   }
@@ -879,7 +903,7 @@ class Game {
 
   step() {
     this.save();
-    const K = this.input, I = this.state !== 'play' ? { back: this.state === 'won' } : this.t < this.crossed ? { ...K, go: K.back, back: K.go } : K, R = this.R, dt = DT, ch = this.ch, T = this.parts.torso;
+    const K = this.input, I = this.state !== 'play' ? {} : this.t < this.crossed ? { ...K, go: K.back, back: K.go } : K, R = this.R, dt = DT, ch = this.ch, T = this.parts.torso;
     this.t += dt; this.cool -= dt; this.springCool -= dt; this.wriggle -= dt;
     if (I.go || I.back || I.left || I.right || I.jump || I.duck) this.started = true;
     if (this.state === 'play' && this.started) this.time += dt;
@@ -904,11 +928,12 @@ class Game {
       const p = ch.getPosition(), top = this.L.top, gx = p.x + ch.getLinearVelocity().x * .2, s = p.y - groundAt(top, p.x) > 3 ? 0 : Math.atan2(groundAt(top, gx + .6) - groundAt(top, gx - .6), 1.2);
       const e = Math.max(-.5, Math.min(.5, this.hang ? this.hang.r.a * .6 : s * .4)) - ch.getAngle(); lean = Math.max(-1, Math.min(1, e * 1.6)); // in proportion, so it settles instead of twitching
     }
+    if (I.go || I.back) this.face(I.go ? 1 : -1);
     // Dodge: slip behind the scenery for half a second. Blades and pins miss you.
     this.dodgeCool -= dt;
     if (I.dodge && !this.heldDodge && this.dodgeCool <= 0 && play0) {
       this.dodge = .5; this.dodgeCool = SLIP; for (const b of this.all) this.filter(b, -1, 1, 0xffff & ~(HAZ | SPIKES));
-      if (this.attached) for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(Math.min(9.5, v.x + 2.5), v.y)); }
+      if (this.attached) for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(this.dir * Math.min(9.5, v.x * this.dir + 2.5), v.y)); }
       const p = T.getPosition(); this.emit('dodge', p.x, p.y);
     } else if (this.dodge > 0 && (this.dodge -= dt) <= 0) { this.slick = false; for (const b of this.all) this.filter(b, -1, 1, 0xffff); }
     this.heldDodge = I.dodge;
@@ -923,10 +948,11 @@ class Game {
       const coast = this.dodge > 0 || this.t - (this.shoved ?? -9) < .05; // a dodge, wind, a belt or a boost still carries a toy that is standing still
       for (const w of this.soles) {
         for (let c = w.getContactList(); c; c = c.next) if (c.contact.isTouching()) { ground++; break; }
-        const drive = I.go ? 1 : I.back ? -.45 : 0, sp = w.getAngularVelocity(), want = -drive * pace / w.u.r;
+        const drive = I.go ? 1 : I.back ? -1 : 0, sp = w.getAngularVelocity(), want = -drive * pace / w.u.r;
         w.j.setMotorSpeed(drive ? want : 0);
         w.j.setMaxMotorTorque(drive ? ((drive > 0 ? sp < want : sp > want) ? (this.t - (this.zip ?? -9) < 1.5 ? .5 : R.torque * w.u.r) : R.torque * w.u.r * 1.65) : coast ? .12 : R.torque * HALT); // no key, no running: the feet plant, on a slope too
-        if (I.back && ch.getLinearVelocity().x > 1.5) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
+        if (drive * ch.getLinearVelocity().x < -1.5 && (drive < 0 || this.t - (this.spun ?? -9) < 1 && !coast)) { // still going the other way: dig in first
+          w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(R.torque); }
       }
       this.grounded = ground; { const v = ch.getLinearVelocity().x; this.beat = (this.pace = this.beat || 0) + v * stride(v) * dt; } // legs, arms and footsteps all keep this beat
       const w = ch.getAngularVelocity();
@@ -940,7 +966,7 @@ class Game {
       if (this.hang) {
         const a = this.hang.r.a, pump = (I.go ? 5 : 0) - (I.back ? 5 : 0); this.jetWait = .25; this.air = 1;
         if (pump && (ch.getLinearVelocity().length() < this.brisk(this.hang.r) || pump * this.hang.r.w < 0)) for (const b of this.connected) b.applyForce(V(Math.cos(a) * pump * b.getMass(), Math.sin(a) * pump * b.getMass()), b.getWorldCenter(), true);
-        if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
+        if (press || I.duck) { this.unhook(); flung = true; this.cool = .12; if (press) { for (const b of this.connected) { const v = b.getLinearVelocity(); b.setLinearVelocity(V(v.x + .4 * this.dir, v.y + 1.4)); } const p = ch.getPosition(); this.emit('fling', p.x, p.y); } }
       }
       if (press && !flung) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
       if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift((R.hop || 6.6) * (limp ? .8 : 1)); }
@@ -948,8 +974,8 @@ class Game {
       else if (this.want > 0 && R.power === 'tail' && this.fuel >= 1 && this.cool <= 0 && !flung && !this.hang) this.reach();
       else if (this.open || R.power === 'steam' && I.jump && !press && !I.duck && !ground && this.jetWait < 0 && this.fuel > 0) {
         const v = ch.getLinearVelocity(), push = (x, y, cost = 1) => { this.jet = true; this.fuel = Math.max(0, this.fuel - dt * cost / R.last); for (const b of this.connected) b.applyForce(V(x * b.getMass(), y * b.getMass()), b.getWorldCenter(), true); };
-        if (R.power === 'steam') push(Math.max(-9, Math.min(0, (2.8 - v.x) * 6)), v.y < 7.5 ? 38 : 12); // up, and hardly along at all
-        else { const load = this.load; this.load = false; if (ground || v.y >= 0) push(0, 0, load ? 1.5 : .35); else push(v.x < 7 ? 3 : 0, Math.max(0, Math.min(40, (-1 - v.y) * 12 + (this.L.g || G))), load ? 2 : 1); } // whatever has landed on it wears it out
+        if (R.power === 'steam') push(Math.sign(v.x) * Math.max(-9, Math.min(0, (2.8 - Math.abs(v.x)) * 6)), v.y < 7.5 ? 38 : 12); // up, and hardly along at all
+        else { const load = this.load; this.load = false; if (ground || v.y >= 0) push(0, 0, load ? 1.5 : .35); else push(v.x * this.dir < 7 ? 3 * this.dir : 0, Math.max(0, Math.min(40, (-1 - v.y) * 12 + (this.L.g || G))), load ? 2 : 1); } // whatever has landed on it wears it out
       }
       this.recharge(ground || this.hang && !this.hang.r.tail); this.swing(ground);
       // Let go early for a lower jump: the climb eases off. Duck in the air to drop straight back down.
@@ -985,7 +1011,7 @@ class Game {
     this.unsink();
     for (const [a, b, n] of this.q) { this.touch(a, b, n); this.touch(b, a, n); }
     // Seams that are stretched too far give way.
-    for (const b of Object.values(this.parts)) if (b.j && b.u.kind !== 'torso' && b.j.getReactionForce(1 / dt).length() > 700) this.sever(b);
+    if (!this.attached || this.t - (this.spun ?? -9) > .25) for (const b of Object.values(this.parts)) if (b.j && b.u.kind !== 'torso' && b.j.getReactionForce(1 / dt).length() > 700) this.sever(b);
 
     const hp = this.parts.head.getPosition();
     for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; if (!b.extra) this.got++; this.emit('button', b.x, b.y, { i }); }
@@ -1009,13 +1035,13 @@ class Game {
   }
   // Baron's suds. Ducking on the run throws him on his belly, and he shoots along the floor until the soap or the duck runs out.
   skid(ground) {
-    const v = this.ch.getLinearVelocity(), was = this.suds; this.wet = ground ? 0 : (this.wet || 0) + DT;
-    this.suds = this.input.duck && !this.hang && this.wet < .15 && this.fuel > 0 && (was || v.x > 2.5 && this.fuel > .3);
+    const vx = this.ch.getLinearVelocity().x * this.dir, was = this.suds; this.wet = ground ? 0 : (this.wet || 0) + DT;
+    this.suds = this.input.duck && !this.hang && this.wet < .15 && this.fuel > 0 && (was || vx > 2.5 && this.fuel > .3);
     this.belly = Math.max(0, Math.min(1, (this.belly || 0) + (this.suds ? 9 : -7) * DT));
     const slick = this.belly > .3; if (slick !== !!this.slick && !(this.dodge > 0)) { this.slick = slick; for (const b of this.all) this.filter(b, -1, 1, slick ? 0xffff & ~SPIKES : 0xffff); } // the points go into the suds, not into him
     if (!this.suds) return;
     this.jet = true; this.fuel = Math.max(0, this.fuel - DT / this.R.last); this.shoved = this.t; this.zip = this.t - .9; if (!was) { const p = this.ch.getPosition(); this.emit('suds', p.x, p.y); }
-    if (v.x < 11) for (const b of this.connected) b.applyForce(V(24 * b.getMass(), 0), b.getWorldCenter(), true);
+    if (vx < 11) for (const b of this.connected) b.applyForce(V(24 * this.dir * b.getMass(), 0), b.getWorldCenter(), true);
   }
   // Dot's parasol. Needles and falling blocks come to rest on top of it for as long as she can hold them up, and drips run off.
   cover(u, x, y, was) {
@@ -1029,7 +1055,7 @@ class Game {
   }
   // Monty's tail goes up and forward to the rail, or to the hook its runner lets down when the rail is too far up, and pulls in a little as he swings.
   reach() {
-    const p = this.ch.getPosition(), x = p.x + 2.8, y = Math.min(p.y + 5, railAt(this.L, x)); if (y < p.y + 2) return; // thrown up level with the rail: nothing overhead to hold
+    const p = this.ch.getPosition(), x = p.x + 2.8 * this.dir, y = Math.min(p.y + 5, railAt(this.L, x)); if (y < p.y + 2) return; // thrown up level with the rail: nothing overhead to hold
     this.fuel = 0; const r = { x, y, len: 0, amp: 0, sp: 1, ph: 0, fray: 1.5, w: 0, gone: 0, tail: true }; r.len = Math.hypot(p.x - r.x, p.y - r.y); r.a = Math.atan2(p.x - r.x, r.y - p.y); this.ropes.push(r); this.hook(r); this.emit('power', p.x, p.y);
   }
   // Pin guns: 'l' shots you jump, 'h' shots you duck.
@@ -1084,6 +1110,7 @@ class Game {
     if (o.k === 'shears' && !n) { if (b.getAngularVelocity() ** 2 > .2) this.hurt(a, major ? 75 : 200); return; }
     if (!n) return;
     if (this.attached && SOLID[o.k] && (leg || Math.abs(this.ch.getAngle()) < .9)) return; // the soles take the landing, even out of a dive
+    if (this.attached && this.t - (this.spun ?? -9) < .25 && (SOLID[o.k] || o.k === 'gate')) return; // turning round against something never hurts by itself
     const dv = n / Math.max(a.getMass(), .3);
     if (major && dv > 13 && this.attached) this.letGo('hit ' + u.kind + ' on ' + o.k);
     const T0 = o.k === 'needle' ? 4 : 8.5;
