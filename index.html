@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Loose Stitches</title>
-<meta name="claude:search" content="Loose Stitches is a ragdoll physics obstacle game for keyboard and touch. Run as one of six half-sewn toys, each with a power of its own that recharges, from a double jump to a soap jet and a tail swing. Collect coins to unlock three of them, and get through split routes and locked gates in thirteen extremely difficult felt-and-thread levels where you jump, duck and dodge ambush traps, pin guns, hot presses, collapsing bridges, pins, rotary cutters, needles and shears. Limbs pop off in puffs of cotton. A side-scrolling platform game in a calm, flat craft style where red hurts, yellow is for collecting and green helps.">
+<meta name="claude:search" content="Loose Stitches is a ragdoll physics obstacle game for keyboard and touch. Run as one of six half-sewn toys, each with a power of its own that recharges, from a double jump to a soap slide and a tail swing. Collect coins to unlock three of them, and get through split routes and locked gates in thirteen extremely difficult felt-and-thread levels where you jump, duck and dodge ambush traps, pin guns, hot presses, collapsing bridges, pins, rotary cutters, needles and shears. Limbs pop off in puffs of cotton. A side-scrolling platform game in a calm, flat craft style where red hurts, yellow is for collecting and green helps.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" id="tint" content="#17303c">
 <meta name="description" content="Half-sewn toys on the run from the factory. A very difficult stunt game for your phone or computer.">
@@ -133,7 +133,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
 #count{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:clamp(90px,20cqw,190px);line-height:1;font-weight:800;letter-spacing:-.05em;-webkit-text-stroke:clamp(10px,1.5cqw,18px) #fff;paint-order:stroke fill;white-space:nowrap}
 @container (max-height:500px) and (orientation:landscape){#room{padding:8px 12px;margin-bottom:8px}#code{font-size:22px}#players{margin-top:6px}:is(#join,#sync) .sheet{padding:16px}:is(#join,#sync) p{margin-bottom:10px}:is(#join,#sync) label{margin-top:10px}#sync #sstat,#sync .two{margin-top:8px}#join #jsay{min-height:24px;margin-top:8px}}
 </style>
-<script src="move.js?v=61"></script>
+<script src="move.js?v=62"></script>
 </head>
 <body>
 <canvas id="stage" aria-label="Game view"></canvas>
@@ -204,7 +204,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div id="count" aria-live="assertive" hidden></div>
   <button id="pause" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   <button id="stuck" hidden></button>
-  <div id="moves" hidden><div data-k="go"><kbd>&larr; A</kbd><kbd>&rarr; D</kbd>Back, forward</div><div data-k="jump"><kbd>Space</kbd><kbd>&uarr; W</kbd><span id="pname">Jump</span></div><div data-k="duck"><kbd>&darr; S</kbd>Duck</div><div data-k="dodge"><kbd>C</kbd><kbd>Q</kbd>Dodge</div></div>
+  <div id="moves" hidden><div data-k="go"><kbd>&larr; A</kbd><kbd>&rarr; D</kbd>Back, forward</div><div data-k="jump"><kbd>Space</kbd><kbd>&uarr; W</kbd><span id="pname">Jump</span></div><div data-k="duck"><kbd>&darr; S</kbd><span id="dname">Duck</span></div><div data-k="dodge"><kbd>C</kbd><kbd>Q</kbd>Dodge</div></div>
   <div id="pad" hidden>
     <button data-k="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Back</span></button>
     <button data-k="go" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Forward</span></button>
@@ -225,17 +225,17 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke
   <div id="more" hidden><button id="bhelp"><span></span><kbd>H</kbd></button><button id="bsound"></button><button id="bmusic"></button></div></div>
 </div></section>
 
-<script src="planck.min.js?v=61"></script>
-<script src="sim.js?v=61"></script>
-<script src="dye.js?v=61"></script>
-<script src="villains.js?v=61"></script>
-<script src="intro.js?v=61"></script>
-<script src="soft.js?v=61"></script>
-<script src="draw.js?v=61"></script>
-<script src="race.js?v=61"></script>
-<script src="replay.js?v=61"></script>
-<script src="update.js?v=61"></script>
-<script src="sync.js?v=61"></script>
-<script src="main.js?v=61"></script>
+<script src="planck.min.js?v=62"></script>
+<script src="sim.js?v=62"></script>
+<script src="dye.js?v=62"></script>
+<script src="villains.js?v=62"></script>
+<script src="intro.js?v=62"></script>
+<script src="soft.js?v=62"></script>
+<script src="draw.js?v=62"></script>
+<script src="race.js?v=62"></script>
+<script src="replay.js?v=62"></script>
+<script src="update.js?v=62"></script>
+<script src="sync.js?v=62"></script>
+<script src="main.js?v=62"></script>
 </body>
 </html>

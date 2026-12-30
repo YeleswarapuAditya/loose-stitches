@@ -165,9 +165,10 @@ function gait(g) {
   const x = now(g.ch).x, s = g.gait ||= { f: g.beat || 0, x, t: clock, go: 0, air: 0, loll: 0, spin: 0 }, dt = clock - s.t, dx = x - s.x;
   if (dt > 0) { const k = 1 - Math.exp(-dt * 14), v = dx / dt; s.go += (Math.min(1, Math.abs(v) / 4.5) - s.go) * k; s.air += ((g.grounded || !g.started ? 0 : 1) - s.air) * k; if (g.beat === undefined && Math.abs(dx) < 2) s.f += dx * Sim.stride(v); } else if (dt < 0) s.go = s.air = 0;
   if (g.beat !== undefined) s.f = g.pace + (g.beat - g.pace) * alpha || 0;
+  { const on = g.jet && g.R.power === 'soap' ? 1 : 0; if (dt > 0) s.sled = (s.sled || 0) + (on - (s.sled || 0)) * (1 - Math.exp(-dt * 16)); } // flat out on the suds
   s.x = x; s.t = clock; s.limp = ['F', 'B'].filter(q => g.parts['ul' + q].u.torn || g.parts['ll' + q].u.torn).length;
   // A stuffed toy doesn't run so much as bound along: up on every step, tipping from one foot to the other, with the head flopping along after.
-  const land = 1 - s.air, up = Math.abs(Math.cos(s.f)), low = 1 - (g.fold || 0) * .7; s.hop = (.08 + .13 * up) * s.go * land * low; s.rock = (Math.sin(s.f) * .17 * Math.min(1, s.go * 2.5) + .03 * s.go) * land * low; s.puff = (up - .6) * .1 * s.go * land * low;
+  const land = 1 - s.air, up = Math.abs(Math.cos(s.f)), low = (1 - (g.fold || 0) * .7) * (1 - (s.sled || 0)); s.hop = (.08 + .13 * up) * s.go * land * low; s.rock = (Math.sin(s.f) * .17 * Math.min(1, s.go * 2.5) + .03 * s.go) * land * low; s.puff = (up - .6) * .1 * s.go * land * low;
   if (dt > 0) { const q = Math.min(dt, .05), to = -Math.sin(s.f * 2 - .9) * .16 * s.go * land; s.spin += ((to - s.loll) * 190 - s.spin * 11) * q; s.loll = Math.max(-.4, Math.min(.4, s.loll + s.spin * q)); }
   return s;
 }
@@ -175,7 +176,8 @@ function gait(g) {
 function step(g, side) {
   const A = g.parts['ul' + side], B = g.parts['ll' + side], left = g.film ? 0 : g.attached ? 1 : 1 - (g.t - g.offT) / .2; if (A.u.torn || B.u.torn || !(left > 0)) return [];
   const s = g.gait || gait(g), F = side === 'F', f = s.f + (F ? 0 : Math.PI), run = s.go * (1 - (g.fold || 0) * .35), hang = g.hang || g.jet, up = hang ? (F ? [.12, .1] : [-.1, .02]) : F ? [.3, .26] : [-.32, .16], mix = (a, b) => a + (b - a) * s.air, h = spot(g.parts.torso, 0, -.26);
-  const kick = Math.cos(f) * .8 * run, fore = Math.max(0, -Math.sin(f)), x = mix((F ? .07 : -.07) * (1 - run) + Math.sin(kick) * .78, up[0]), y = mix(((1 - Math.cos(kick)) * .5 + fore * .13) * (run > .02 ? 1 : 0), up[1]), e = spot(g.ch, x, Sim.FOOT + y);
+  const kick = Math.cos(f) * .8 * run, fore = Math.max(0, -Math.sin(f)), x = mix((F ? .07 : -.07) * (1 - run) + Math.sin(kick) * .78, up[0]), y = mix(((1 - Math.cos(kick)) * .5 + fore * .13) * (run > .02 ? 1 : 0), up[1]), e = spot(g.ch, x, Sim.FOOT + y), z = s.sled || 0;
+  if (z > .01) { e[0] += (h[0] - (F ? .8 : .74) - e[0]) * z; e[1] += (now(g.ch).y + (F ? .05 : .2) + .05 * Math.sin(clock * 22 + (F ? 0 : 2)) - e[1]) * z; } // legs trail out behind
   if (g.bob !== undefined && s.rock) { const u = e[0] - h[0], v = e[1] - h[1] - s.hop * .75, a = s.rock; e[0] = h[0] + u * Math.cos(a) - v * Math.sin(a); e[1] = h[1] + u * Math.sin(a) + v * Math.cos(a); }
   const l1 = .4, l2 = .42, dx = e[0] - h[0], dy = e[1] - h[1], d = Math.min(l1 + l2 - .01, Math.max(.1, Math.hypot(dx, dy))), a1 = Math.atan2(dy, dx) + Math.PI / 2 + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
   const k = [h[0] + l1 * Math.sin(a1), h[1] - l1 * Math.cos(a1)], a2 = Math.atan2(h[1] + dy / Math.hypot(dx, dy) * d - k[1], h[0] + dx / Math.hypot(dx, dy) * d - k[0]) + Math.PI / 2, end = [k[0] + l2 * Math.sin(a2), k[1] - l2 * Math.cos(a2)], m = left * left * (3 - 2 * left);
@@ -222,7 +224,7 @@ function torso(g, id) {
     if (g.parts.torso.u.burst) { tuft(.02, .02, .19); tuft(.1, -.14, .12); }
   });
 }
-// Dot's parasol: slung shut across her back, open while she floats.
+// Dot's parasol: slung shut across her back, open while she holds it up.
 function parasol(g) {
   if (!g.attached) return; const k = g.para = (g.para || 0) + ((g.jet ? 1 : 0) - (g.para || 0)) * .25;
   at(g.parts.torso, () => {
@@ -238,13 +240,35 @@ function bottle(g) { // Baron's bath soap
 function iron(g) { // Nan's steam iron, point down
   at(g.parts.torso, () => { c.translate(-.3, -.02); const hull = r => { c.beginPath(); c.moveTo(-.15 - r, .22 + r); c.lineTo(.09 + r, .22 + r); c.lineTo(.09 + r, -.3 - r); c.quadraticCurveTo(-.15 - r, -.2, -.15 - r, .22 + r); c.closePath(); }; c.beginPath(); c.moveTo(-.1, .16); c.bezierCurveTo(-.32, .14, -.32, -.1, -.13, -.08); line(INK, .1); c.beginPath(); c.moveTo(-.1, .16); c.bezierCurveTo(-.32, .14, -.32, -.1, -.13, -.08); line('#8a76dd', .055); hull(.03); fill(INK); hull(0); fill('#6a55c2'); rr(.03, -.3, .07, .54, .02); fill('#dfe5ef'); circ(-.05, .1, .035); fill('#fff'); });
 }
-// Monty's tail curls behind him, and goes up into the rafters when he swings.
+// Monty's tail curls behind him, and goes up to the rail or its hook when he swings.
 function tail(g) {
   const T = g.parts.torso, r = g.hang?.r.tail && g.hang.r, [x, y] = spot(T, -.15, -.24), w = Math.sin(clock * 5) * .06, v = g.attached && g.gait ? g.gait.go : 0; let go;
-  if (r) { const k = Math.min(1, (g.t - g.hang.t) / .08), ex = x + (r.x - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(r.x + .13, r.y, .13, Math.PI, -1.2, true); }; }
+  if (r) { const k = g.hang.t === undefined ? 1 : Math.min(1, (g.t - g.hang.t) / .08), ex = x + (r.x - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(r.x + .13, r.y, .13, Math.PI, -1.2, true); }; }
   else go = () => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - .4, y - .22 + v * .2, x - .62, y + .1 + v * .12 + w, x - .5, y + .4 + w); c.quadraticCurveTo(x - .4, y + .6 + w, x - .26, y + .46 + w); };
   c.lineCap = c.lineJoin = 'round'; go(); line(dark(LOOK.monty.skin, .62), .15); go(); line(LOOK.monty.skin, .1); go(); dash('#ff8f3f', .1, .06, .22); c.lineCap = 'butt'; c.lineJoin = 'miter';
-  if (r) { circ(r.x, r.y, .11); fill(INK); circ(r.x, r.y, .06); fill(STEEL2); }
+  if (r) { circ(r.x, r.y, .1); fill(INK); circ(r.x, r.y, .055); fill(STEEL2); }
+}
+// The rail overhead, for levels Monty is in. A runner rolls along above him, and lets its hook down on a cable to wherever his tail takes hold.
+function rail(g, all, x0, x1) {
+  const { railAt, SPAN } = Sim, n0 = Math.floor(x0 / SPAN), n1 = Math.ceil(x1 / SPAN), way = () => { c.beginPath(); for (let n = n0; n <= n1; n++) c.lineTo(n * SPAN, railAt(g.L, n * SPAN)); };
+  for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); seg(x, y, x, y + 16, INK, .13); seg(x, y, x, y + 16, STEEL, .06); }
+  way(); line(INK, .26); way(); line(STEEL, .16); c.save(); c.translate(0, .045); way(); line(STEEL2, .05); c.restore();
+  for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); rr(x - .2, y - .17, .4, .34, .07); fill(INK); rr(x - .14, y - .11, .28, .22, .04); fill(STEEL2); }
+  for (const o of all) {
+    if (o.R.power !== 'tail') continue; const h = o.hang?.r.tail && o.hang.r, p = now(o.attached ? o.ch : o.parts.torso), x = h ? h.x : p.x + 2.8, y = railAt(g.L, x);
+    const low = h ? h.y : y - .55; if (y - low > .3) { seg(x, y, x, low + .1, INK, .13); seg(x, y, x, low + .1, STEEL2, .06); }
+    for (const q of [-.2, .2]) { circ(x + q, railAt(g.L, x + q) + .16, .13); fill(INK); circ(x + q, railAt(g.L, x + q) + .16, .075); fill(STEEL2); }
+    rr(x - .32, y - .2, .64, .24, .07); fill(INK); rr(x - .26, y - .15, .52, .14, .04); fill('#ff8f3f');
+    if (y - low > .3) { c.lineCap = 'round'; for (const [w, col] of [[.16, INK], [.08, STEEL2]]) { c.beginPath(); c.moveTo(x, low + .12); c.arc(x, low - .02, .14, Math.PI / 2, -Math.PI * .85, true); line(col, w); } c.lineCap = 'butt'; }
+  }
+}
+// The suds Baron slides on: froth heaped along his belly, thickest at the front, with a wet streak left behind.
+function suds(g) {
+  const z = g.gait?.sled || 0; if (z < .03 || !g.attached) return; const p = now(g.ch), y = p.y - Sim.SOLES[0][2]; c.save(); c.globalAlpha *= Math.min(1, z * 1.4);
+  c.lineCap = 'round'; seg(p.x - 2.6 * z, y + .05, p.x + .4, y + .05, 'rgba(214,240,250,.55)', .09); c.lineCap = 'butt';
+  for (const [k, col] of [[.045, '#7fb4cf'], [0, '#eaf7fd']]) { c.beginPath(); for (let i = 0; i < 11; i++) { const x = p.x - 1.05 + i * .2, r = (.1 + .1 * seed(i + 3) + (i > 7 ? .03 : 0) + .025 * Math.sin(clock * 17 + i * 2.1)) * z + k; c.moveTo(x + r, y + .1); c.arc(x, y + .1, r, 0, TAU); } fill(col); }
+  for (let i = 0; i < 5; i++) { const x = p.x - .9 + i * .43 + .04 * Math.sin(clock * 9 + i), r = .05 + .035 * seed(i + 20); circ(x, y + .2 + .05 * Math.sin(clock * 13 + i * 3), r); fill('rgba(255,255,255,.8)'); line('#a9d5ea', .016); }
+  c.restore();
 }
 const GEAR = { baron: bottle, nan: iron, monty: tail, dot: parasol };
 
@@ -277,7 +301,7 @@ function dissolve(g) {
   c.globalCompositeOperation = 'source-atop'; c.fillStyle = s < .5 ? `rgba(229,52,47,${s * .5})` : 'rgba(229,52,47,.25)'; c.fillRect(x0, y0, HALF * 2, TALL); c.fillStyle = '#ff6a5c'; c.fill(edge); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(gone); c.globalCompositeOperation = 'source-over';
   c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
 }
-const doll = g => { if (g.melted >= 0) return dissolve(g); flash = g.t - (g.flash ?? -9) < .04; figure(g); flash = false; };
+const doll = g => { if (g.melted >= 0) return dissolve(g); flash = g.t - (g.flash ?? -9) < .04; figure(g); if (g.R.power === 'soap') suds(g); flash = false; };
 function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
@@ -755,7 +779,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.

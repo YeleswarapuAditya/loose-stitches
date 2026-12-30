@@ -25,10 +25,10 @@ Everybody has the same body and much the same speed. What sets a toy apart is on
 | Toy | Power | Recharges in |
 | --- | --- | --- |
 | Pip | **Double jump**: a second jump in mid-air | 1.5 s |
-| Baron Suds | **Soap jet**: hold to shoot forward on suds | 1.6 s |
-| Nan Tuck | **Steam lift**: hold, and her iron blows her upward | 1.6 s |
-| Monty (60 coins) | **Tail swing**: hooks the rafters with his tail and swings | 3 s |
-| Dot (150 coins) | **Parasol**: hold on the way down to float | 1.6 s |
+| Baron Suds | **Soap slide**: hold duck on the run to shoot along the floor, under hazards and over pins | 1.6 s |
+| Nan Tuck | **Steam lift**: hold jump in the air, and her iron shoots her straight up | 1.6 s |
+| Monty (60 coins) | **Tail swing**: grabs the rail overhead with his tail and swings | 3 s |
+| Dot (150 coins) | **Parasol**: hold jump to float. Drips, needles and falling blocks land on it, and wind carries her | 1.6 s |
 | Sir Fluff (300 coins) | **Armour**: takes one hit by itself, then mends, even in the air | 12 s |
 
 Losing a leg to pins or a blade leaves a slow hobble with a weaker jump. Losing both, or being knocked over, leaves a toy that can only flop and wriggle. The numbers are in `RIDERS` at the top of `sim.js`, which is the code's name for the toys.

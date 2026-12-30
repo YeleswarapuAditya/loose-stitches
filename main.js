@@ -84,6 +84,7 @@ const react = {
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); shake = .8; },
   ouch(e) { tone(420, 190, .13, 'triangle', .22); Draw.spray('fluff', e.x, e.y, Math.min(6, e.d / 8 | 0) + 1, { v: 2, r: .09, life: 3 }); },
   thud(e) { tone(130, 50, .12, 'sine', Math.min(.5, e.n / 30)); Draw.spray('dust', e.x, e.y, 4, { v: 1.4, r: .08, life: .5, cols: ['#fff'] }); spring += Math.min(2.4, e.n / 9); },
+  suds() { hiss(.3, 1100, .3); tone(300, 620, .16, 'sine', .16); }, caughtit(e) { tone(210, 90, .12, 'triangle', .35); Draw.ring(e.x, e.y, '#ffffff'); }, // onto the soap; something lands on the parasol
   knock(e) { tone(260 + Math.random() * 160, 140, .07, 'square', .08); },
   dodge(e) { for (let i = 0; i < 7; i++) Draw.streak(e.x - Math.random() * 1.5, e.y - .7 + i * .24, -3); hiss(.35, 900, .4, .7); tone(900, 300, .25, 'sine', .15); Draw.spray('scrap', e.x, e.y, 8, { v: 3, r: .07, life: .6, cols: SCRAPS }); },
   armour(e) { [1900, 1240, 2500].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .16, i * .015)); hiss(.1, 5000, .4); Draw.ring(e.x, e.y, '#a9b4cd'); Draw.spray('scrap', e.x, e.y, 14, { v: 6, r: .1, life: 1.4, cols: ['#a9b4cd', '#56607c', '#eef2f9'] }); shake = .5; },
@@ -231,7 +232,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[1, 'ggggcggbgggggggggggggjjjjgjjgdcdjjjgjggcgggggggggdbgddddggdjggcgggxbbgggjjgggjjgjggggjjjjjcjbgjggggggggbeggggkegggggbgxgggggdggbbjggjxdcbbbbbggbggggbggggggggkggbjjjggjjggjeddgdjgggjgggjggjgjjjgggjggxbbbggdggbgggggggggggjjjdgggddgdgggggggjjjgggccjgce'], [0, 'gggggggckggkgkgggggdgggggjbggggggdddddjjjgbdbgbbgbbbgbggggggegggggggggddddkjgggggjggxdggjjgbgjgggggggjggekggbgjgjgggbkbbgcggggdggbbbggxgggggdggddddbgdbcgbgjggdgxgggggbbbbbbggcgxbjbdbbgggggggggggbggdjjggggggdgjgddddggggjgggggjjgjgggggggxgbcggegggddjjgggggbgggggggggcgdgjcgjgdgggggddgg']];
+const RUNS = [[1, 'gggggjdjgkggggggggjgdjjcjjjjjejjgjjbjjgjjjjjcjjjjjjjcjjjjjjbjebjjjgdegggjjjjjjjjjdcjjbjjjgejjjjjdjjjgjjjjbjjjjjjjkjjjjjjjjbjjjjjjgggcggggggddbjjgggjjbgjjgjggdddgggcgcxbgjgdjggjggggjgjggggdggjejgdbbgbbbggggdgcggjgjgjjggggggggbjgggxgggbbbbbbbbbgggggggdxkgggggggjcgjgcggjjjdddgggggjgjgjjggggbggbxbbbgggkgdgggjggjggggggggggbjgggjjjbjjjggegc'], [0, 'gggggggckggkgkgggggdgggggjbggggggdddddjjjgbdbgbbgbbbgbggggggegggggggggddddkjgggggjggxdggjjgbgjgggggggjggekggbgjgjgggbkbbgcggggdggbbbggxgggggdggddddbgdbcgbgjggdgxgggggbbbbbbggcgxbjbdbbgggggggggggbggdjjggggggdgjgddddggggjgggggjjgjgggggggxgbcggegggddjjgggggbgggggggggcgdgjcgjgdgggggddgg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -430,7 +431,7 @@ $('bmusic').onclick = () => { save.music = !save.music; keep(); wake(); labels()
 addEventListener('click', e => { const b = e.target.closest?.('button'); if (b && !b.disabled && !b.closest('#riders,#levels,#pad')) { wake(); tone(420, 560, .07, 'triangle', .16); } });
 function labels() {
   document.body.classList.toggle('touch', touch); $('pad').hidden = !touch; $('bmusic').textContent = save.music ? 'Music off' : 'Music on'; $('bsound').textContent = save.mute ? 'Sound on' : 'Sound off';
-  $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('pname').textContent = g.R.power === 'armour' ? 'Jump' : g.R.last ? `Jump, hold for ${g.R.special.toLowerCase()}` : `Jump, again for ${g.R.special.toLowerCase()}`;
+  $('bhelp').firstElementChild.textContent = save.help ? 'Hide controls' : 'Show controls'; $('dname').textContent = g.R.power === 'soap' ? 'Duck, on the run for soap slide' : 'Duck'; $('pname').textContent = g.R.power === 'armour' || g.R.power === 'soap' ? 'Jump' : g.R.last ? `Jump, hold for ${g.R.special.toLowerCase()}` : `Jump, again for ${g.R.special.toLowerCase()}`;
 }
 
 /* ---------- Controls ---------- */
@@ -577,7 +578,7 @@ function move(dt) {
     const fall = g.ch.getLinearVelocity().y; g.step(); feel(fall); if (mode === 'play') { tape.check(g); notice(); if (sham && (g.state !== 'play' || g.spot !== g.L.gloat)) hoax(false); }
     for (const e of g.events) { if (mode === 'menu') continue; if (['ouch', 'thud', 'knock', 'zip'].includes(e.type)) { if (g.t - (quiet[e.type] ?? -9) < .07 && g.t >= quiet[e.type]) continue; quiet[e.type] = g.t; } react[e.type]?.(e); }
     g.events.length = 0;
-    if (g.jet && g.R.power !== 'float') { const n = g.R.power === 'soap', q = g.parts.torso.getWorldPoint(new planck.Vec2(n ? -.42 : -.28, n ? .28 : -.36)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? -4 : 0, vy: n ? 0 : -6, r: .13, life: n ? 1.1 : .5 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
+    if (g.jet && g.R.power !== 'float') { const n = g.R.power === 'soap', o = g.ch.getPosition(), q = n ? { x: o.x - .9, y: o.y + .1 } : g.parts.torso.getWorldPoint(new planck.Vec2(-.28, -.36)); Draw.spray(n ? 'bubble' : 'steam', q.x, q.y, 1, { v: 1.2, vx: n ? 2 : 0, vy: n ? 1.4 : -9, r: .13, life: n ? .9 : .6 }); if (g.t % .12 < DT) hiss(.15, n ? 900 : 4000, .12); }
     if (g.chaser && mode === 'play' && g.state === 'play' && !calm) { const d = g.parts.torso.getPosition().x - g.chaser.getPosition().x; if (d > 0 && d < 9) { shake = Math.max(shake, (9 - d) * .03); if (g.t % .25 < DT) tone(75, 50, .2, 'sawtooth', .02 * (9 - d)); } }
   }
   spring += (-squash * 420 - spring * 19) * dt; squash += spring * dt; g.squash = calm ? 0 : squash;
@@ -585,7 +586,7 @@ function move(dt) {
   if (dt > 0) { const vx = g.ch.getLinearVelocity().x, push = g.attached && g.grounded ? Math.max(-14, Math.min(14, (vx - lastV) / dt)) : 0; lastV = vx; tipV += ((push * .0055 - tip) * 130 - tipV * 15) * dt; tip += tipV * dt; g.tilt = calm ? 0 : tip; }
   Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6);
   if (cardAt > 0 && mode === 'play') { cardAt -= real; if (cardAt <= 0) finish(); }
-  if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 60)) demo();
+  if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 70)) demo();
   still = mode === 'play' && g.state === 'play' && g.started && g.input.go && Math.abs(g.parts.torso.getLinearVelocity().x) < .5 ? still + dt : 0;
   snap(false, dt);
 }
