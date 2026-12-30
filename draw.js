@@ -312,6 +312,13 @@ function dissolve(g) {
   c = out; c.save(); c.translate(x0, y0 + TALL); c.scale(1 / k, -1 / k); c.drawImage(vat, 0, 0, w, h, 0, 0, w, h); c.restore();
 }
 const doll = g => { worn = g.wear; if (g.melted >= 0) { dissolve(g); worn = null; return; } flash = g.t - (g.flash ?? -9) < .04; figure(g); if (g.R.power === 'soap') suds(g); flash = false; worn = null; };
+// Your own best run, see-through. It is drawn in full on a sheet of its own first, or every overlap between its parts would show.
+let sheet;
+function faint(g) {
+  const q = now(g.parts.torso), R = 2.6, m = c.getTransform(), k = Math.hypot(m.a, m.b), n = Math.ceil(R * 2 * k), out = c; if (!g.fade || Math.abs((m.a * q.x + m.e) - D * innerWidth / 2) > D * innerWidth / 2 + n) return;
+  sheet ||= document.createElement('canvas'); if (sheet.width < n) sheet.width = sheet.height = Math.ceil(n * 1.2); c = sheet.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, n, n);
+  c.setTransform(k, 0, 0, -k, (R - q.x) * k, (q.y + R) * k); c.save(); doll(g); c.restore(); c = out; c.save(); c.globalAlpha = .45 * g.fade; c.translate(q.x - R, q.y + R); c.scale(1 / k, -1 / k); c.drawImage(sheet, 0, 0, n, n, 0, 0, n, n); c.restore();
+}
 function figure(g) {
   const id = g.R.id, v = g.parts.head.getLinearVelocity(), mood = g.mood ? g.mood : g.nabbed >= 0 || g.melted >= 0 ? 'scared' : g.state === 'dead' ? 'dead' : g.state === 'won' ? 'happy' : (!g.attached || (g.started && !g.grounded) || v.length() > 13) ? 'scared' : 'happy';
   const q = now(g.attached ? g.ch : g.parts.torso), away = g.dodge > 0 ? Math.min(1, g.dodge * 8, (.5 - g.dodge) * 12 + .3) : 0;
@@ -784,12 +791,12 @@ const scene = Intro({ foes, get c() { return c; }, INK, STEEL2, fill, line, circ
 window.Draw = {
   soft: true, // the soft light of soft.js. Set to false to compare with the plain look.
   Film: scene.Film, THEMES, theme, spray, shout, ring, streak, tick, clear() { bits = []; },
-  frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null) {
+  frame(ctx, g, W, H, dpr, cam, a, text, others = [], me = null, best = null) {
     c = ctx; alpha = a; clock = g.t - (1 - a) / 60; S = cam.z; D = dpr; tidy(); const T = theme(g.L), t = g.t; air = this.soft ? softly : null;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.

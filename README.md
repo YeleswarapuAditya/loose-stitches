@@ -88,6 +88,12 @@ To look at every level and rider without earning them, add `?preview` to the add
 
 After a crash or a finish, the run plays again behind the choices: the last few seconds first if you crashed, then the whole run. Retry, next level and quit work straight away. Races have no replays. A replay is the recorded key presses run through the physics again, so `sim.js` has to stay repeatable: no `Math.random` and no clock time in it.
 
+## Racing your own ghost
+
+Finish a level and the fastest run you have finished there plays beside your next tries, see-through, with how far ahead or behind you are under the progress line. It is there for looks and timing only: you can't touch it. The tricks are dealt anew on every try, so it may dodge things that aren't there this time. **Ghost off** in the pause strip hides it. There is no ghost in races, and it stays on the device it was made on.
+
+`ghost.js` keeps where the toy was 15 times a second, not the keys, so an old ghost still plays right after the physics changes. A new layout of a level (a new number in its `id`) starts without one.
+
 ## Races
 
 Press **Race a friend** on the title screen to race two to four riders, each on their own device. One player starts a race and shares the link or the five-letter code. The first over the line wins, or whoever got furthest after three minutes. Riders can see each other but can't touch.
@@ -104,6 +110,7 @@ There are no accounts and nobody types a name. [PeerJS](https://peerjs.com/) int
 - `sync.js`: the same progress on every device
 - `shop.js`: hats, fabrics, threads and power upgrades, and what they cost
 - `sync-server/`: the small server and database behind it
+- `ghost.js`: your best run of each level, racing you
 - `replay.js`: records and replays runs
 - `update.js`: moves an open page to a newer version at the start of a try. It goes by the `?v=` number on the script tags in `index.html`, so raise that number on all of them with every change
 - `icon.png`, `card.png`, `manifest.json`: home screen icon and the picture shown when the link is shared
