@@ -2,7 +2,7 @@
 // The player who opened the race (seat 0) is in charge of the start, the clock and the result, and passes everyone's position on.
 {
 const { RIDERS, LEVELS } = Sim;
-const VERSION = 23, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
+const VERSION = 24, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so a code never spells anything
 const PLAYERS = [{ name: 'Blue', col: '#2f6fe4' }, { name: 'Purple', col: '#8b4fd0' }, { name: 'Orange', col: '#e8701a' }, { name: 'Pink', col: '#d9488f' }];
 const PARTS = ['torso', 'head', 'uaF', 'laF', 'ulF', 'llF', 'uaB', 'laB', 'ulB', 'llB'];
@@ -142,10 +142,10 @@ function pose(g, life, best) {
   const now = performance.now(); if (!room?.running || now - lastPose < 48) return; lastPose = now;
   const at = []; for (const b of g.all) { const p = b.getPosition(); at.push(cut(p.x), cut(p.y), cut(b.getAngle())); }
   const f = PARTS.reduce((n, k, i) => n | (g.parts[k].u.torn ? 1 << i : 0), 0) | (g.parts.torso.u.burst ? 1024 : 0) | (g.attached ? 2048 : 0) | (g.grounded || !g.started ? 4096 : 0) | (g.nabbed >= 0 ? 8192 : 0);
-  const m = { k: 'pose', n: room.round, t: Math.round(now), l: life, b: best, s: ['play', 'dead', 'won'].indexOf(g.state), d: cut(Math.max(0, g.dodge)), c: cut(g.fold || 0), f, at };
+  const m = { k: 'pose', n: room.round, t: Math.round(now), l: life, b: best, s: ['play', 'dead', 'won'].indexOf(g.state), d: cut(Math.max(0, g.dodge)), c: cut(g.fold || 0), f, at, h: g.hang?.r.tail ? [cut(g.hang.r.x), cut(g.hang.r.y)] : undefined };
   if (room.host) { seats[0].best = Math.max(seats[0].best, best); all({ ...m, id: 0 }); } else send(up, m);
 }
-const goodPose = m => Array.isArray(m.at) && m.at.length === POSE && m.at.every(Number.isFinite) && [m.t, m.d, m.c].every(Number.isFinite) && whole(m.l, 1e6) && whole(m.b, 101) && whole(m.s, 3) && whole(m.f, 16384);
+const goodPose = m => Array.isArray(m.at) && m.at.length === POSE && m.at.every(Number.isFinite) && [m.t, m.d, m.c].every(Number.isFinite) && whole(m.l, 1e6) && whole(m.b, 101) && whole(m.s, 3) && whole(m.f, 16384) && (m.h == null || Array.isArray(m.h) && m.h.length === 2 && m.h.every(Number.isFinite));
 function won(t) { if (!room?.running) return; if (room.host) claim(0, t); else send(up, { k: 'won', n: room.round, t }); }
 
 // Another player's rider: enough of a Game for Draw to paint it, moved by the positions they send, a tenth of a second behind.
@@ -167,7 +167,7 @@ class Ghost {
     const a = q[0], b = q[1] && q[1].l === a.l ? q[1] : a, k = b === a ? 0 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
     this.all.forEach((o, i) => { const v = j => a.at[i * 3 + j] + (b.at[i * 3 + j] - a.at[i * 3 + j]) * k; o.px = o.x = v(0); o.py = o.y = v(1); o.pa = v(2); });
     PARTS.forEach((p, i) => { this.parts[p].u.torn = !!(a.f & 1 << i); }); this.parts.torso.u.burst = !!(a.f & 1024); this.attached = !!(a.f & 2048); this.grounded = !!(a.f & 4096); this.heldAt = a.f & 8192 ? this.heldAt || performance.now() : 0;
-    this.state = ['play', 'dead', 'won'][a.s]; this.dodge = a.d; this.fold = a.c; this.progress = Math.max(0, Math.min(1, this.parts.torso.x / finish)); this.ready = true;
+    this.state = ['play', 'dead', 'won'][a.s]; this.hang = a.h && this.attached ? { r: { x: a.h[0], y: a.h[1], tail: true } } : null; this.dodge = a.d; this.fold = a.c; this.progress = Math.max(0, Math.min(1, this.parts.torso.x / finish)); this.ready = true;
   }
 }
 

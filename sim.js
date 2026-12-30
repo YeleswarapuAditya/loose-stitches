@@ -10,7 +10,7 @@ const RIDERS = [
   { id: 'baron', name: 'Baron Suds', special: 'Soap jet', tip: 'Hold jump in the air to shoot forward on suds.', power: 'soap', last: .8, back: 1.6, mass: 4.4, speed: 6.2, torque: 11 },
   { id: 'nan', name: 'Nan Tuck', special: 'Steam lift', tip: 'Hold jump in the air and her iron blows her upward.', power: 'steam', last: 1, back: 1.6, mass: 3.4, speed: 6.4, torque: 10 },
   // Toys below are bought with coins.
-  { id: 'monty', name: 'Monty', special: 'Tail swing', tip: 'Press jump in the air to hook the rafters and swing. Press it again to let go.', cost: 60, power: 'tail', last: 0, back: 3, hop: 7, mass: 2.6, speed: 6.7, torque: 9 },
+  { id: 'monty', name: 'Monty', special: 'Tail swing', tip: 'Press jump in the air to grab the rail overhead and swing. Press it again to let go.', cost: 60, power: 'tail', last: 0, back: 3, hop: 7, mass: 2.6, speed: 6.7, torque: 9 },
   { id: 'dot', name: 'Dot', special: 'Parasol', tip: 'Hold jump on the way down to float.', cost: 150, power: 'float', last: 1.8, back: 1.6, mass: 3, speed: 6.5, torque: 10 },
   { id: 'fluff', name: 'Sir Fluff', special: 'Armour', tip: 'Takes one hit by itself, then mends in 12 seconds. Dye, shredder teeth and falls still get him.', cost: 300, power: 'armour', last: 0, back: 12, hop: 7, mass: 3.4, speed: 6.5, torque: 10.5 },
 ];
@@ -66,6 +66,13 @@ function groundAt(chains, x) {
     prev = p;
   }
   return 0;
+}
+// The steel rail Monty's tail reaches for. It runs overhead along the whole level in straight lengths, RAIL metres above the highest ground nearby.
+const RAIL = 6.9, SPAN = 6;
+function railAt(L, x) {
+  const at = L.rail ||= new Map(), n = Math.floor(x / SPAN), k = x / SPAN - n;
+  const y = i => { let h = at.get(i); if (h === undefined) { h = -Infinity; for (let q = -SPAN; q <= SPAN; q += 1) h = Math.max(h, groundAt(L.top, i * SPAN + q)); at.set(i, h += RAIL); } return h; };
+  return y(n) + (y(n + 1) - y(n)) * k;
 }
 const surface = chains => chains.map(c => c.filter((p, i) => !((i === 0 || i === c.length - 1) && Math.abs(p[1] - (i ? c[i - 1] : c[1])[1]) > 6)));
 
@@ -717,7 +724,7 @@ class Game {
       this.hook(r); this.emit('catch', p.x, p.y + 1.6); return;
     }
   }
-  // Take hold of a thread, or of the rafters by the tail. The catch turns a fall into a swing, without a jerk.
+  // Take hold of a thread, or of the rail by the tail. The catch turns a fall into a swing, without a jerk.
   hook(r) {
     const ch = this.ch, c = ch.getWorldCenter(), l = Math.hypot(c.x - r.x, c.y - r.y), ux = (r.y - c.y) / l, uy = (c.x - r.x) / l, v = ch.getLinearVelocity(), along = v.x * ux + v.y * uy, k = Math.sign(along) * Math.min(this.brisk(r), Math.abs(along) + .5 * (v.length() - Math.abs(along)));
     for (const b of this.connected) b.setLinearVelocity(V(ux * k, uy * k));
@@ -936,7 +943,7 @@ class Game {
       if (press && !flung) this.want = .15; this.want = (this.want || 0) - dt; // a press just before landing, or just after a hop, still counts
       if (this.want > 0 && this.air < .1 && this.cool <= 0) { this.cool = .12; this.jetWait = .25; this.want = 0; this.air = 1; this.rise = true; lift((R.hop || 6.6) * (limp ? .8 : 1)); }
       else if (this.want > 0 && R.power === 'hop' && this.fuel >= 1 && this.cool <= 0) { this.fuel = 0; this.cool = .12; this.want = 0; this.rise = false; lift(6); this.emit('power', ch.getPosition().x, ch.getPosition().y); }
-      else if (this.want > 0 && R.power === 'tail' && this.fuel >= 1 && this.cool <= 0 && !flung && !this.hang) { this.fuel = 0; this.reach(); }
+      else if (this.want > 0 && R.power === 'tail' && this.fuel >= 1 && this.cool <= 0 && !flung && !this.hang) this.reach();
       else if (R.last && I.jump && !press && !I.duck && !ground && this.jetWait < 0 && this.fuel > 0) {
         const v = ch.getLinearVelocity(), push = (x, y) => { this.jet = true; this.fuel = Math.max(0, this.fuel - dt / R.last); for (const b of this.connected) b.applyForce(V(x * b.getMass(), y * b.getMass()), b.getWorldCenter(), true); };
         if (R.power === 'soap') push(v.x < 10 ? 12 : 0, 7); else if (R.power === 'steam') push(3, v.y < 2.5 ? 19 : 8);
@@ -1003,9 +1010,10 @@ class Game {
     if (this.fuel >= 1 || this.jet || !rest && this.R.power !== 'armour') return; this.fuel = Math.min(1, this.fuel + DT / this.R.back);
     if (this.fuel >= 1 && this.R.power === 'armour') { this.armour = true; const p = this.parts.torso.getPosition(); this.emit('mended', p.x, p.y); }
   }
-  // Monty's tail goes up and forward, hooks the rafters and pulls in a little as he swings.
+  // Monty's tail goes up and forward to the rail, or to the hook its runner lets down when the rail is too far up, and pulls in a little as he swings.
   reach() {
-    const p = this.ch.getPosition(), r = { x: p.x + 2.8, y: p.y + 5, len: 0, amp: 0, sp: 1, ph: 0, fray: 1.5, w: 0, gone: 0, tail: true }; r.len = Math.hypot(p.x - r.x, p.y - r.y); r.a = Math.atan2(p.x - r.x, r.y - p.y); this.ropes.push(r); this.hook(r); this.emit('power', p.x, p.y);
+    const p = this.ch.getPosition(), x = p.x + 2.8, y = Math.min(p.y + 5, railAt(this.L, x)); if (y < p.y + 2) return; // thrown up level with the rail: nothing overhead to hold
+    this.fuel = 0; const r = { x, y, len: 0, amp: 0, sp: 1, ph: 0, fray: 1.5, w: 0, gone: 0, tail: true }; r.len = Math.hypot(p.x - r.x, p.y - r.y); r.a = Math.atan2(p.x - r.x, r.y - p.y); this.ropes.push(r); this.hook(r); this.emit('power', p.x, p.y);
   }
   // Pin guns: 'l' shots you jump, 'h' shots you duck.
   shoot(x) {
@@ -1064,5 +1072,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { deal, spare, RIDERS, LEVELS, SOLES, HIP, FOOT, stride, SLIP, LEN, TALL, Game, groundAt, DT, GRAB, GONE };
+root.Sim = { deal, spare, RIDERS, LEVELS, SOLES, HIP, FOOT, stride, SLIP, LEN, TALL, Game, groundAt, railAt, SPAN, DT, GRAB, GONE };
 })(typeof window !== 'undefined' ? window : globalThis);

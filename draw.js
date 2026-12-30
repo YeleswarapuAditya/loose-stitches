@@ -238,13 +238,27 @@ function bottle(g) { // Baron's bath soap
 function iron(g) { // Nan's steam iron, point down
   at(g.parts.torso, () => { c.translate(-.3, -.02); const hull = r => { c.beginPath(); c.moveTo(-.15 - r, .22 + r); c.lineTo(.09 + r, .22 + r); c.lineTo(.09 + r, -.3 - r); c.quadraticCurveTo(-.15 - r, -.2, -.15 - r, .22 + r); c.closePath(); }; c.beginPath(); c.moveTo(-.1, .16); c.bezierCurveTo(-.32, .14, -.32, -.1, -.13, -.08); line(INK, .1); c.beginPath(); c.moveTo(-.1, .16); c.bezierCurveTo(-.32, .14, -.32, -.1, -.13, -.08); line('#8a76dd', .055); hull(.03); fill(INK); hull(0); fill('#6a55c2'); rr(.03, -.3, .07, .54, .02); fill('#dfe5ef'); circ(-.05, .1, .035); fill('#fff'); });
 }
-// Monty's tail curls behind him, and goes up into the rafters when he swings.
+// Monty's tail curls behind him, and goes up to the rail or its hook when he swings.
 function tail(g) {
   const T = g.parts.torso, r = g.hang?.r.tail && g.hang.r, [x, y] = spot(T, -.15, -.24), w = Math.sin(clock * 5) * .06, v = g.attached && g.gait ? g.gait.go : 0; let go;
-  if (r) { const k = Math.min(1, (g.t - g.hang.t) / .08), ex = x + (r.x - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(r.x + .13, r.y, .13, Math.PI, -1.2, true); }; }
+  if (r) { const k = g.hang.t === undefined ? 1 : Math.min(1, (g.t - g.hang.t) / .08), ex = x + (r.x - x) * k, ey = y + (r.y - y) * k; go = () => { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - .5, y + .2, x - .22, y + .75); c.quadraticCurveTo((x + ex) / 2 - .1, (y + ey) / 2 + .2, ex, ey); if (k === 1) c.arc(r.x + .13, r.y, .13, Math.PI, -1.2, true); }; }
   else go = () => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x - .4, y - .22 + v * .2, x - .62, y + .1 + v * .12 + w, x - .5, y + .4 + w); c.quadraticCurveTo(x - .4, y + .6 + w, x - .26, y + .46 + w); };
   c.lineCap = c.lineJoin = 'round'; go(); line(dark(LOOK.monty.skin, .62), .15); go(); line(LOOK.monty.skin, .1); go(); dash('#ff8f3f', .1, .06, .22); c.lineCap = 'butt'; c.lineJoin = 'miter';
-  if (r) { circ(r.x, r.y, .11); fill(INK); circ(r.x, r.y, .06); fill(STEEL2); }
+  if (r) { circ(r.x, r.y, .1); fill(INK); circ(r.x, r.y, .055); fill(STEEL2); }
+}
+// The rail overhead, for levels Monty is in. A runner rolls along above him, and lets its hook down on a cable to wherever his tail takes hold.
+function rail(g, all, x0, x1) {
+  const { railAt, SPAN } = Sim, n0 = Math.floor(x0 / SPAN), n1 = Math.ceil(x1 / SPAN), way = () => { c.beginPath(); for (let n = n0; n <= n1; n++) c.lineTo(n * SPAN, railAt(g.L, n * SPAN)); };
+  for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); seg(x, y, x, y + 16, INK, .13); seg(x, y, x, y + 16, STEEL, .06); }
+  way(); line(INK, .26); way(); line(STEEL, .16); c.save(); c.translate(0, .045); way(); line(STEEL2, .05); c.restore();
+  for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); rr(x - .2, y - .17, .4, .34, .07); fill(INK); rr(x - .14, y - .11, .28, .22, .04); fill(STEEL2); }
+  for (const o of all) {
+    if (o.R.power !== 'tail') continue; const h = o.hang?.r.tail && o.hang.r, p = now(o.attached ? o.ch : o.parts.torso), x = h ? h.x : p.x + 2.8, y = railAt(g.L, x);
+    const low = h ? h.y : y - .55; if (y - low > .3) { seg(x, y, x, low + .1, INK, .13); seg(x, y, x, low + .1, STEEL2, .06); }
+    for (const q of [-.2, .2]) { circ(x + q, railAt(g.L, x + q) + .16, .13); fill(INK); circ(x + q, railAt(g.L, x + q) + .16, .075); fill(STEEL2); }
+    rr(x - .32, y - .2, .64, .24, .07); fill(INK); rr(x - .26, y - .15, .52, .14, .04); fill('#ff8f3f');
+    if (y - low > .3) { c.lineCap = 'round'; for (const [w, col] of [[.16, INK], [.08, STEEL2]]) { c.beginPath(); c.moveTo(x, low + .12); c.arc(x, low - .02, .14, Math.PI / 2, -Math.PI * .85, true); line(col, w); } c.lineCap = 'butt'; }
+  }
 }
 const GEAR = { baron: bottle, nan: iron, monty: tail, dot: parasol };
 
@@ -755,7 +769,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
