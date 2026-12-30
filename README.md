@@ -67,7 +67,7 @@ Level 10 is the way out. Levels 11 to 13 go back in for everybody else:
 - **The shredder** (level 12) pulls the belt back into its teeth, harder on every siren. Slow down beside the three bins to free the toys inside, and the way out opens.
 - **The Head Chief** (level 13) herds you towards locked gates. A gate only gives while the guard's torch holds the Head Chief still.
 
-A gold coin pays 5 the first time and is yours even if you crash. After that it is grey and pays 1 each time, but only if you finish the level, so running at the first coin over and over earns nothing. A new layout of a level doesn't turn its coins gold again. Each level's three marks (beaten, all the coins, in one piece) pay 25 the first time.
+A gold coin is worth 5. Once it has paid out it is grey and worth 1. Coins you pick up ride in a **bag**, and only pay when you bank them or finish the level. Two **coin tins** stand on each level, about a third and two thirds of the way along (`stops` in `sim.js` finds clear ground for them after the tricks are dealt). Duck beside a tin to bank the bag, or carry it past: the tin shuts and the bag is worth half as much again, up to double after both. A crash or a restart loses what is in the bag, and gold coins lost that way are still gold on the next try. A new layout of a level doesn't turn its coins gold again. Each level's three marks (beaten, all the coins, in one piece) pay 25 the first time.
 
 Coins buy toys (prices in the table above) and things in the **Workshop**, the button at the top of the level list:
 

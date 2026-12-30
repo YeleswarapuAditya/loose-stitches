@@ -8,7 +8,7 @@ try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } ca
 // The chosen level is remembered by its key, so new levels can go in anywhere without moving anybody.
 if (save.at) save.level = LEVELS.findIndex(l => l.key === save.at);
 // Coins buy riders, and finishing a level opens the next one. Adding ?preview to the address opens everything, to look around without earning it.
-const PAY = 5, REPEAT = 1, TRICK = 99, peek = /[?&]preview\b/.test(location.search); // A new coin pays 5 straight away and is kept even after a crash. One that has been grabbed before is grey, and pays 1 only if the level is finished.
+const PAY = 5, REPEAT = 1, GROW = .5, TRICK = 99, peek = /[?&]preview\b/.test(location.search); // A new coin is worth 5, and one that has paid out before is grey and worth 1. They ride in the bag until they are banked at a tin or the level is finished, and a crash loses them. A lost new coin is still new on the next try. Each tin passed with coins in the bag adds half their worth again.
 // Which coins of a level have paid out, by their number. All of a level's layouts count as one, so changing a level doesn't fill it up again. The coins that tricks bring along share one number, as they come and go.
 const which = (b, i) => b.extra ? TRICK : i, paidOut = key => new Set(Object.keys(save.got).filter(k => k.replace(/-\d+$/, '') === key).flatMap(k => save.got[k]));
 const mineToRide = i => peek || !RIDERS[i].cost || save.owned.includes(RIDERS[i].id);
@@ -19,9 +19,16 @@ const keep = () => { save.at = LEVELS[save.level]?.key; try { localStorage.setIt
 
 const has = id => save.bought.includes(id), steps = i => has(RIDERS[i].id + '-2') ? 2 : has(RIDERS[i].id + '-1') ? 1 : 0; // how far a toy's power has been worked on
 const outfit = i => Shop.clean(save.wear[RIDERS[i].id]);
-const grey = () => { const had = paidOut(g.L.key); g.buttons.forEach((b, i) => { b.paid = had.has(which(b, i)); }); };
+const grey = () => { const had = paidOut(g.L.key); for (const n of bag.fresh) had.add(n); g.buttons.forEach((b, i) => { b.paid = had.has(which(b, i)); }); };
+let bag = { worth: 0, fresh: [] }; // the coins being carried on this try: what they were worth when picked up, and which of them were new
+const grownBy = n => Math.floor(bag.worth * (1 + GROW * n)), inBag = () => grownBy(g.grown);
+// Pays out the bag and empties it. The game has already set its own count back by the time a tin tells us, so n is how far the coins had grown.
+function pocket(n) {
+  const pay = grownBy(n); if (!pay) return 0; if (bag.fresh.length) (save.got[g.L.id] ||= []).push(...bag.fresh);
+  save.coins += pay; earned += pay; bag = { worth: 0, fresh: [] }; keep(); return pay;
+}
 let kick = { x: 0, y: 0, by: 0, t: 9 }; // the jolt of the last hit
-let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, owed = 0, look = -1, bench = null, pickup = null, trying = null; // bench: the workshop's open page, pickup: what is picked there, trying: something being tried on. look: a rider being looked at in the menu but not owned yet
+let g, mode = 'title', touch = matchMedia('(pointer: coarse)').matches, W, H, dpr, shake = 0, slowT = 9, slowBy = 0, slowFor = 1, tip = 0, tipV = 0, lastV = 0, hush = false, typing = false, open = 1, diedAt = 0, squash = 0, spring = 0, flying = 0, still = 0, acc = 0, last = 0, cardAt = 0, earned = 0, look = -1, bench = null, pickup = null, trying = null; // bench: the workshop's open page, pickup: what is picked there, trying: something being tried on. look: a rider being looked at in the menu but not owned yet
 const cam = { x: 0, y: 1, z: 60, ox: 0, oy: 0, sx: 0, sy: 0, back: 0 };
 
 /* ---------- Sound ---------- */
@@ -83,9 +90,14 @@ const cheer = e => { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, 'sq
 const react = {
   button(e) {
     const b = g.buttons[e.i], n = which(b, e.i), spent = b.paid;
-    if (mode !== 'title' && mode !== 'replay' && !paidOut(g.L.key).has(n)) { (save.got[g.L.id] ||= []).push(n); save.coins += PAY; earned += PAY; keep(); grey(); Draw.shout(e.x, e.y + .9, '+' + PAY); }
-    if (spent) { if (mode !== 'title' && mode !== 'replay') owed += REPEAT; tone(520, 520, .09, 'triangle', .14); if (mode === 'play') bump($('got').parentElement); return; }
+    if (mode !== 'title' && mode !== 'replay' && g.state !== 'dead') { if (!spent) bag.fresh.push(n); bag.worth += spent ? REPEAT : PAY; coinsTill = g.t + 2; grey(); }
+    if (spent) { tone(520, 520, .09, 'triangle', .14); if (mode === 'play') bump($('got').parentElement); return; }
     const f = 660 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.max(0, Math.min(8, g.got - 1))] / 12); tone(f, f, .14, 'triangle', .3); tone(f * 1.5, f * 1.5, .3, 'triangle', .24, .07); Draw.ring(e.x, e.y, '#ffc21a'); if (mode === 'play') bump($('got').parentElement); Draw.spray('scrap', e.x, e.y, 6, { v: 3, r: .07, life: .7, cols: ['#ffc21a', '#fff'] }); },
+  banked(e) {
+    [660, 880, 1100, 1320].forEach((f, i) => tone(f, f, .12, 'triangle', .24, i * .05)); hiss(.12, 3400, .3); Draw.ring(e.x, e.y + .8, '#ffc21a'); Draw.spray('scrap', e.x, e.y + 1, 14, { v: 3.4, vy: 3, r: .09, life: .9, cols: ['#ffc21a', '#fff'] });
+    if (mode === 'title' || mode === 'replay') return; const n = pocket(e.grown); Draw.shout(e.x, e.y + 2.6, `${n} banked`); taught(); coinsTill = 0;
+  },
+  risked(e) { hiss(.08, 1600, .4); tone(180, 90, .12, 'square', .1); if (mode === 'title' || mode === 'replay') return; tone(440, 660, .2, 'triangle', .2, .08); taught(); Draw.shout(e.x, e.y + 2.6, `Bag \u00d7${1 + GROW * g.grown}`); coinsTill = g.t + 2.5; },
   // Seams that go together make one big rip, however many there are
   rip(e) { if (e.dyed) { hiss(.5, 3600, .5, .5); return; } const n = g.events.filter(q => q.type === 'rip' && !q.dyed).length; if (!(g.t - torn < .16 && g.t >= torn)) { torn = g.t; const k = Math.min(1, (n - 1) / 3); hiss(.28 + .14 * k, 2200 - 700 * k, .7 + .35 * k, .8); tone(300 - 90 * k, 90 - 35 * k, .2 + .12 * k, 'sawtooth', .12 + .08 * k); } if (g.state !== 'dead') smack(.6); Draw.spray('fluff', e.x, e.y, 11, { v: 4, vy: 2, r: .13, life: 6 }); if (g.state !== 'dead') slowdown(.3, .22); shake = Math.max(shake, .5); },
   burst(e) { hiss(.5, 1200, .9, .6); tone(150, 40, .35, 'sine', .5); Draw.spray('fluff', e.x, e.y, 26, { v: 6, vy: 2, r: .15, life: 7 }); shake = .8; },
@@ -138,7 +150,7 @@ const react = {
   dead(e) { diedAt = performance.now(); if (e.why === 'dye') { cardAt = 1; hiss(1.2, 4200, .5, .5); tone(300, 60, 1, 'sine', .22); shake = Math.max(shake, .2); return; } if (e.why === 'caught') { cardAt = .75; tone(900, 260, .24, 'triangle', .16); return; } slowdown(.35, .4); cardAt = g.why === 'fell' ? .3 : .75; shake = g.why !== 'fell' && smack(1) ? .3 : Math.max(shake, .7); tone(400, 80, .4, 'sawtooth', .12); tone(110, 38, .22, 'sine', .4); },
   clamp() { tone(210, 90, .12, 'square', .3); hiss(.1, 3200, .5); tone(110, 150, 1.4, 'sawtooth', .05); tone(150, 330, .9, 'sawtooth', .06, 1.4); shake = Math.max(shake, .25); },
   gloat(e) { cheer(e); if (mode === 'play' && !Race.room) hoax(true); }, cross(e) { tone(500, 900, .12, 'square', .16); tone(900, 420, .16, 'square', .16, .12); Draw.spray('scrap', e.x, e.y + 1.6, 10, { v: 3, vy: 1, r: .08, life: 1.2, cols: SCRAPS }); },
-  won(e) { cardAt = 1.1; cheer(e); },
+  won(e) { cardAt = 1.1; cheer(e); if (mode !== 'title' && mode !== 'replay') pocket(g.grown); },
 };
 
 // Which way the last hit pushed, as [x, y] with y up, or null if nothing says. A press knocks you down, a blade knocks you away from its middle, and running into something throws you back.
@@ -174,7 +186,10 @@ function notice() {
 }
 let lesson = {}; // which signs this try has. Settled at the start, so none vanish while you run past.
 function learn(k) { if (mode === 'play' && g.state === 'play' && !waiting() && MOVES.includes(k) && !knows(k)) { save.used[k] = (save.used[k] || 0) + 1; keep(); } }
-function teach() { met = new Set(); lesson = { plain: !novice() }; for (const k in SIGNS) lesson[k] = save.help || k === 'key' || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
+function teach() { met = new Set(); lesson = { plain: !novice(), tin: save.help || (save.signs.tin || 0) < OFTEN }; for (const k in SIGNS) lesson[k] = save.help || k === 'key' || (MOVES.includes(k) ? !knows(k) : (save.signs[signKey(k)] || 0) < OFTEN); document.body.classList.toggle('plain', !save.help); }
+// What a coin tin is for is written out in full beside it until the player has used or passed one three times.
+function taught() { if ((save.signs.tin || 0) < OFTEN) { save.signs.tin = (save.signs.tin || 0) + 1; keep(); } }
+const tinText = () => mode === 'play' || mode === 'pause' ? bag.worth ? lesson.tin ? [`Duck to bank ${inBag()} coins`, `or risk them to make it ${grownBy(g.grown + 1)}`] : [`Bank ${inBag()}`] : null : null;
 function help() { save.help = !save.help; keep(); teach(); labels(); }
 
 /* ---------- Starting and finishing ---------- */
@@ -195,7 +210,7 @@ const timed = i => LEVELS[i].id + '0', best = i => { const now = save.best[timed
 let ghost = null, pen = new Best.Pen();
 const summon = () => { ghost = save.ghost && (mode === 'play' || mode === 'pause') && !Race.room ? Best.get(timed(save.level), g.L) : null; };
 let sore = 0; // where the last try ended, if it was on this level. The next hand of tricks takes an interest in it.
-function load() { earned = owed = 0; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); const who = mode === 'menu' && look >= 0 ? look : save.rider, R = Race.room ? RIDERS[who] : Shop.boosted(RIDERS[who], steps(who)); g = new Game(save.level, who, seed, spot, R); g.wear = mode === 'menu' && trying ? { ...outfit(who), ...trying } : outfit(who); g.regrow = Race.room ? 3 : 0; grey(); tape = new Replay.Tape(save.level, save.rider, seed, spot, R, g.wear); cue = reel = null; pen = new Best.Pen(); summon(); hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
+function load() { earned = 0; bag = { worth: 0, fresh: [] }; const spot = mode === 'play' && !Race.room ? sore : 0, seed = mode !== 'play' ? 0 : Race.room ? Race.seed(life) : 1 + Math.floor(Math.random() * 2e9); const who = mode === 'menu' && look >= 0 ? look : save.rider, R = Race.room ? RIDERS[who] : Shop.boosted(RIDERS[who], steps(who)); g = new Game(save.level, who, seed, spot, R); g.wear = mode === 'menu' && trying ? { ...outfit(who), ...trying } : outfit(who); g.regrow = Race.room ? 3 : 0; grey(); tape = new Replay.Tape(save.level, save.rider, seed, spot, R, g.wear); cue = reel = null; pen = new Best.Pen(); summon(); hoax(false); seen = 0; coinsTill = 0; teach(); settle(); skyline(); }
 function settle() { Draw.clear(); acc = shake = still = cardAt = squash = spring = flying = tip = tipV = lastV = 0; torn = -9; slowT = 9; kick.by = 0; snap(true); open = calm || bench ? 1 : 0; }
 const skyline = () => { $('tint').content = Draw.theme(g.L).sky[0]; }; // colours the bars around the page in Safari
 const SCREENS = ['title', 'how', 'join', 'sync', 'menu', 'hud', 'band', 'replay', 'skip'];
@@ -204,7 +219,7 @@ const show = (...on) => { SCREENS.forEach(k => { $(k).hidden = !on.includes(k); 
 function bank() { const id = g.L.id, at = Math.min(99, Math.max(0, Math.round(g.parts.torso.getPosition().x / g.L.finish * 100))), far = save.far[id] || 0; save.far[id] = Math.max(far, at); keep(); return { at, far }; }
 const skip = () => mode === 'play' && g.state === 'dead' && $('band').hidden && performance.now() - diedAt > 250; // a fresh press after dying goes straight to the next try
 // The opening scene, before the very first run of the first level. Any key or tap skips it, and it can be watched again from How to play.
-function intro() { leaveRace(); mode = 'intro'; save.level = 0; earned = 0; cue = reel = null; g = new Game(0, save.rider); new Draw.Film(g); settle(); skyline(); release(); document.activeElement?.blur(); show('skip'); film(0); filmed = performance.now(); }
+function intro() { leaveRace(); mode = 'intro'; save.level = 0; earned = 0; bag = { worth: 0, fresh: [] }; cue = reel = null; g = new Game(0, save.rider); new Draw.Film(g); settle(); skyline(); release(); document.activeElement?.blur(); show('skip'); film(0); filmed = performance.now(); }
 let filmed = 0; const mix = (a, b, k) => a + (b - a) * k;
 const ACTS = {
   stitch: e => { react.stitch(e); shake = .12; }, done: e => { Draw.shout(e.x + 2.2, e.y, 'Finished!'); Draw.ring(e.x, e.y - 1.6, '#ffffff'); tone(1560, 1560, .5, 'triangle', .16); }, belt: () => { tone(90, 130, 1.1, 'sawtooth', .1); hiss(1, 500, .2); },
@@ -287,12 +302,11 @@ function chalk(i, { all, whole, t }) {
 const FATE = { press: 'Pressed flat', slam: 'Pressed flat', curtain: 'Pinned', pins: 'Pinned', bolt: 'Shot down', cutter: 'Cut to pieces', shears: 'Snipped', needle: 'Needled', fell: 'Dropped a stitch', chased: 'Chewed up', dye: 'Dissolved', drip: 'Dissolved', spool: 'Flattened', stitcher: 'Finished for good', guard: 'Sent back to the factory', watch: 'Sent back to the factory', stamp: 'Rejected', sealer: 'Vacuum packed', chief: 'Perfected', castoff: 'Used for parts', shredder: 'Shredded', swat: 'Took the bait' };
 // What this try earned, and whether that is enough for a new rider
 function purse() {
-  const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins), lost = g.state !== 'won' && owed ? ` ${many(owed, 'grey coin', 'grey coins')} lost.` : '';
-  return (earned ? ` You ${g.state === 'won' ? 'earned' : 'keep'} ${many(earned, 'coin', 'coins')}${next ? `, enough to unlock ${next.name}` : ''}.` : '') + lost;
+  const next = RIDERS.find((r, i) => !mineToRide(i) && r.cost <= save.coins), lost = g.state === 'dead' && bag.worth ? ` ${many(inBag(), 'coin', 'coins')} lost with you.` : '';
+  return (earned ? ` You ${g.state === 'won' ? 'earned' : 'banked'} ${many(earned, 'coin', 'coins')}${next ? `, enough to unlock ${next.name}` : ''}.` : '') + lost;
 }
 function finish() {
   if (Race.room && g.state === 'dead') return play();
-  if (g.state === 'won' && owed) { save.coins += owed; earned += owed; owed = 0; keep(); }
   if (tape.ok && !Race.room) cue = new Replay.Reel(tape, g.state === 'dead' ? 5 : 0);
   const id = g.L.id;
   if (g.state === 'dead') {
@@ -646,7 +660,7 @@ const words = (id, v) => put($(id), 'words', v, (e, v) => { e.textContent = v; }
 function hud() {
   hide('stuck', still < 2); if (still >= 2) words('stuck', `Stuck? Restart${touch ? '' : ' (R)'}`);
   hide('clock', !Race.room?.running); if (Race.room?.running) words('clock', clock(Math.min(Race.room.stop - Race.room.go, Race.room.stop - performance.now())));
-  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); words('got', `${seen} of ${g.L.nButtons}`);
+  if (g.got > seen) { seen = g.got; coinsTill = g.t + 2; } $('coins').classList.toggle('on', g.t < coinsTill); words('got', `${seen} of ${g.L.nButtons}`); words('bag', bag.worth ? `${inBag()} in the bag` : '');
   hide('moves', !save.help && (lesson.plain || g.t > 20 || g.state !== 'play')); if (!$('moves').hidden) for (const m of $('moves').children) m.classList.toggle('done', !save.help && knows(m.dataset.k));
   const way = $('way'), bar = way.firstElementChild, me = way.lastElementChild, col = mine()?.col || ''; paintIt(bar, col); paintIt(me, col);
   const rivals = Race.room ? Race.ghosts : ghost ? [ghost] : []; for (const o of rivals) { if (!o.dot?.isConnected) { o.dot = document.createElement('b'); o.dot.style.background = o.who.col; way.insertBefore(o.dot, me); } far(o.dot, 'left', o.progress); }
@@ -671,7 +685,7 @@ function rolling() {
   if (!rollG || ac.currentTime - rolled < .04) return; rolled = ac.currentTime; const v = g.ch.getLinearVelocity().length(), on = mode === 'play' && g.attached && g.state === 'play', t = ac.currentTime;
   rollF.frequency.setTargetAtTime(g.grounded ? 160 + v * 38 : 500 + v * 40, t, .05); rollG.gain.setTargetAtTime(!on ? 0 : g.grounded ? Math.min(.07, v * .006) : Math.min(.05, v * .003), t, .04);
 }
-function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null, mode === 'play' || mode === 'pause' ? ghost : null); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') words('rclock', g.time.toFixed(1)); }
+function render() { Draw.frame(ctx, g, W, H, dpr, cam, Math.min(1, acc / DT), k => mode !== 'play' && mode !== 'pause' || !lesson[k] ? null : SIGNS[k]?.(g.R), mode === 'menu' || mode === 'title' ? [] : Race.ghosts.filter(o => o.ready), mode === 'play' || mode === 'pause' ? mine() : null, mode === 'play' || mode === 'pause' ? ghost : null, tinText()); if (mode === 'play') gauges(); if (open < 1) Draw.iris(ctx, open, cam.ox, cam.oy - 20, W, H, dpr, g.L); if (mode === 'play' || mode === 'pause') hud(); if (mode === 'replay') words('rclock', g.time.toFixed(1)); }
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); keepUp(t - last); last = t; advance(dt); render(); rolling(); music(); requestAnimationFrame(loop); }
 
 Best.tidy(LEVELS.map((l, i) => timed(i))); size(); demo(); labels(); requestAnimationFrame(loop);

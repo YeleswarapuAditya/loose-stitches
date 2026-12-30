@@ -272,6 +272,27 @@ function spare(L) {
   return out;
 }
 
+// Two places in each level to bank the coins picked up so far, about a third and two thirds of the way along, on clear ground and with a coin or two before the first.
+// They are found after the tricks are dealt, so they never stand in the way of one, and nothing about them touches the physics.
+function stops(D) {
+  if (Object.hasOwn(D, 'stops')) return D.stops; const busy = [];
+  for (const i of D.items) {
+    if (['chaser', 'fan', 'belt'].includes(i.type) && !(i.type === 'fan' && (i.ay < 0 || i.vent || i.ax < 0))) { if (i.type !== 'chaser') busy.push([i.x - 1, i.x + i.w + 1]); continue; }
+    if (i.type === 'spring' || i.type === 'boost') busy.push([i.x - 2, i.x + (i.type === 'boost' ? 30 : 10)]); // they carry you past before you could duck
+    const soft = ['sign', 'notice', 'button', 'finish'].includes(i.type), m = soft ? 1.6 : { watch: 5, bait: 3.4, swing: 4, shears: 5, gun: 2, decoy: 9, creep: 5 }[i.type] || 2.6;
+    busy.push([i.x - (i.type === 'gun' ? 13 : m), i.x + (['press', 'slam', 'tile', 'lift'].includes(i.type) ? 0 : (i.w || 0) + (i.run || 0)) + m]);
+  }
+  for (const c of D.top) { busy.push([c[0][0] - 9, c[0][0] + 2.5], [c[c.length - 1][0] - 3.5, c[c.length - 1][0] + 1]); for (let k = 0; k < c.length - 1; k++) if (Math.abs(c[k][1] - c[k + 1][1]) > .02) busy.push([c[k][0] - 1, c[k + 1][0] + 1]); }
+  const free = x => x > 20 && x < D.finish - 12 && D.top.some(c => x > c[0][0] && x < c[c.length - 1][0]) && !busy.some(([a, b]) => x > a && x < b);
+  const coins = D.items.filter(i => i.type === 'button' && !i.extra).map(i => i.x).sort((a, b) => a - b), out = [];
+  for (const [n, k] of [.36, .7].entries()) {
+    const lo = n ? Math.max(out[0]?.x + 30 || 0, D.finish * .52) : coins[1] || 0, hi = D.finish * (n ? .88 : .52); let best = null;
+    for (let x = lo + .5; x < hi; x += .5) if (free(x) && (best === null || Math.abs(x - D.finish * k) < Math.abs(best - D.finish * k))) best = x;
+    if (best !== null) out.push({ x: best, y: groundAt(D.top, best) });
+  }
+  return D.stops = out;
+}
+
 /* ---------- World ---------- */
 const LEN = { ua: .34, la: .34, ul: .4, ll: .42 };
 const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
@@ -312,6 +333,7 @@ class Game {
       const n = Math.max(i.normalImpulses[0] || 0, i.normalImpulses[1] || 0);
       if (n > .3) this.q.push([c.getFixtureA().getBody(), c.getFixtureB().getBody(), n]);
     });
+    this.stops = stops(this.L).map(s => ({ ...s, hold: 0, done: '' })); this.bag = this.grown = 0; // bag: coins picked up since the last banking. grown: how many stops they have been carried past
     this.save();
   }
   emit(type, x, y, o) { this.events.push({ type, x, y, ...o }); }
@@ -1014,7 +1036,15 @@ class Game {
     if (!this.attached || this.t - (this.spun ?? -9) > .25) for (const b of Object.values(this.parts)) if (b.j && b.u.kind !== 'torso' && b.j.getReactionForce(1 / dt).length() > 700) this.sever(b);
 
     const hp = this.parts.head.getPosition();
-    for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; if (!b.extra) this.got++; this.emit('button', b.x, b.y, { i }); }
+    for (const [i, b] of this.buttons.entries()) if (!b.got && this.state !== 'dead' && (Math.hypot(tp.x - b.x, tp.y + .4 - b.y) < 1.15 || Math.hypot(hp.x - b.x, hp.y - b.y) < .75)) { b.got = true; if (!b.extra) this.got++; if (this.state === 'play') this.bag++; this.emit('button', b.x, b.y, { i }); }
+    // Duck beside a tin to bank the bag. Carry it past instead and the tin shuts, but what is in the bag grows.
+    if (this.state === 'play') for (const s of this.stops) if (!s.done) {
+      if (!this.bag) { s.due = false; s.hold = 0; continue; } // coins found beyond a tin were never carried past it
+      s.hold = I.duck && Math.abs(tp.x - s.x) < 1.7 && Math.abs(tp.y - s.y) < 2.4 ? s.hold + dt : 0;
+      if (s.hold > .15) { s.done = 'banked'; s.at = this.t; this.emit('banked', s.x, s.y, { grown: this.grown }); this.bag = this.grown = 0; }
+      else if (tp.x <= s.x + 2.2) s.due = true;
+      else if (s.due) { s.done = 'shut'; s.at = this.t; this.grown++; this.emit('risked', s.x, s.y); }
+    }
     if (this.key && !this.key.got && this.state === 'play' && Math.min(Math.hypot(tp.x - this.key.x, tp.y + .4 - this.key.y), Math.hypot(hp.x - this.key.x, hp.y - this.key.y)) < 1.4) { this.key.got = true; this.gate.setActive(false); this.gate.u.open = this.t; this.emit('key', this.key.x, this.key.y); }
     const p = T.getPosition();
     if (this.chaser) { // It leaps for anyone above it and swoops on anyone below it in a gap, so there is no way behind. But it has to get there first.
@@ -1117,5 +1147,5 @@ class Game {
     if (dv > T0) this.hurt(a, (dv - T0) * (u.kind === 'head' ? 9 : 7));
   }
 }
-root.Sim = { deal, spare, RIDERS, LEVELS, SOLES, HIP, FOOT, stride, SLIP, LEN, TALL, Game, groundAt, railAt, SPAN, DT, GRAB, GONE };
+root.Sim = { deal, spare, stops, RIDERS, LEVELS, SOLES, HIP, FOOT, stride, SLIP, LEN, TALL, Game, groundAt, railAt, SPAN, DT, GRAB, GONE };
 })(typeof window !== 'undefined' ? window : globalThis);
