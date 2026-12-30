@@ -232,7 +232,7 @@ function pause() {
 }
 
 // Behind the title, recorded runs of Hem Lane play themselves. One letter is a fifth of a second of input.
-const RUNS = [[1, 'gggggjdjgkggggggggjgdjjcjjjjjejjgjjbjjgjjjjjcjjjjjjjcjjjjjjbjebjjjgdegggjjjjjjjjjdcjjbjjjgejjjjjdjjjgjjjjbjjjjjjjkjjjjjjjjbjjjjjjgggcggggggddbjjgggjjbgjjgjggdddgggcgcxbgjgdjggjggggjgjggggdggjejgdbbgbbbggggdgcggjgjgjjggggggggbjgggxgggbbbbbbbbbgggggggdxkgggggggjcgjgcggjjjdddgggggjgjgjjggggbggbxbbbgggkgdgggjggjggggggggggbjgggjjjbjjjggegc'], [0, 'gggggggckggkgkgggggdgggggjbggggggdddddjjjgbdbgbbgbbbgbggggggegggggggggddddkjgggggjggxdggjjgbgjgggggggjggekggbgjgjgggbkbbgcggggdggbbbggxgggggdggddddbgdbcgbgjggdgxgggggbbbbbbggcgxbjbdbbgggggggggggbggdjjggggggdgjgddddggggjgggggjjgjgggggggxgbcggegggddjjgggggbgggggggggcgdgjcgjgdgggggddgg']];
+const RUNS = [[1, 'ggggcggbgggggggggggggggbjjgjggggggcbdddjjggbbbbbcggxggggggggdddgggggxbbggjjjcjggdjbgggcjgggdbgjbgggjbbgggggggxggggddkggbcjbbbjggjggggggggggbxbbbggggggggggjgggjjjggjgjgjjjjddddggggjjggggjgjcjjgggbxgbgbjbbbggggggggkggjgcjbjjgjgggkgcjjgjggggdgdcjjjjgggj'], [0, 'egggjggkgggggbggbgjgggggggggggjdggggjdcgddjjjjggdgbbbbgbgggggcggggggggggdddggjggdggggxbkgggdjjjgggjcggggcggjgdgggbjggbbgebgggbggbebgbgegbdbbbbbgbbgggbgggbgbbkgbggebbcgggggbgbgdggggggggggggggdddddbggbggbggbbccccgbcggggbxgbbbbbgbgggggxgggbbbgbbbbggxbbjbbbbbbgbxxggjggggggggcggggdjjgggggggjkdddgdjggbgggbgkgdjjggjggcggbcbggggxgbgggdbgdggggjjjggggcgggggdgbjgggcjcjgggggggggggg']];
 const PUSH = { g: ['go'], c: [], b: ['back'], j: ['go', 'jump'], d: ['go', 'duck'], x: ['go', 'dodge'], e: ['duck'], R: ['go', 'right'], L: ['go', 'left'], k: ['back', 'duck'] };
 let run = -1, beat = 0;
 function demo() { run = (run + 1) % RUNS.length; beat = 0; cue = reel = null; g = new Game(0, RUNS[run][0]); settle(); skyline(); }
@@ -586,7 +586,7 @@ function move(dt) {
   if (dt > 0) { const vx = g.ch.getLinearVelocity().x, push = g.attached && g.grounded ? Math.max(-14, Math.min(14, (vx - lastV) / dt)) : 0; lastV = vx; tipV += ((push * .0055 - tip) * 130 - tipV * 15) * dt; tip += tipV * dt; g.tilt = calm ? 0 : tip; }
   Draw.tick(dt, g); shake = Math.max(0, shake - dt * 1.6);
   if (cardAt > 0 && mode === 'play') { cardAt -= real; if (cardAt <= 0) finish(); }
-  if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 70)) demo();
+  if (mode === 'title' && ((g.state !== 'play' && g.t > g.endT + 2.5) || g.t > 80)) demo();
   still = mode === 'play' && g.state === 'play' && g.started && g.input.go && Math.abs(g.parts.torso.getLinearVelocity().x) < .5 ? still + dt : 0;
   snap(false, dt);
 }
