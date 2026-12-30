@@ -2,7 +2,7 @@
 // The player who opened the race (seat 0) is in charge of the start, the clock and the result, and passes everyone's position on.
 {
 const { RIDERS, LEVELS } = Sim;
-const VERSION = 25, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
+const VERSION = 26, SEATS = 4, ROUND = 180, LEAD = 3.5, BEAT = 2000, LOST = 15000, PREFIX = 'loose-stitches-race-';
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'; // no vowels, so a code never spells anything
 const PLAYERS = [{ name: 'Blue', col: '#2f6fe4' }, { name: 'Purple', col: '#8b4fd0' }, { name: 'Orange', col: '#e8701a' }, { name: 'Pink', col: '#d9488f' }];
 const PARTS = ['torso', 'head', 'uaF', 'laF', 'ulF', 'llF', 'uaB', 'laB', 'ulB', 'llB'];
@@ -161,10 +161,11 @@ class Ghost {
     this.lag = Math.min(this.lag + .2, late); this.got.push(m); if (this.got.length > 30) this.got.shift();
   }
   get nabbed() { return this.heldAt ? (performance.now() - this.heldAt) / 1000 : -1; }
+  // Turning round is a flip and going behind the wall is a hop, so neither is ever a glide
   tick(finish) {
     if (!this.got.length) return; const t = performance.now() - this.lag - 100, q = this.got;
     while (q.length > 1 && q[1].t <= t) q.shift();
-    const a = q[0], b = q[1] && q[1].l === a.l && !((q[1].f ^ a.f) & 32768) ? q[1] : a, k = b === a ? 0 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
+    const a = q[0], b = q[1] && q[1].l === a.l && !((q[1].f ^ a.f) & 32768) && Math.abs(q[1].at[1] - a.at[1]) < 20 ? q[1] : a, k = b === a ? 0 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
     this.all.forEach((o, i) => { const v = j => a.at[i * 3 + j] + (b.at[i * 3 + j] - a.at[i * 3 + j]) * k; o.px = o.x = v(0); o.py = o.y = v(1); o.pa = v(2); });
     PARTS.forEach((p, i) => { this.parts[p].u.torn = !!(a.f & 1 << i); }); this.parts.torso.u.burst = !!(a.f & 1024); this.attached = !!(a.f & 2048); this.grounded = !!(a.f & 4096); this.heldAt = a.f & 8192 ? this.heldAt || performance.now() : 0;
     this.state = ['play', 'dead', 'won'][a.s]; this.hang = a.h && this.attached ? { r: { x: a.h[0], y: a.h[1], tail: true } } : null; this.jet = !!(a.f & 16384); this.dir = a.f & 32768 ? -1 : 1; this.dodge = a.d; this.fold = a.c; this.progress = Math.max(0, Math.min(1, this.parts.torso.x / finish)); this.ready = true;

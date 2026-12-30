@@ -114,6 +114,9 @@ const react = {
   touchdown(e) { const d = Math.abs(e.x - g.parts.torso.getPosition().x); for (const k of [-1, 1]) Draw.spray('dust', e.x + k, e.y + .1, 6, { v: 1.2, vx: k * 2.6, vy: .6, r: .13, life: .6, cols: [Draw.theme(g.L).stitch] }); if (d < 14 && !calm) { shake = Math.max(shake, .25 * (1 - d / 14)); tone(80, 38, .22, 'sine', .4 * (1 - d / 14)); } }, // the chaser lands
   sidestep(e) { const d = Math.abs(e.x - g.parts.torso.getPosition().x); if (d < 14) hiss(.3, 700, .3 * (1 - d / 14), .6); }, // a villain slips through something
   zip(e) { hiss(.08, 3000, .15); Draw.streak(e.x - 1, e.y + Math.random() * 1.8, 2, '#d6f7e9'); },
+  // Through the loose seam, and out again further on. The view goes along, so it is one move and not a jump.
+  seam(e) { cam.y += e.dy; Draw.clear(); hiss(.35, 2400, .7, .7); tone(520, 130, .35, 'triangle', .28); tone(62, 74, 1.6, 'sawtooth', .1); Draw.spray('scrap', e.x, e.y + .6, 14, { v: 4, r: .08, life: .8, cols: [Draw.theme(g.L).stitch, '#fff'] }); shake = Math.max(shake, .3); if (mode === 'play') { const k = seamKey(save.level); if (!save.signs[k]) { save.signs[k] = 1; keep(); } } },
+  unseam(e) { cam.y += e.dy; Draw.clear(); hiss(.3, 3000, .7, .7); [392, 587, 784].forEach((f, i) => tone(f, f, .16, 'triangle', .24, i * .07)); Draw.spray('scrap', e.x, e.y + .8, 18, { v: 5, vx: 3, r: .08, life: 1, cols: [Draw.theme(g.L).stitch, '#fff'] }); },
   power(e) { // Pip's second jump pops off a puff, Monty's tail cracks like a whip
     if (g.R.power === 'tail') { hiss(.09, 2600, .35); tone(520, 900, .14, 'triangle', .2); } else { tone(420, 1050, .16, 'triangle', .24); Draw.ring(e.x, e.y - .1, '#ffffff'); Draw.spray('fluff', e.x, e.y - .1, 5, { v: 1.6, vy: -2, r: .08, life: .7 }); }
   },
@@ -177,6 +180,7 @@ const MOVES = ['go', 'jump', 'duck', 'dodge'], OFTEN = 3;
 if (!save.used) { const seen = Object.values(save.tries).reduce((a, n) => a + n, 0) >= 10; save.used = Object.fromEntries(MOVES.map(k => [k, seen ? OFTEN : 0])); }
 const knows = k => (save.used[k] || 0) >= OFTEN, novice = () => save.help || !MOVES.every(knows);
 // Which key opens a gate is an instruction, not a hint, so that sign always stands. Signs about traps and villains go once the player has ridden up to them on three tries. Counting tries of the level instead would hide a villain's sign before most players ever got that far.
+const seamKey = i => `${LEVELS[i].key}:seam`; // whether the way behind the wall has been found. Kept with the signs, so it reaches a player's other devices too.
 const signKey = k => `${LEVELS[save.level].key}:${k}`;
 if (!save.signs) { save.signs = {}; LEVELS.forEach((l, i) => { if (beaten(i)) for (const s of l.items) if (s.type === 'sign') save.signs[`${l.key}:${s.key}`] = OFTEN; }); }
 let met = new Set(); // signs reached on this try
@@ -428,7 +432,7 @@ function about() {
   if (asked === null) return tell(`Level ${save.level + 1}`, `Playing as ${r.name}. ${touch ? 'Tap' : 'Click'} a level or a toy to see more.`);
   if (peeking()) return tell(`Level ${asked + 1} is locked`, `Beat level ${asked} to open it.`);
   const l = LEVELS[save.level], b = best(save.level), n = save.tries[l.id] || 0, count = `${n} ${n === 1 ? 'try' : 'tries'}`;
-  tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'}${b.t ? ` in ${b.t.toFixed(1)} seconds` : ''}${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}`);
+  tell(l.name, `${l.blurb}. ${b ? `${b.all && b.whole ? 'Perfect' : 'Beaten'}${b.t ? ` in ${b.t.toFixed(1)} seconds` : ''}${n ? `, ${count}` : ''}.` : n ? `Not beaten yet after ${count}.` : 'Not tried yet.'}${save.signs[seamKey(save.level)] ? ' Loose seam found.' : ''}`);
 }
 $('riders').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.r; asked = 'rider';

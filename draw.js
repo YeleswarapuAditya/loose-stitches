@@ -48,18 +48,21 @@ const THEMES = {
   // The Uprising: the showroom, where the finished ones stand
   uprising: { ...base, sky: ['#27345f', '#4b5c94', '#8f9fcb'], paper: 'dots', window: ['#c7d2f2', '#ffffff'], soil: ['#d9d2c6', '#8d8597'], band: '#bcb4b4', stone: '#fffaf0', edge: '#ffffff', light: '#ffffff', shiny: true, stitch: '#8b93b8', wood: ['#e7dccb', '#b9a894'], metal: '#3c4774', threads: ['#e9d8c0', '#8ba3d8', '#c9a5b8', '#9fb7a8', '#b7a5d6'],
     land: shelf('#5d6aa0', '#4a568a', '#8290c2', ['boxed', 'boxed', 'books'], ['boxed', 'form', 'boxed']) },
+  // Behind the wall: bare boards and the back of the cloth
+  lining: { ...base, sky: ['#1a120e', '#2a1c14', '#38271b'], paper: 'stripes', soil: ['#7a5638', '#3d2a1c'], band: '#634429', stone: '#7a5a40', edge: '#a07850', light: '#d9b98c', stitch: '#e6cfa8', wood: ['#5a3f2b', '#3a281b'], metal: '#1f1712', threads: ['#8a6f58', '#6f7a86', '#94806a', '#7a6478', '#6a7d70'],
+    land: shelf('#33231a', '#271a13', '#1d140f', ['sack', 'crate', 'spool'], ['sack', 'yarn', 'crate']) },
 };
 // The whole escape happens on the night shift, so every room is lit by the moon and whatever the guards carry. Morning only comes to the windows of the last level. Rooms are picked in their daytime colours above and turned to night here.
 // Walls and shelves sink the most. The track stays lighter than what's behind it, and its edge hardly changes, so the way ahead is always clear.
 const mix = (hex, to, k, dim = 1) => '#' + [1, 3, 5].map(i => Math.round((parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(to.slice(i, i + 2), 16) * k) * dim).toString(16).padStart(2, '0')).join('');
 const NIGHT = '#1d2f66', tint = (v, ...a) => Array.isArray(v) ? v.map(q => mix(q, NIGHT, ...a)) : mix(v, NIGHT, ...a);
-for (const [key, T] of Object.entries(THEMES)) if (!['bobbin', 'blackout', 'vents'].includes(key)) Object.assign(T, {
+for (const [key, T] of Object.entries(THEMES)) if (!['bobbin', 'blackout', 'vents', 'lining'].includes(key)) Object.assign(T, {
   sky: T.sky.map((q, i) => mix(q, NIGHT, .42, [.46, .6, .74][i] * (T.deep || 1))), window: T.window && ['#0f1a40', key === 'uprising' ? '#c98a8a' : '#3f5f9c'], moon: !!T.window && key !== 'uprising', soil: [tint(T.soil[0], .2, .72), tint(T.soil[1], .25, .6)], band: tint(T.band, .2, .65), stone: tint(T.stone, .25, .7), edge: tint(T.edge, .16, .88), light: tint(T.light, .12, .95),
   wood: tint(T.wood, .25, .62 * (T.deep || 1)), metal: tint(T.metal, .35, .62), threads: tint(T.threads, .24, .72 * (T.deep || 1)), near: tint(T.near, .3, .6), stitch: tint(T.stitch, .1, .92),
   land: T.land.map((l, i) => ({ ...l, col: tint(l.col, .28, (i ? .5 : .58) * (T.deep || 1)), foot: tint(l.foot, .32, .5 * (T.deep || 1)), ...(l.lip && { lip: tint(l.lip, .28, .62 * (T.deep || 1)) }) })),
 });
 for (const [key, T] of Object.entries(THEMES)) T.id = key;
-const theme = L => THEMES[L.key] || THEMES.hem;
+const theme = L => THEMES[L.look || L.key] || THEMES.hem;
 const LOOK = {
   pip: { skin: '#f4cda4', thread: '#2f6fe4', top: '#2f6fe4', low: '#26324a', shoe: '#1b2333', order: ['armB', 'legB', 'torso', 'head', 'legF', 'armF'] },
   baron: { skin: '#b8785a', thread: '#26437a', top: '#26437a', low: '#b8785a', shoe: '#b8785a', order: ['armB', 'legB', 'gear', 'legF', 'torso', 'head', 'armF'] },
@@ -759,6 +762,30 @@ function signs(g, T, text) {
   }
 }
 
+/* ---------- The way behind the wall ---------- */
+// The loose seam: a line of stitches in the colours of the wall itself, with a few gone and one end hanging. It moves a little, and that is all that gives it away.
+function seam(g, T, x0, x1, t) {
+  const q = g.L.seam, away = g.out ? t - g.out : 9; if (g.front) return;
+  if (q.x > x0 - 2 && q.x < x1 + 2 && !g.found) {
+    const h = q.y - ground(g.L, q.x) > 2 ? 2.2 : 2.5, b = q.y - .3, col = mix(T.sky[2], T.stitch, g.L.key === 'hem' ? .34 : .2), sway = Math.sin(t * 1.9 + q.x) * .1; c.save(); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(q.x, b); c.quadraticCurveTo(q.x + .07 + sway * .3, b + h * .5, q.x - .02, b + h); line(mix(T.sky[1], '#000000', g.L.key === 'hem' ? .4 : .22), .06);
+    for (let i = 0; i < 9; i++) { if (i === 3 || i === 4 || i === 6) continue; const y = b + .15 + i * h / 9, l = i % 2 ? .13 : .17; seg(q.x - l, y - .03, q.x + l, y + .05, col, .035); }
+    c.beginPath(); c.moveTo(q.x + .1, b + h * .47); c.bezierCurveTo(q.x + .3, b + h * .45, q.x + .16 + sway, b + h * .25, q.x + .34 + sway * 1.6, b + h * .12); line(col, .035); c.restore();
+  }
+  if (away < .9 && q.to > x0 - 3 && q.to < x1 + 3) { // the flap swings shut behind you
+    const y = ground(g.L, q.to), k = Math.max(0, 1 - away / .8) ** 2; c.beginPath(); c.moveTo(q.to, y); c.quadraticCurveTo(q.to + 1.1 * k, y + 1.2, q.to, y + 2.8); c.quadraticCurveTo(q.to - 1.1 * k, y + 1.2, q.to, y); fill('#120c08'); line(T.stitch, .05);
+  }
+}
+// The boards and the belt behind the wall. Light comes through the stitch holes.
+function boards(g, T, x0, x1) {
+  for (let n = Math.floor(x0 / 4.6); n * 4.6 < x1 + 1; n++) { const x = n * 4.6, y = ground(g.L, x); rr(x - .24, y - 20, .48, 45, .04); fill('#22170f'); rr(x - .17, y - 20, .34, 45, .03); fill('#4b3424'); for (const d of [1.1, 4.4, 7.7]) { circ(x, y + d, .055); fill('#1b120c'); }
+    seg(x + .24, y + 5.4 + seed(n) * .6, x + 4.4, y + 5.4 + seed(n + 1) * .6, '#2c1e15', .16); for (let i = 0; i < 5; i++) { c.globalAlpha = .1 + .25 * seed(n * 7 + i); circ(x + .8 + i * .75, y + 2.9 + seed(n * 5 + i) * 1.4, .04); fill('#ffe2ae'); } c.globalAlpha = 1; }
+}
+function parcels(g, x0, x1, t) {
+  for (const [i, p] of g.L.top.entries()) { const a = Math.max(p[0][0], x0 - 1), b = Math.min(p[p.length - 1][0], g.L.seam.to - 5, x1 + 1); if (b > a) foes.cast(c).belt({ x0: p[0][0], y0: p[0][1], w: Math.min(p[p.length - 1][0], g.L.seam.to - 5) - p[0][0] }, t, x0, x1, -5);
+    for (const [x, d, on] of [[p[0][0], 1, i > 0], [p[p.length - 1][0], -1, i < g.L.top.length - 1]]) if (on && x > x0 - 1 && x < x1 + 1) { const y = p[0][1]; circ(x + d * .3, y - .31, .36); fill(INK); circ(x + d * .3, y - .31, .27); fill(SHINE); circ(x + d * .3, y - .31, .09); fill(INK); } } // a bright drum at each end, so a gap can be seen coming
+}
+
 /* ---------- Bits that fly ---------- */
 let bits = [];
 function spray(kind, x, y, n, o = {}) {
@@ -820,7 +847,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
-    terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); foes.behind(c, g, t, x0, x1); notices(g); tins(g, x0, x1, t, tin); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    if (g.front) boards(g, T, x0, x1); terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); if (g.front) parcels(g, x0, x1, t); seam(g, T, x0, x1, t); foes.behind(c, g, t, x0, x1); notices(g); tins(g, x0, x1, t, tin); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.

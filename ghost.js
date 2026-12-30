@@ -57,6 +57,7 @@ const Best = (() => {
       const i = t >= this.t ? this.n - 1 : Math.min(Math.floor(t / this.gap), Math.max(0, this.n - 2)), j = Math.min(i + 1, this.n - 1), A = i * SIZE, v = this.v, f = v.getUint16(A + 13);
       const J = j * SIZE, k = j === i ? 0 : Math.max(0, Math.min(1, (t - this.when(i)) / (this.when(j) - this.when(i)))), mix = (a, b) => a + (b - a) * k;
       const x = mix(v.getFloat32(A), v.getFloat32(J)), y = mix(v.getFloat32(A + 4), v.getFloat32(J + 4));
+      if (Math.abs(v.getFloat32(J + 4) - v.getFloat32(A + 4)) > 20) { const q = k < .5 ? A : J; return this.set(q, q, 0, v.getFloat32(q), v.getFloat32(q + 4), t); } // through a loose seam
       if ((v.getUint16(J + 13) ^ f) & 8192) return this.set(k < .5 ? A : J, k < .5 ? A : J, 0, x, y, t); this.set(A, J, k, x, y, t); // turning round is a flip, never a glide
     }
     set(A, B, k, x, y, t) {
