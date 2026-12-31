@@ -271,18 +271,23 @@ function tail(g) {
   c.lineCap = c.lineJoin = 'round'; go(); line(dark(LOOK.monty.skin, .62), .15); go(); line(LOOK.monty.skin, .1); go(); dash('#ff8f3f', .1, .06, .22); c.lineCap = 'butt'; c.lineJoin = 'miter';
   if (r) { circ(mirrored(r.x), r.y, .1); fill(INK); circ(mirrored(r.x), r.y, .055); fill(STEEL2); }
 }
-// The rail overhead, for levels Monty is in. A runner rolls along above him, and lets its hook down on a cable to wherever his tail takes hold.
+// The rail overhead, only for a player who is Monty. A runner rolls along above him, and lets its hook down on a cable to wherever his tail takes hold.
+// Everyone else sees a rival Monty's hook on a cable from far above, and only while he swings.
+function hook(x, y, low) {
+  c.lineCap = 'butt'; seg(x, y, x, low + .1, INK, .13); seg(x, y, x, low + .1, STEEL2, .06);
+  c.lineCap = 'round'; for (const [w, col] of [[.16, INK], [.08, STEEL2]]) { c.beginPath(); c.moveTo(x, low + .12); c.arc(x, low - .02, .14, Math.PI / 2, -Math.PI * .85, true); line(col, w); } c.lineCap = 'butt';
+}
 function rail(g, all, x0, x1) {
+  if (g.R.power !== 'tail') { for (const o of all) { const r = o.hang?.r; if (r?.tail) hook(r.x, r.y + 16, r.y); } return; }
   const { railAt, SPAN } = Sim, n0 = Math.floor(x0 / SPAN), n1 = Math.ceil(x1 / SPAN), way = () => { c.beginPath(); for (let n = n0; n <= n1; n++) c.lineTo(n * SPAN, railAt(g.L, n * SPAN)); };
   for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); seg(x, y, x, y + 16, INK, .13); seg(x, y, x, y + 16, STEEL, .06); }
   way(); line(INK, .26); way(); line(STEEL, .16); c.save(); c.translate(0, .045); way(); line(STEEL2, .05); c.restore();
   for (let n = n0; n <= n1; n++) { const x = n * SPAN, y = railAt(g.L, x); rr(x - .2, y - .17, .4, .34, .07); fill(INK); rr(x - .14, y - .11, .28, .22, .04); fill(STEEL2); }
   for (const o of all) {
     if (o.R.power !== 'tail') continue; const h = o.hang?.r.tail && o.hang.r, p = now(o.attached ? o.ch : o.parts.torso), x = h ? h.x : p.x + 2.8 * (o.dir || 1), y = railAt(g.L, x);
-    const low = h ? h.y : y - .55; if (y - low > .3) { seg(x, y, x, low + .1, INK, .13); seg(x, y, x, low + .1, STEEL2, .06); }
+    const low = h ? h.y : y - .55; if (y - low > .3) hook(x, y, low);
     for (const q of [-.2, .2]) { circ(x + q, railAt(g.L, x + q) + .16, .13); fill(INK); circ(x + q, railAt(g.L, x + q) + .16, .075); fill(STEEL2); }
     rr(x - .32, y - .2, .64, .24, .07); fill(INK); rr(x - .26, y - .15, .52, .14, .04); fill('#ff8f3f');
-    if (y - low > .3) { c.lineCap = 'round'; for (const [w, col] of [[.16, INK], [.08, STEEL2]]) { c.beginPath(); c.moveTo(x, low + .12); c.arc(x, low - .02, .14, Math.PI / 2, -Math.PI * .85, true); line(col, w); } c.lineCap = 'butt'; }
   }
 }
 // The suds Baron slides on: froth heaped along his belly, thickest at the front, with a wet streak left behind.
@@ -872,7 +877,7 @@ window.Draw = {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const x0 = cam.x - (cam.ox + cam.sx) / S, x1 = x0 + W / S; c.save(); c.beginPath(); c.rect(0, 0, W, horizon(g.L, x0, x1, H, cam)); c.clip(); backdrop(W, H, T, cam, clock); c.restore();
     c.translate(cam.ox + cam.sx, cam.oy + cam.sy); c.scale(S, -S); c.translate(-cam.x, -cam.y);
     const bottom = cam.y - (H - cam.oy) / S - 1;
-    if (g.front) boards(g, T, x0, x1); terrain(g.L, T, x0, x1, bottom); if (!g.film && [g, ...others].some(o => o.R.power === 'tail')) rail(g, [g, ...others], x0, x1); if (g.front) parcels(g, x0, x1, t); seam(g, T, x0, x1, t); foes.behind(c, g, t, x0, x1); notices(g); tins(g, x0, x1, t, tin); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
+    if (g.front) boards(g, T, x0, x1); terrain(g.L, T, x0, x1, bottom); if (!g.film) rail(g, [g, ...others], x0, x1); if (g.front) parcels(g, x0, x1, t); seam(g, T, x0, x1, t); foes.behind(c, g, t, x0, x1); notices(g); tins(g, x0, x1, t, tin); signs(g, T, text); for (const o of others) { shadow(o, g); doll(o); } if (best) faint(best); props(g, T, x0, x1, t); if (air) air.things(c, g, x0, x1); if (g.scene) scene.back(c, g, x0, x1); if (!g.film) shadow(g, g); doll(g); if (g.scene) scene.front(c, g); hot.front(g, x0, x1, t); foes.front(c, g, t, x0, x1); foes.torch(c, g); if (g.L.dark) { lamp(g, W, H, dpr, cam); foes.light(c, g, t, x0, x1); } for (const o of others) foes.claw(c, o, t); foes.claw(c, g, t); drawBits();
     const taken = []; if (me) flag(g, me, true, taken); for (const o of others) flag(o, o.who, false, taken);
   },
   // A new try opens like a hole cut in cloth, from the rider outward. k runs from 0 to 1.
