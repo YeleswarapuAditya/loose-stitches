@@ -615,12 +615,18 @@ class Game {
       if (u.seen > .12 && !(this.attached && this.shield())) { this.killer = who; this.die('caught'); }
     };
     const under = u => Math.abs(x - u.spot) < u.r;
+    const foe = this.chaser?.u, fx = foe ? this.chaser.getPosition().x : -1e9;
     for (const u of this.watches) {
+      if (u.tossed) { u.f = 0; u.seen = Math.max(0, u.seen - DT); continue; }
+      // Whoever chases you throws a guard out of the way, but only a guard you have already passed, so it never clears the road for you. The guard doesn't see it coming: he nods off just before, and a light behind you can't catch you anyway.
+      const off = fx - u.x, past = x > u.x; if (past && off > -1.4 && off < 2 && !(foe.fly > .4)) { u.tossed = foe.heave = t; this.emit('tossed', u.x, u.y, { n: this.watches.indexOf(u) }); continue; }
+      u.shy = Math.max(0, Math.min(1, (u.shy || 0) + (past && off > -7 && off < 0 ? DT : -DT) / .3));
       const d = x - u.x; if (u.near && Math.abs(d) < u.near && t - u.t0 > u.len + 1.5) u.t0 = t;
-      const f = this.gaze(u); if (Math.abs(d) < 14 && Math.abs(f) < .01 && Math.abs(this.gaze(u, t + .45)) > .01 && t - (u.stir ?? -9) > .6) { u.stir = t; this.emit('stir', u.x, u.y); }
-      u.f = f; lit(u, this.inBeam(u, x, y), 'watch');
+      let f = this.gaze(u); if (!u.shy && Math.abs(d) < 14 && Math.abs(f) < .01 && Math.abs(this.gaze(u, t + .45)) > .01 && t - (u.stir ?? -9) > .6) { u.stir = t; this.emit('stir', u.x, u.y); }
+      if (f < 0) f *= 1 - u.shy; u.f = f; lit(u, this.inBeam(u, x, y), 'watch');
     }
     const caught = u => this.watches.some(q => this.inBeam(q, u.x, groundAt(this.L.top, u.x) + .5)); // no toy may be seen moving, and Chief Toys least of all
+    const pose = u => { if (t - u.froze > .5) this.emit('pose', u.x, u.y0, { who: u.k }); u.froze = t; }; // so in the light they stand like something on a shop shelf
     for (const u of this.villains) {
       const inside = x > u.x0 && x < u.x0 + u.w, keep = q => Math.max(u.x0 + 1, Math.min(u.x0 + u.w - 1, q)); if (inside && !u.met) { u.met = t; this.emit('meet', x, u.y0, { who: u.k }); }
       if (u.k === 'stitcher') {
@@ -646,21 +652,21 @@ class Game {
         for (const q of this.bins) if (!q.free) { if (Math.abs(x - q.x) < 1.6 && Math.abs(y - q.y) < 2.4) q.cut += DT; else q.cut = Math.max(0, q.cut - DT * .5); if (q.cut > .5) { q.free = t; this.emit('freed', q.x, q.y, { left: this.bins.filter(b => !b.free).length }); } }
         if (this.bins.every(b => b.free)) { u.off = t; u.fast = u.warn = 0; u.wall.setActive(false); this.emit('jam', u.x0 + 3, u.y0 + 2); }
       } else if (u.k === 'head') {
-        if (!u.met) continue; if (u.met === t) u.x = u.px = x - 8; u.px = u.x; if (caught(u)) u.froze = t;
+        if (!u.met) continue; if (u.met === t) u.x = u.px = x - 8; u.px = u.x; if (caught(u)) pose(u);
         const n = u.gates.filter(q => q.open).length, G = u.gates[n], near = G && G.x - x < 9.5; let still = t - u.froze < 1.7;
         if (u.done) { u.spot += Math.max(-22 * DT, Math.min(22 * DT, u.x - u.spot)); u.seen = 0; if (Math.abs(u.spot - u.x) < u.r) u.froze = t; still = true; }
         else {
           if (u.spot === null) { if (near && t > u.next) { u.spot = G.x + 9; u.wait = n === 1 ? .7 : 0; this.emit('sweep', u.spot, u.y0); } }
           else {
             if (u.wait > 0 && u.spot - x < 5) u.wait -= DT; else u.spot -= [7, 7, 11][n % 3] * DT;
-            if (Math.abs(u.spot - u.x) < u.r + .4) { if (t - u.froze > .5) this.emit('pose', u.x, u.y0, { who: u.k }); u.froze = t; still = true; } lit(u, under(u)); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.9; }
+            if (Math.abs(u.spot - u.x) < u.r + .4) { pose(u); still = true; } lit(u, under(u)); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.9; }
           }
           const gap = x - u.x; u.v = still ? 0 : Math.min(u.v + 60 * DT, near ? (gap > 7 ? 7 : 1.6) : Math.max(5.2, v.x + Math.max(.5, Math.min(24, 2.4 * (gap - 4.4))))); u.x += u.v * DT;
           if (still && G && x > G.x - 2.2) { G.open = t; G.b.setActive(false); u.next = t + 1; if (n === u.gates.length - 1) { u.done = t; u.spot ??= u.x + 12; this.emit('rise', G.x, u.y0); } else this.emit('freed', G.x, u.y0, { left: u.gates.length - n - 1 }); }
           pounce(u, still, 1.5, 5);
         }
       } else if (u.k === 'chief') {
-        if (!u.met) continue; if (caught(u)) u.froze = t;
+        if (!u.met) continue; if (caught(u)) pose(u);
         if (u.grab) { // down in the vents only a guard at a hatch slows it. Something else is waiting for it at the end.
           if (u.met === t) u.x = u.px = x - 8; u.px = u.x; if (u.done) continue;
           if (x > u.x0 + u.w - 2 && u.x > u.x0 + u.w - 9 || x > u.x0 + u.w + 6) { u.x = Math.max(u.x, u.x0 + u.w - 9); u.px = u.x; u.done = t; this.emit('ambushed', u.x, u.y0); continue; }
@@ -671,7 +677,7 @@ class Game {
         else if (u.spot === null) { if (t > u.next) { u.spot = x + 17; u.n++; u.wait = u.n % 2 ? 0 : .5; this.emit('sweep', u.spot, u.y0); } }
         else {
           if (u.wait > 0 && u.spot - x < 6) { u.wait -= DT; u.spot += v.x * DT; } else u.spot -= (u.n % 2 ? 6 : 9) * DT; // every other sweep hangs back a moment first
-          if (Math.abs(u.spot - u.x) < u.r + .3) { if (t - u.froze > .5) this.emit('pose', u.x, u.y0, { who: u.k }); u.froze = t; }
+          if (Math.abs(u.spot - u.x) < u.r + .3) pose(u);
           lit(u, under(u)); if (u.spot < u.x - 4) { u.spot = null; u.next = t + 1.5; }
         }
         const still = t - u.froze < 1, want = still || t - u.met < .3 ? 0 : Math.max(6, v.x + Math.max(.8, Math.min(24, 2.6 * (x - u.x - 3.4)))); u.v = still ? 0 : Math.min(want, u.v + 70 * DT); if (!u.done || Math.abs(u.spot - u.x) > 2) u.x = Math.min(u.x + u.v * DT, u.x0 + u.w + 2);
@@ -718,6 +724,7 @@ class Game {
   }
   // Put crumbled bridges back once nobody has touched them for a while, unless the rider is in the way.
   mend() {
+    for (const u of this.watches) if (u.tossed && this.t - u.tossed > this.regrow && Math.abs(this.ch.getPosition().x - u.x) > 9) u.tossed = 0; // back on his feet
     for (const { i, planks } of this.bridges) {
       const last = Math.max(...planks.map(b => b.u.hit || 0)); if (!i.crumble || !last || this.t - last < this.regrow) continue;
       if (this.connected.some(b => { const p = b.getPosition(); return p.x > i.x - .1 && p.x < i.x + i.w + .1 && Math.abs(p.y - i.y) < .36; })) continue;
@@ -1116,7 +1123,7 @@ class Game {
       u.wait = play && dx < .5 && !near; // hangs over (or under) the rider until it can reach
       if (play && near && this.t - (u.back ?? -9) > .7) if (this.attached && this.shield()) u.back = this.t; /* thrown off by the armour */ else { this.hurt(this.parts.torso, 999); this.why = this.killer = 'chased'; }
     }
-    for (const u of this.villains) if ((u.k === 'chief' || u.k === 'head') && u.met) this.dodgy(u, u.x, groundAt(this.L.top, u.x), Math.abs(p.x - u.x) < 5);
+    for (const u of this.villains) if ((u.k === 'chief' || u.k === 'head') && u.met) this.dodgy(u, u.x, groundAt(this.L.top, u.x), Math.abs(p.x - u.x) < 5 || this.t - u.froze < .6 && !this.traps.some(b => (b.u.k === 'press' || b.u.k === 'slam') && Math.abs(b.getPosition().x - u.x) < 3)); // posing, it is solid, or nobody would see the pose
     if (this.state === 'play') {
       if (this.L.home ? this.turned && this.t - this.fled > .7 && p.x < this.L.home + .4 : p.x > this.L.finish) { this.state = 'won'; this.endT = this.t; this.emit('won', p.x, p.y); }
       else if (p.y < groundAt(this.L.top, p.x) - 9) (this.killer = 'fell', this.die('fell'));
