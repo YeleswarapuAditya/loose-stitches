@@ -139,7 +139,9 @@ const react = {
   rise(e) { [392, 523, 659, 784].forEach((f, i) => tone(f, f, .25, 'square', .13, i * .1)); Draw.shout(e.x, e.y + 4.4, 'Everybody up!'); for (let i = -2; i < 3; i++) Draw.spray('fluff', e.x + i, e.y + 3, 8, { v: 5, vy: 3, r: .12, life: 3 }); shake = .6; },
   puff() { hiss(.5, 500, .5, .4); tone(110, 190, .3, 'sine', .22); },
   // The Chief Toys preach perfection, but what they dread is being noticed, because then somebody would check them. No more than one line every few seconds.
-  sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); if (mode === 'title' || g.t - (dread.t ?? -9) < 3 && g.t >= dread.t) return; dread.t = g.t; const say = e.who === 'head' ? ['Nobody saw that!', 'Be still! They\'ll check us!', 'I am perfect. Perfect!'] : ['Not while they\'re looking!', 'I\'m only stock!', 'Don\'t check my seam!']; Draw.shout(e.x + 4, e.y + (e.who === 'head' ? 3.5 : 4.4), say[dread.n++ % 3]); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Not an inspection!'); },
+  sweep() { tone(520, 300, .22, 'sine', .2); hiss(.2, 1600, .16); }, pose(e) { tone(1560, 1560, .5, 'triangle', .16); Draw.ring(e.x, e.y + 2.6, '#ffffff'); if (mode === 'title' || g.t - (dread.t ?? -9) < 3 && g.t >= dread.t) return; dread.t = g.t; const say = e.who === 'head' ? ['Look finished!', 'Be still! They\'ll check us!', 'I am perfect. Perfect!'] : ['Look finished!', 'Smile! We\'re for sale!', 'Perfect! Not a loose thread!']; Draw.shout(e.x + 4, e.y + (e.who === 'head' ? 3.5 : 4.4), say[dread.n++ % 3]); }, sold(e) { tone(260, 130, .5, 'triangle', .2); Draw.shout(e.x + 3, e.y + 4.4, 'Not an inspection!'); },
+  // Thrown from behind, by something the guard never saw. Nobody here believes in living toys, so it must have been the clutter.
+  tossed(e) { hiss(.25, 700, .6, .6); tone(520, 130, .45, 'triangle', .22); tone(90, 40, .18, 'sine', .5); Draw.spray('dust', e.x, e.y + .2, 8, { v: 2.4, vy: 1.4, r: .12, life: .6, cols: [Draw.theme(g.L).stitch] }); if (!calm) shake = Math.max(shake, .3); if (mode !== 'title') Draw.shout(e.x + 6.5, e.y + 4.6, ['Who left that there?!', 'Mind the clutter!'][e.n % 2]); },
   stir() { tone(90, 160, .28, 'sawtooth', .1); },
   // The guards don't know toys are alive. To them you are stock in the wrong place, so nothing they say may hint at more.
   spotted(e) { if (e.who === 'watch' && mode !== 'title') Draw.shout(e.x + 1, e.y + 3.8, ['Who left this here?', 'That goes back!', 'More loose stock!'][e.n % 3]); tone(700, 1400, .16, 'square', .26); }, suck() { hiss(1, 600, .6, .5); tone(90, 240, 1, 'sawtooth', .12); }, seal(e) { tone(100, 34, .4, 'sine', .7); hiss(.35, 3000, .5); Draw.spray('steam', e.x, e.y + .3, 8, { v: 4, r: .16, life: .6 }); shake = Math.max(shake, .6); },
@@ -559,7 +561,7 @@ const SIGNS = {
   rope: () => ['Hold jump to reach a loose thread.', 'Jump again to let go'],
   blower: () => ['Blowers make you float.', 'Duck to come down.'],
   pulse: () => ['These blowers stop and start.', 'Listen for the puff, then go'],
-  chief: () => ['The Chief Toy freezes in the light.', 'You get sent back. Dodge or hide'],
+  chief: () => ['In the light, a Chief Toy plays finished.', 'You get sent back. Dodge or hide'],
   stitcher: () => ['The Stitcher aims ahead of you.', 'Change speed, or dodge.'],
   inspector: () => ['The Inspector rejects', 'anything that moves fast.'],
   guard: () => [touch ? 'Hold \u2193 behind a crate' : 'Duck behind a crate', 'until the light has passed'],

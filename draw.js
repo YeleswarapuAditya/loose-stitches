@@ -590,12 +590,14 @@ function wings(k, t, x, y, cols) {
     for (const r of rib) { c.beginPath(); c.moveTo(0, 0); c.lineTo(r[0] * .93, r[1] * .93); dash('#f4ecd8', .06, .15, .11); } c.restore();
   }
 }
+// Throwing somebody over its shoulder: it dips forward to get under them, then flings itself back
+function heave(u, t) { const s = t - (u.heave ?? -9); return s < .12 ? -.22 * s / .12 : s < .8 ? (.42 * Math.sin(Math.min(1, (s - .12) / .16) * 1.571) - .22 * Math.max(0, 1 - (s - .12) / .16)) * (1 - Math.max(0, s - .28) / .52) : 0; }
 // The Machine: the factory's oldest sewing machine, off its table and after its toys. It bites as it rolls.
 function machine(b, t) {
   const q = now(b), a = b.pa + (b.getAngle() - b.pa) * alpha, bite = Math.abs(Math.sin(a * 2.2 + t * 5 * (b.u.peer || 0))), hop = Math.abs(Math.sin(a * 2.2 + .6)) * .1 + (b.u.hop || 0), DEEP = '#7d1518', air = b.u.air || 0;
   c.save(); c.translate(q.x, q.y - 2.2 + hop); c.lineJoin = 'round';
   c.globalAlpha = .25 * (1 - air); c.beginPath(); c.ellipse(0, .04 - hop, 2.7, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1;
-  c.translate(0, air * (.45 + Math.sin(t * 5) * .15)); c.translate(0, 2); c.rotate(-.1 * air - .5 * (b.u.lean || 0)); c.translate(0, -2); wings(air, t, -1.5, 3.1, ['#7f8fc4', '#5f8f98', '#b98aa8']);
+  c.translate(0, air * (.45 + Math.sin(t * 5) * .15)); c.translate(0, 2); c.rotate(-.1 * air - .5 * (b.u.lean || 0) + heave(b.u, t)); c.translate(0, -2); wings(air, t, -1.5, 3.1, ['#7f8fc4', '#5f8f98', '#b98aa8']);
   c.lineCap = 'round'; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-1.9, 3.4 - i * .5); c.bezierCurveTo(-2.8, 3.3 + Math.sin(t * 7 + i) * .4, -3.4, 2.8 - i * .3 + Math.sin(t * 6 + i * 2) * .5, -4.3 - i * .3, 2.6 - i * .4 + Math.sin(t * 5 + i) * .5); line(['#f4ecd8', '#5bb8b0', '#efc98a'][i], .07); } c.lineCap = 'butt'; // torn threads trailing behind
   for (const x of [-1.45, 1.35]) { circ(x, .55, .55); fill(INK); circ(x, .55, .43); fill('#c98a50'); circ(x, .55, .15); fill(INK); c.save(); c.translate(x, .55); c.rotate(a * 2.4); for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); seg(.17, 0, .4, 0, '#7a4a22', .08); } c.restore(); } // cotton reels for wheels
   rr(-2.35, .7, 4.85, .85, .28); fill(INK); rr(-2.24, .8, 4.63, .65, .2); fill(RED2); rr(-2.24, 1.2, 4.63, .25, .1); fill(RED);
@@ -621,7 +623,7 @@ function elder(b, t) {
   const leg = (x, k, col) => { c.save(); c.translate(x, 1.55 + bob); c.rotate(k * .62); rr(-.45, -1.15, .9, 1.5, .42); out(col); c.translate(.16, -1.12 + Math.max(0, -k) * .1); c.rotate(-k * .4); c.beginPath(); c.ellipse(.1, -.1, .72, .36, 0, 0, TAU); out(col); c.restore(); };
   const tuft = (x, y, r) => { for (const [i, j, k] of [[-.6, 0, .7], [.5, .15, .75], [0, .5, .8], [0, 0, .8]]) { circ(x + i * r, y + j * r, r * k); fill(i || j ? '#e6e0d6' : '#fffaf0'); } };
   c.save(); c.translate(q.x, q.y - 2.2);
-  c.globalAlpha = .25 * (1 - air); c.beginPath(); c.ellipse(-.2, .04, 2.3, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, (b.u.hop || 0) + air * (.45 + Math.sin(t * 5) * .15)); c.translate(0, 2); c.rotate(-.1 * air - .5 * (b.u.lean || 0)); c.translate(0, -2);
+  c.globalAlpha = .25 * (1 - air); c.beginPath(); c.ellipse(-.2, .04, 2.3, .16, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, (b.u.hop || 0) + air * (.45 + Math.sin(t * 5) * .15)); c.translate(0, 2); c.rotate(-.1 * air - .5 * (b.u.lean || 0) + heave(b.u, t)); c.translate(0, -2);
   wings(air, t, -1.35, 3, ['#5f8f98', '#8d7093', '#a9793f']);
   leg(-.35, -s, OLD);
   c.translate(0, bob); c.rotate(-.05 + s * .035);

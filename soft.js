@@ -36,7 +36,7 @@ window.Soft = pen => {
     // Under things that hang or stand in plain sight. Traps that drop out of nowhere get none, since a shadow would warn of them.
     things(c, g, x0, x1) {
       for (const b of g.shelves) { const p = now(b), w = b.u.w / 2; if (b.u.k === 'lid' || b.u.k === 'slip' || p.x + w < x0 - 2 || p.x - w > x1 + 2) continue; const y = under(g, p.x, p.y - .3), h = y === null ? 3 : p.y - y; lay(c, g, p.x, w + .3 + h * .12, .6 * Math.max(.35, 1 - h / 9), p.y - .3, .75, slab()); }
-      for (const u of g.watches) if (u.x > x0 - 2 && u.x < x1 + 2 && !u.hatch) { lay(c, g, u.x, 1.25, .62, u.y + .3, .42); lay(c, g, u.x, .7, .4, u.y + .3, .2); }
+      for (const u of g.watches) if (u.x > x0 - 2 && u.x < x1 + 2 && !u.hatch && !u.tossed) { lay(c, g, u.x, 1.25, .62, u.y + .3, .42); lay(c, g, u.x, .7, .4, u.y + .3, .2); }
       for (const s of g.springs) if (s.x > x0 - 2 && s.x < x1 + 2) lay(c, g, s.x, 1.2, .6, s.y + .3, .36);
     },
     // Things on the shelves: a blurred shape on the wall behind, away from the window, and a dark patch where they stand

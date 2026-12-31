@@ -77,21 +77,28 @@ const Villains = pen => {
   // A security guard. Awake, he turns with his torch; asleep, he slumps where he stands. Down in the vents he stands in a hatch.
   const DIM = .12; // a guard's light is out below this
   function watchman(u, g, t) {
-    const f = u.f, soon = Math.abs(f) < .01 && Math.abs(g.gaze(u, g.t + .45)) > .01, up = Math.min(1, Math.abs(f) * 4), nod = 1 - up, way = f < 0 || !f && g.gaze(u, g.t + .8) < 0 ? -1 : 1, BLUE = '#3f6f8f', DEEP = '#264a63', shake = soon ? Math.sin(t * 60) * .04 : 0, breath = nod * Math.sin(t * 2.4) * .04;
+    const f = u.f, soon = !u.shy && !u.down && Math.abs(f) < .01 && Math.abs(g.gaze(u, g.t + .45)) > .01, up = u.down ? 1 : Math.min(1, Math.abs(f) * 4), nod = 1 - up, way = u.down ? 1 : f < 0 || !f && g.gaze(u, g.t + .8) < 0 ? -1 : 1, BLUE = '#3f6f8f', DEEP = '#264a63', shake = soon ? Math.sin(t * 60) * .04 : 0, breath = nod * Math.sin(t * 2.4) * .04;
     c.save(); c.translate(u.x + shake, u.y); c.lineJoin = 'round'; c.lineCap = 'round';
-    c.scale(way * Math.max(.45, nod, Math.abs(f)), 1);
-    for (const x of [-.2, .22]) { seg(x, .95, x, .2, INK, .46); seg(x, .95, x, .2, DEEP, .32); rr(x - .2, -.02, .58, .3, .1); fill(INK); }
+    c.scale(way * (u.down || Math.max(.45, nod, Math.abs(f))), 1);
+    for (const x of [-.2, .22]) { c.save(); if (u.down) { c.translate(x, .95); c.rotate(u.kick * (x < 0 ? -1 : .7)); c.translate(-x, -.95); } seg(x, .95, x, .2, INK, .46); seg(x, .95, x, .2, DEEP, .32); rr(x - .2, -.02, .58, .3, .1); fill(INK); c.restore(); }
     rr(-.56, .85, 1.12, 1.25 + breath, .4); fill(INK); rr(-.48, .92, .96, 1.1 + breath, .34); fill(BLUE); rr(-.48, .98, .96, .16, .03); fill('#20160f'); circ(.2, 1.66, .1); fill('#d8b04a');
     c.save(); c.translate(.04 + nod * .2, 2.42 - nod * .2 + breath); c.rotate(-nod * .55);
     circ(0, 0, .44); fill(INK); circ(0, 0, .37); fill(SKIN); circ(.38, -.05, .12); fill(INK); circ(.37, -.05, .08); fill('#c98566');
     if (nod > .5) { seg(.08, .02, .28, .02, INK, .05); } else { circ(.18, .05, .09); fill('#fff'); circ(.21, .05, .05); fill(INK); }
+    if (u.down) c.translate(.05, -.2); // his cap has slipped over his eyes
     c.beginPath(); c.arc(-.02, .14, .46, 0, Math.PI); c.closePath(); line(INK, .1); fill(DEEP); rr(-.06, .1, .74, .12, .05); fill(INK); circ(.14, .38, .08); fill('#d8b04a'); c.restore();
-    c.restore(); if (u.hatch) { rr(u.x - .8, u.y - .05, 1.6, .95, .06); fill(INK); for (let i = 0; i < 3; i++) { rr(u.x - .7, u.y + .06 + i * .27, 1.4, .17, .04); fill(i % 2 ? '#5d7f82' : '#6d9194'); } }
+    c.restore(); if (u.hatch && !u.down) { rr(u.x - .8, u.y - .05, 1.6, .95, .06); fill(INK); for (let i = 0; i < 3; i++) { rr(u.x - .7, u.y + .06 + i * .27, 1.4, .17, .04); fill(i % 2 ? '#5d7f82' : '#6d9194'); } }
     // The torch arm goes in front of everything, hatch included. The glass sits where the cone begins.
     // While it is lit the torch turns with the beam and stays level. It only droops once the light is out.
     const q = u.cone, a = Math.abs(f), lit = a > DIM, sag = lit ? 0 : 1 - a / DIM, wide = lit ? a : DIM + (1 - DIM) * sag, slim = Math.max(.3, wide), hx = q.mouth * wide - .5 * slim - sag * .1, hy = q.y - sag * .05; c.save(); c.translate(u.x + shake, u.y); c.scale(way, 1); seg(-.1, 1.85, hx, hy + .06, INK, .34); seg(-.1, 1.85, hx, hy + .06, BLUE, .22);
     c.save(); c.translate(hx, hy); c.scale(slim, 1); c.rotate(-sag * .9); rr(-.26, -.13, .56, .26, .07); fill(INK); poly([[.2, -.13], [.5, -.24], [.5, .24], [.2, .13]]); fill(INK); poly([[.25, -.08], [.44, -.15], [.44, .15], [.25, .08]]); fill('#d8b04a'); rr(.43, -.19, .08, .38, .03); fill(lit ? '#fff3b8' : STEEL2); c.restore(); circ(hx, hy + .02, .16); fill(INK); circ(hx, hy + .02, .11); fill(SKIN); c.restore();
     if (soon) { circ(u.x, u.y + 3.5, .46); fill('#fff'); tag(u.x, u.y + 3.5, '!', .64, RED, true); } else if (nod > .9) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1; c.globalAlpha = Math.sin(k * Math.PI); for (const [o, col] of [[.04, INK], [0, '#fff']]) tag(u.x + .5 + k * .9 + o, u.y + 2.8 + k * 1.1 - o, 'z', .4 + k * .4, col); c.globalAlpha = 1; }
+  }
+  // Thrown out of the way: up, over into the back of the room, and down behind the table. He gets smaller as he goes and stays behind everyone, so nobody takes him for something to dodge.
+  function thrown(u, g, t) {
+    const s = g.t - u.tossed, k = s / 1.25; if (k >= 1) return; const z = 1 - .5 * k, floor = pen.ground(g.L, u.x);
+    const b = Object.assign(Object.create(u), { x: 0, y: 0, f: 0, down: 1, shy: 0, kick: .5 + Math.sin(s * 26) * .5 });
+    c.save(); c.beginPath(); c.rect(u.x - 6, floor, 30, 14); c.clip(); c.translate(u.x + 12 * k, floor + 1.3 - 2.6 * k + 16 * k * (1 - k)); c.rotate(-9 * k); c.scale(z, z); c.translate(0, -1.3); watchman(b, g, t); c.restore();
   }
   // Exactly the shape that counts as being seen: one cone from the torch. See inBeam() in sim.js.
   // Light that gives the toy away has a red edge from the start, because red means it hurts. Drawn just inside the shape, so it never looks bigger than it is.
@@ -123,14 +130,14 @@ const Villains = pen => {
   }
   // The Chief Toy: ninety-nine per cent finished, and very proud of the ninety-nine. One seam is left open on purpose, with the needle still in it.
   function chief(u, g, t) {
-    const boss = u.k === 'head', down = u.grab && u.done ? Math.min(1, Math.max(0, g.t - u.done - .35) / .9) : 0; if (!u.met || down >= 1) return; const y = pen.ground(g.L, u.x) - 6.5 * down * down, still = u.done || g.t - u.froze < (boss ? 1.7 : 1), x = u.px + (u.x - u.px) * pen.alpha; u.stiff = (u.stiff || 0) + ((still ? 1 : 0) - (u.stiff || 0)) * .35;
-    const k = u.stiff, a = x * .95 * (1 - k), run = Math.sin(a) * (1 - k), bob = Math.abs(Math.cos(a)) * .16 * (1 - k), FUR = '#f7efe2', SHADE = '#d9cbb8', NAVY = '#2c3f78', DEEP = '#1c2a55', SATIN = '#e9ecfb';
+    const boss = u.k === 'head', down = u.grab && u.done ? Math.min(1, Math.max(0, g.t - u.done - .35) / .9) : 0; if (!u.met || down >= 1) return; const y = pen.ground(g.L, u.x) - 6.5 * down * down, still = u.done || g.t - u.froze < (boss ? 1.7 : u.grab ? .6 : 1), x = u.px + (u.x - u.px) * pen.alpha; u.stiff = (u.stiff || 0) + ((still ? 1 : 0) - (u.stiff || 0)) * .5; if (still && u.held === undefined) u.held = g.t; if (!still) u.held = undefined;
+    const k = u.stiff, snap = still ? Math.exp(-(g.t - u.held) * 9) * Math.sin((g.t - u.held) * 40) * .09 : 0, a = x * .95 * (1 - k), run = Math.sin(a) * (1 - k), bob = Math.abs(Math.cos(a)) * .16 * (1 - k), FUR = '#f7efe2', SHADE = '#d9cbb8', NAVY = '#2c3f78', DEEP = '#1c2a55', SATIN = '#e9ecfb';
     const out = (col, w = .11) => { c.save(); c.lineJoin = 'round'; line(INK, w * 2); c.restore(); fill(col); };
     const leg = (px, s, col, boot) => { c.save(); c.translate(px, 1.25 + bob); c.rotate(s * .7); rr(-.27, -1.05, .54, 1.2, .24); out(col); rr(-.3, -1.22, .92, .46, .2); out(boot); c.restore(); };
     const arm = (px, py, th, col) => { c.save(); c.translate(px, py); c.rotate(th); rr(-.22, -1.25, .44, 1.4, .22); out(col); rr(-.24, -1.02, .48, .2, .06); fill(SATIN); circ(0, -1.3, .27); out('#fff'); c.restore(); };
-    c.save(); if (down) { c.beginPath(); c.rect(x - 6, pen.ground(g.L, u.x), 12, 12); c.clip(); } c.translate(x, y); if (boss) c.scale(1.4, 1.4); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, u.hop || 0);
+    c.save(); if (down) { c.beginPath(); c.rect(x - 6, pen.ground(g.L, u.x), 12, 12); c.clip(); } c.translate(x, y); if (boss) c.scale(1.4, 1.4); c.globalAlpha = .25; c.beginPath(); c.ellipse(0, .04, 1.5, .13, 0, 0, TAU); fill('#0b1020'); c.globalAlpha = 1; c.translate(0, u.hop || 0); c.scale(1 - snap, 1 + snap); // it snaps to attention
     if (k > .05 && !u.grab) { // for sale: the card it would have been sold on
-      c.save(); c.globalAlpha = k; c.translate(0, 0); rr(-1.75, .02, 3.5, 5.35 * k, .18); fill('rgba(255,255,255,.3)'); line('rgba(255,255,255,.95)', .07); c.restore();
+      c.save(); c.globalAlpha = k; c.translate(0, 0); const h = 6.75 * k; rr(-1.85, .02, 3.7, h, .22); fill(INK); rr(-1.75, .12, 3.5, h - .2, .16); fill('#8fa6e8'); if (k > .6) { c.save(); c.clip(); for (let i = 0; i < 12; i++) { const q = i * TAU / 12; poly([[0, 3], [Math.cos(q) * 6, 3 + Math.sin(q) * 6], [Math.cos(q + .26) * 6, 3 + Math.sin(q + .26) * 6]]); fill('#a9bbf0'); } c.fillStyle = NAVY; c.fillRect(-2, h - .98, 4, 1); c.restore(); tag(0, h - .5, 'PERFECT', .62, '#fff', true); } c.restore();
     }
     leg(-.28, -run, SHADE, DEEP); arm(-.5, 2.75 + bob, -.35 - run * .5 - k * 1.65, NAVY);
     c.save(); c.translate(0, bob); c.rotate(-.1 * (1 - k));
@@ -144,6 +151,7 @@ const Villains = pen => {
     c.beginPath(); c.ellipse(0, 0, .86, .78, 0, 0, TAU); out(FUR); circ(.62, -.24, .2); fill('#f0b9b5'); circ(-.3, -.24, .17); fill('#f0b9b5');
     for (const [ex, er] of [[-.02, .19], [.5, .17]]) { circ(ex, .12, er); fill(INK); circ(ex + .06, .19, er * .36); fill('#fff'); circ(ex - .05, .04, er * .18); fill('#fff'); seg(ex - .13, .42, ex + .13, .45, SHADE, .07); }
     c.beginPath(); c.ellipse(.36, -.12, .1, .07, 0, 0, TAU); fill('#d98a92'); c.beginPath(); c.moveTo(-.12, -.27); c.quadraticCurveTo(.3, -.72, .68, -.25); c.closePath(); fill(INK); c.beginPath(); c.moveTo(-.04, -.3); c.quadraticCurveTo(.3, -.46, .6, -.29); c.closePath(); fill('#fff');
+    if (still && g.t - u.held < .5) { const r = .5 * Math.sin((g.t - u.held) * TAU); c.beginPath(); for (let j = 0; j < 8; j++) { const w = j * TAU / 8, R = j % 2 ? r * .22 : r; c.lineTo(.56 + Math.cos(w) * R, -.34 + Math.sin(w) * R); } c.closePath(); fill('#fff'); } // the smile glints
     if (boss) { // the tallest hat in the factory, and a needle for a sceptre
 rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e8'); rr(-.86, .5, 1.64, .22, .1); out(NAVY); circ(-.04, 1.46, .27); fill('#e9ecfb'); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { circ(-.04 + i * .09, 1.46 + j * .09, .045); fill(NAVY); }
     }
@@ -284,7 +292,7 @@ rr(-.5, .55, .92, 1.5, .1); out(NAVY); rr(-.5, .74, .92, .24, .03); fill('#8fa6e
     // For the opening scene in intro.js
     cast(ctx) { c = ctx; return { belt, stitcher, watchman, cone, boxed, misfit }; },
     claw(ctx, o, t) { c = ctx; claw(o, t); },
-    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.key === 'uprising' && !g.front) crowd(g, t); watched(g, x0, x1, u => watchman(u, g, t)); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chased(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
+    behind(ctx, g, t, x0, x1) { c = ctx; for (const u of g.villains) if (u.k === 'chief' && !u.grab || u.k === 'head') dusk(u, g, x0, x1); for (const q of g.belts) if (q.x < x1 && q.x + q.w > x0) belt({ y0: q.y, x0: q.x, w: q.w }, t, x0, x1, -q.ax * .9); for (const q of g.jaws) if (q.x < x1 && q.x + q.w > x0) jaws(q, t); for (const [i, q] of g.bins.entries()) if (q.x > x0 - 3 && q.x < x1 + 3) bin(q, g, t, i); if (g.L.key === 'uprising' && !g.front) crowd(g, t); watched(g, x0, x1, u => u.tossed ? thrown(u, g, t) : watchman(u, g, t)); each(g, x0, x1, u => { if (u.k === 'stitcher') belt(u, t, x0, x1); if (u.k === 'guard') guard(u, g, t); if (u.k === 'shredder') shredder(u, g, t, x0, x1); if (u.k === 'head') hall(u, g, t, x0, x1); if (u.k === 'chief' || u.k === 'head') { chased(u, g, t); if (u.grab) ambush(u, g); } if (u.k === 'stamp') inspector(body(g, u), u, g, t); if (u.k === 'sealer') { plugs(g, t); wall(u, g); } }); },
     front(ctx, g, t, x0, x1) { c = ctx; if (!g.L.dark) watched(g, x0, x1, cone); each(g, x0, x1, u => { if (u.k === 'stitcher') stitcher(body(g, u), u, g, t); if (u.k === 'sealer') { sealer(body(g, u), u, g, t); brick(g, t); } }); for (const q of g.crates) if (q.x > x0 - 2 && q.x < x1 + 2) crate(q, Math.abs(g.parts.torso.getPosition().x - q.x) < 1.3); },
     torch(ctx, g) { c = ctx; for (const u of g.villains) if ((u.k === 'chief' || u.k === 'head') && !u.grab) torch(u, g); },
     light(ctx, g, t, x0, x1) { c = ctx; watched(g, x0, x1, u => { c.globalAlpha = .5; watchman(u, g, t); c.globalAlpha = 1; cone(u); }); for (const q of g.ropes) if (q.pal && q.x > x0 - 3 && q.x < x1 + 3) pal(q, t); each(g, x0, x1, u => { if (u.k === 'guard') { c.globalAlpha = .55; guard(u, g, t); c.globalAlpha = 1; beam(u, g); } if (u.k === 'castoff') castoff(u, g, t); if (u.grab) { chased(u, g, t); ambush(u, g); } }); },
